@@ -1,0 +1,11 @@
+case,recurring,prior_crossings,current_crossings,current_baseline_ms,current_candidate_ms,current_paired_ratio,current_checksum_changes
+"suite=core_mat, op=MAT_RESHAPE, variant=to_vector_view, depth=CV_32F, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=none",prior_only,3,1,4.4e-05,4e-05,0.9523809523809526,0
+"suite=core_mat, op=MAT_RESHAPE, variant=to_vector_view, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=none",prior_only,3,0,4.8e-05,4e-05,0.8695652173913044,0
+"suite=core_mat, op=MAT_RESHAPE, variant=to_vector_view, depth=CV_8U, channels=3, layout=continuous, shape=640x480C3, allocation_mode=none",prior_only,3,0,4.4e-05,4e-05,0.9090909090909092,0
+"suite=core_mat, op=NORM, variant=inf_single_project_default, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=none",current_only,2,3,3.1e-05,4.4e-05,1.3548387096774193,0
+"suite=core_mat, op=NORM, variant=l1_single_project_default, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=none",current_only,2,3,6.9e-05,0.000104,1.4492753623188408,0
+"suite=core_mat, op=NORM, variant=l2_project_default, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=none",current_only,2,3,8.3e-05,0.000133,1.5783132530120483,0
+"suite=core_mat, op=REDUCE, variant=axis_0_max_f64_threads_1, depth=CV_8U, channels=3, layout=continuous, shape=1920x1080C3, allocation_mode=reuse",current_only,0,3,1.188946,1.303638,1.085824755707997,0
+"suite=core_mat, op=REDUCE, variant=axis_0_max_f64_threads_1, depth=CV_8U, channels=3, layout=continuous, shape=640x480C3, allocation_mode=reuse",current_only,0,3,0.177088,0.208304,1.176273942898446,0
+"suite=core_mat, op=TRANSFORM, variant=F32_C3_TO_C4, depth=CV_32F, channels=3, layout=continuous, shape=4096x1, allocation_mode=reuse",current_only,2,3,0.00796,0.00956,1.2010050251256281,0
+"suite=imgproc, op=MORPHOLOGYEX, variant=GRADIENT_3x3_U8C1, depth=CV_8U, channels=1, layout=continuous, shape=1280x720, allocation_mode=reuse",current_only,0,3,0.5607,0.607269,1.0827025506611796,0

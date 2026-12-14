@@ -20,6 +20,14 @@ To wrap a padded row of whole pixels, create an external Mat over the complete
 row and take a column range. Clone before filtering or pass `BORDER_ISOLATED`
 when extra columns contain padding. Never treat padding as image data.
 
+For U8-to-U8 Core normalization, the default rounding mode maps half
+integers to the nearest even value. For example, scaling 1 and 3 by 0.5
+gives 0 and 2. Use a floating-point output depth when you need fractional
+values. MinMax sorts the two output endpoints. Use a single-channel input
+when applying a mask to MinMax. Unselected pixels keep their previous
+values in a preallocated destination of the correct size and type.
+A newly allocated masked destination starts with zeros.
+
 For linear resizing, compare the complete output including the first row
 and column. Explicit dimensions take precedence. With an empty size the
 scale is retained for sampling, so rounding dimensions and resubmitting an

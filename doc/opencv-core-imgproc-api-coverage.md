@@ -139,7 +139,7 @@ counted as `core` because OpenCV declares them in `opencv2/core.hpp`.
 | `mixChannels` | Available (subset) | Pointer/count and vector channel routing, negative-source zero fill and alias-safe source snapshots. |
 | `multiply` | Available (subset) | Element-wise `Mat/Mat`, `Mat/Scalar`, and `Scalar/Mat`; no upstream `scale` or `dtype` arguments. |
 | `norm` | Available (subset) | One/two-input `NORM_INF/L1/L2`, optional mask, current cvh depths and channels. |
-| `normalize` | Available (subset) | `NORM_INF/L1/L2/MINMAX`, optional mask, dtype conversion and supported in-place paths. |
+| `normalize` | Available (subset) | `NORM_INF/L1/L2/MINMAX`, optional mask, dtype conversion and supported in-place paths. The [U8 migration notes](opencv-migration.md) cover endpoint order, ties and masked output. |
 | `patchNaNs` | Available (subset) | In-place `CV_32F` replacement, matching the pinned OpenCV CPU implementation; F64 is explicitly rejected. |
 | `perspectiveTransform` | Available (subset) | F32/F64 C2/C3 point vectors with 3x3/4x4 F32/F64 matrices, alias safety, and pinned zero-`w`/non-finite behavior. |
 | `pow` | Available (subset) | Per-element `CV_32F`/`CV_64F` power; pinned CPU behavior returns NaN for negative bases with non-integer powers. |

@@ -77,7 +77,8 @@ Status: complete in `d96bfde`.
 
 ## 4. P7.2: User Onboarding And Release Packaging
 
-Candidates `8a77ed7`, `4d65a69` and `0216f4a` passed the local [archive preflight](release-checklist.md)
+Candidates `8a77ed7`, `4d65a69`, `0216f4a` and `554e825` passed the local
+[archive preflight](release-checklist.md)
 and three external example tests in each integration mode. See the
 [P8 execution record](cvh-v0.1-p8-correctness-and-release-plan.md) for CI status.
 
@@ -165,8 +166,15 @@ The [replacement measurement](https://github.com/zihaomu/cvh/actions/runs/492415
 passed the original numerical tolerance. The [candidate evidence](../benchmark/opencv_compare/results/2026-12-14-p8-candidate/README.md)
 records every session. On Apple M5, three Core and zero Imgproc rows exceeded
 8% in every pair. Linux had 32 Core and five Imgproc rows above the limit in
-all three pairs. The U8 normalize and F32 resize costs still need investigation.
-No blanket Pipeline or OpenCV speed advantage is claimed.
+all three pairs.
+
+The [follow-up on 554e825](../benchmark/opencv_compare/results/2026-12-14-p8-recovery/README.md)
+repeated the original protocol. In the primary series, all 40 U8 Normalize
+and six F32 nearest-neighbor cases stayed within 8% on both platforms.
+No reshape case exceeded 8% in all three pairs. Linux had two recurring
+Core regressions and one Imgproc regression. Apple M5 had six Core and
+one Imgproc. Every failed session remains visible. The measurements do
+not support a blanket Pipeline or OpenCV speed advantage.
 
 Required reports:
 
@@ -220,8 +228,10 @@ Acceptance criteria:
 ### Performance follow-up
 
 The [P8 execution plan](cvh-v0.1-p8-correctness-and-release-plan.md) tracks
-the U8 normalize, resize and Mat follow-up. Keep the original benchmark
-threshold and upstream tolerances while investigating the regressions.
+the completed Normalize, Resize and Mat review. Keep the gate open for
+Apple axis-0 maximum reduction, small Norm cases, Transform and morphology
+gradient, and for Linux hconcat, F32 Linear and dense findNonZero.
+Recheck the ARM F32 C3 Exact Nearest result that varied with session order.
 
 ### Preflight decision
 
@@ -229,7 +239,7 @@ Keep the candidate unpublished. `VERSION.txt`, the generated package,
 `find_package(cvh 0.1.0 EXACT)` and the unreleased change log agree.
 The [execution record](cvh-v0.1-p8-correctness-and-release-plan.md) includes
 the local archive digest. No tag or public release exists for this work.
-The two-platform measurements and primary CI were run on `0216f4a`.
+The latest two-platform measurements and primary CI used `554e825`.
 Subsequent changes contain only documentation, measurements and their index.
 Retest any code changes and resolve the remaining performance questions
 before deciding whether to tag a release.

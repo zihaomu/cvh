@@ -21,8 +21,10 @@ scripts/measure_candidate.sh 5aded649ee81374e32b51fc4bbdd376daa860009 build-p8-e
 ```
 
 单独复测 Pipeline 时换用新的输出目录并在命令末尾添加 `--pipeline-only`。
-脚本执行成功表示测量结束。按 [P8 候选版报告](opencv_compare/results/2026-12-14-p8-candidate/README.md)
-查看各轮回退、校验和变化与稳定性，保留所有失败行。
+脚本执行成功表示测量结束。[P8 性能复测](opencv_compare/results/2026-12-14-p8-recovery/README.md)
+与[首轮候选报告](opencv_compare/results/2026-12-14-p8-candidate/README.md)使用同一内部基线。
+每轮按原脚本 `candidate_ms / baseline_ms - 1.0 > 0.08` 逐行判定。
+连续三轮超限用于安排排查顺序，单轮失败和校验和变化全部保留。
 
 ## Mode A: Internal Header-only Regression
 

@@ -1,9 +1,9 @@
 # cvh P8 工作计划：修复兼容性问题并交付 v0.1.0
 
-更新于 2026-12-14 · 性能修复候选三平台与双平台基线复测中
+更新于 2026-12-14 · 性能复测完成，三平台验证通过，暂不发布
 
-**本轮结论**　候选 `0216f4a` 的正确性、三平台 CI、接入和本地打包验证通过。
-两平台[性能基线](../benchmark/opencv_compare/results/2026-12-14-p8-candidate/README.md)已归档，内部性能门槛仍未通过。
+**本轮结论**　候选 `554e825` 的正确性、三平台 CI、接入和本地打包验证通过。
+两平台[性能复测](../benchmark/opencv_compare/results/2026-12-14-p8-recovery/README.md)已归档，内部性能门槛仍未通过。
 按授权只提交并推送独立分支，不合并、不创建标签、不发布。
 
 [项目评审](cvh-v0.1-project-review-2026-12-14.md)中的 U8 Linear 从 32/72
@@ -19,7 +19,7 @@
 | P8.2 跨平台验证 | 完成 | 三平台持续构建、测试和安装消费记录 | P7.3 平台清单 |
 | P8.3 用户接入与打包 | 完成 | 可运行示例、接入指南和源码包 | P7.2 接入与打包清单 |
 | P8.4 候选版本性能基线 | 完成基线，性能门槛未通过 | ARM64 和 x86-64 报告、原始数据与元数据 | P7.4 性能清单 |
-| P8.4 后续性能回退复查 | 进行中 | 同一基线的双平台数据、原始校验和与差分验证 | 第 8 节 R1–R4 |
+| P8.4 后续性能回退复查 | 已完成复测，仍有回退 | 同一基线的双平台数据、原始校验和与差分验证 | 第 8 节 R1–R4 |
 | P8.5 发布 0.1.0 | 本地预检完成，暂不发布 | 版本、发布说明、归档和独立校验结果 | 发布计划第 7 节 |
 | P9 端侧 AI 应用 | 候选 | 真实模型、设备和输入链的端到端证据 | 按应用需求单独立项 |
 
@@ -162,11 +162,10 @@ Linux ARM64、交互式窗口和真实模型推理不在本轮运行范围。
 ### P8.5 发布检查
 
 **暂缓发布。** 版本号与安装消费已验证，源码归档和校验和保留在本地。
-[三平台 CI](https://github.com/zihaomu/cvh/actions/runs/49241556080)、
-[Linux 测量](https://github.com/zihaomu/cvh/actions/runs/49241549591)和 ARM64 测量
-基于同一提交。后续改动仅归档数据与更新文档。远程计时作业成功表示数据完整，
-性能是否达标仍按逐行门槛判断。优先复查 Linux U8 Normalize 和 F32 Resize，
-再检查 Mat 视图操作与金字塔预计算。发布授权与性能问题均未解决。
+[三平台 CI](https://github.com/zihaomu/cvh/actions/runs/49263945906)、
+[Linux 测量](https://github.com/zihaomu/cvh/actions/runs/49263939108)和 ARM64 测量都使用 `554e825`。
+后续仅归档数据并更新文档。远程计时作业成功表示数据完整，每一轮都按原始门槛独立判断。
+[第 8 节](#8-p84-后续性能回退复查)记录剩余风险。用户要求暂不发布。
 
 对照[发布计划第 7 节](cvh-v0.1-release-readiness-and-next-stage-plan.md)逐项核验。
 确认支持范围与测试一致、外部示例可运行、三平台结果齐全、性能回退已有解释。
@@ -256,10 +255,10 @@ P8 优先保持现有 Exact Normalize 语义，建议将倒数乘法迁移与几
 
 | 批次 | 状态 | 验收依据 |
 | --- | --- | --- |
-| R1 Core U8 Normalize | 上游首轮通过，待集成复测 | 区分归约和写回开销，核对 U8 输出、掩码、原地与 ROI 行距 |
-| R2 F32 Resize | 上游首轮通过，待集成复测 | Nearest 与 NearestExact 的映射、尾部和非连续输入，保持原始尺寸语义 |
-| R3 Mat 视图 | 首轮验证通过，待集成复测 | 降低 reshape 冗余开销，保留所有权、父图范围与异常约定 |
-| R4 集成复测 | 三平台与双平台基线复测中 | 原冻结门槛下三轮 Core、Imgproc，三平台 CI，逐项记录剩余风险 |
+| R1 Core U8 Normalize | 通过差分，双平台 40 项 U8 均未超限 | 区分归约和写回开销，核对 U8 输出、掩码、原地与 ROI 行距 |
+| R2 F32 Resize | 通过差分，双平台首组三轮未超限，反序复测有波动 | Nearest 与 NearestExact 的映射、尾部和非连续输入，保持原始尺寸语义 |
+| R3 Mat 视图 | 通过，双平台均无连续三轮超限的 reshape | 降低 reshape 冗余开销，保留所有权、父图范围与异常约定 |
+| R4 集成复测 | 集成验证完成，逐轮性能门槛未通过 | 原冻结门槛下三轮 Core、Imgproc，三平台 CI，逐项记录剩余风险 |
 
 执行记录
 
@@ -268,3 +267,13 @@ P8 优先保持现有 Exact Normalize 语义，建议将倒数乘法迁移与几
 - R2 普通 Nearest 每行逐点重复比例判定与除法，Exact 每像素循环复制通道。复用横向映射，按固定像素字节数复制。F32 C1/C2/C3/C4 的 ROI、显式与隐式尺寸、普通与 Exact 共 64 项逐字节差分在修改前后均通过。
 - R3 去除 reshape 在设置最终尺寸前复制原始布局、增加再释放父图引用的过程。原有测试三组 28/28。复用内部 reshape 用例 20,000 次、15 样本、三对 AB/BA/AB，七行中位耗时比 0216f4a 降低 2–8 ns，所有校验和一致。R4 先处理上轮另两项 Imgproc 回退，再进行集成测量。
 - R4 在三通道 0.75 倍缩放中核对实际 Q11 横向位置和权重，满足 4→3 周期时复用三个固定插值，保留非周期路径。pyrDown 的内部五点窗口免去边界映射。ARM64、转译 x86-64 专项各 30/30，ARM64 上游 39/39。转译诊断中 F32 C1 Nearest 0.176014 → 0.038750 ms，U8 C3 Linear 0.595014 → 0.387861 ms，金字塔预计算 0.006528 → 0.000611 ms，完整 Imgproc stable 校验和一致。转译数据只用于诊断。
+- 候选 `554e825` 对应[主 CI](https://github.com/zihaomu/cvh/actions/runs/49263945906)及[原生 Linux 计时](https://github.com/zihaomu/cvh/actions/runs/49263939108)。与 ARM64 同样比较 `5aded64`，按 AB、BA、AB 计时。
+- `554e825` 本地 ARM64 的 Release ON 29/29、OFF 23/23。移位安装、直接包含、按完整提交从远程 FetchContent 各 3/3。`cvh-0.1.0-554e825643dd.tar.gz` 的 SHA-256 为 `8081a4388e46baa55a775d79795c5b9208b611c4bab55ca7613620a74e2ab172`。
+- ARM64 ASan/UBSan 24/24，独立头文件、ODR 和安装消费 15/15，转译 x86-64 专项 6/6。ARM64 Auto、UI、Scalar 各 369 个可比用例，另保留 BGR→NV12 无单接口参照的记录。Auto 的 47 项实测 NEON 含 10 项 GEMM。
+- Apple M5 的 3 项旧 reshape 回退均未再连续超限，三项候选中位耗时均为 40 ns。1920×1080 U8 C3 单线程 L1 归一化 11.552735 → 2.008412 ms。新出现的重复回退为 Core 6 项、Imgproc 1 项。保留全部原始判定，复用相同的两组二进制，按 BA、AB、BA 对所有用例再测三轮。
+- ARM64 追加反序 3 轮，全部校验和与首组相同。6 轮均超限的有 3 个小图 Norm、1 个 Transform、1 个 Reduce，Imgproc 为 0。F32 C3 Exact Nearest 在反序组有 3 次超限，增加 `0216f4a` 对 `554e825` 的同机直接对照，区分本轮变化与历史差异。
+- 主 CI 六项全部通过。macOS 24/24，Linux Clang 和 Windows MSVC 各 25/25，三平台安装示例各 3/3，Linux 上游 ON/OFF 各 3/3。GCC Header-only UI 和 x86-64-v3 各 25/25，Core 220、Imgproc 213。GEMM ISA 在 macOS 6/6，Linux 与 Windows AVX2 均为 5 通过、2 个 NEON 专项跳过，Windows 默认 2 通过、5 跳过。Linux 消毒器另跳过可选 HDR 文件。
+- 与 `0216f4a` 直接对照，ARM64 的 40 项 U8 Normalize、6 项 F32 最近邻和 7 项 reshape 均未超限，920 项校验和一致。5 项按列最大值连续变慢。隔离实验将 U8 极值的行距读取移出内层循环，1920×1080 C3 从 1.289844 降到 0.252123 ms，但逐元素 MAX 的两项配对比为 1.212、1.252，三轮均超限。保留失败数据，未将该实验纳入产品。
+- Linux EPYC 7763 原生复测完成。上轮 37 行连续超限中 36 行本轮未再连续超限。原 21 行 U8 Normalize、4 行 Resize 和 1 行金字塔预计算均三轮未超限。1920×1080 U8 C3 单线程 L1 归一化 39.891408 → 2.504646 ms，640×480 F32 C1 0.75 倍 Nearest 0.352290 → 0.075241 ms，Exact 0.171328 → 0.072531 ms。上轮 4 行 reshape 有 1 行单轮超限。
+- [双平台英文报告](../benchmark/opencv_compare/results/2026-12-14-p8-recovery/README.md)及 CSV、元数据已归档。两平台各 920 项内部校验和与 `0216f4a` 一致。Auto 的 OpenCV/cvh 时间比几何均值为 Apple M5 0.8456、Linux 0.7213。Linux 10 项 GEMM 全部实测 AVX2。Pipeline 的 144 行中 CV 超过 3% 的各为 20、4 行，两平台原始数据重放的 CSV 和报告均逐字节一致。
+- 后续优先复现 [Linux](../benchmark/opencv_compare/results/2026-12-14-p8-recovery/linux-x86-64/recurring-cases.csv) 的 F32 hconcat、F32 Linear 和小图密集 findNonZero。后者为上轮持续项。[Apple M5](../benchmark/opencv_compare/results/2026-12-14-p8-recovery/apple-m5/recurring-cases.csv) 首组仍有 6 行 Core、1 行 Imgproc 连续超限，先隔离按列最大值和逐元素 MAX 的编译布局影响，再复核小图 Norm、Transform、形态学梯度及反序测量里的 F32 C3 Exact。发布清单保留 4 个未完成项。

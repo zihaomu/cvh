@@ -14,12 +14,12 @@ affiliated with or endorsed by the OpenCV project.
 
 Repository: [github.com/zihaomu/cvh](https://github.com/zihaomu/cvh)
 
-> **Latest performance report:** [Apple M5 vs OpenCV, P8 candidate · 2026-12-14](benchmark/opencv_compare/results/2026-12-14-p8-candidate-apple-m5-opencv-upstream-performance.en.md)
+> **Latest performance report:** [Apple M5 vs OpenCV, P8 follow-up · 2026-12-14](benchmark/opencv_compare/results/2026-12-14-p8-recovery-apple-m5-opencv-upstream-performance.en.md)
 >
-> [Linux x86-64 vs OpenCV](benchmark/opencv_compare/results/2026-12-14-p8-candidate-linux-x86-64-opencv-upstream-performance.en.md) · [Two-platform review](benchmark/opencv_compare/results/2026-12-14-p8-candidate/README.md) · [Result archive](benchmark/opencv_compare/results/README.md)
+> [Linux x86-64 vs OpenCV](benchmark/opencv_compare/results/2026-12-14-p8-recovery-linux-x86-64-opencv-upstream-performance.en.md) · [Two-platform review](benchmark/opencv_compare/results/2026-12-14-p8-recovery/README.md) · [Result archive](benchmark/opencv_compare/results/README.md)
 >
 > Each single-threaded Auto comparison covered 369 supported cases. The geometric
-> mean of OpenCV time divided by cvh time was 0.8455 on Apple M5 and 0.7154 on
+> mean of OpenCV time divided by cvh time was 0.8456 on Apple M5 and 0.7213 on
 > Linux AMD EPYC 7763. The review identifies regressions and records which
 > Pipeline cases passed the stability and speed thresholds.
 
@@ -97,7 +97,7 @@ FetchContent. Copy the examples to another directory or run from this
 checkout. This pin identifies a tested candidate revision.
 
 ```sh
-cmake -S examples -B build-fetch -DCVH_REVISION=0216f4aed61afcd2b6c7b47224366728bbe15a59 -DCMAKE_BUILD_TYPE=Release
+cmake -S examples -B build-fetch -DCVH_REVISION=554e825643dd65e246dff4d14b0035e3d7818fb9 -DCMAKE_BUILD_TYPE=Release
 cmake --build build-fetch --config Release
 ctest --test-dir build-fetch -C Release --output-on-failure
 ```

@@ -2,6 +2,18 @@
 
 ## Current Snapshot
 
+[2026-12-14 P8 performance follow-up](2026-12-14-p8-recovery/README.md)
+compares `554e825` with the original baseline, tracks recurring regressions
+from the previous review and records additional Apple M5 diagnostics.
+The per-session performance gate remains open.
+
+| Host | Product Auto | Raw data | Configuration |
+| --- | --- | --- | --- |
+| Apple M5 | [English report](2026-12-14-p8-recovery-apple-m5-opencv-upstream-performance.en.md) | [CSV](2026-12-14-p8-recovery-apple-m5-opencv-upstream-performance.csv) | [Metadata](2026-12-14-p8-recovery-apple-m5-opencv-upstream-performance.meta.json) |
+| Linux AMD EPYC 7763 | [English report](2026-12-14-p8-recovery-linux-x86-64-opencv-upstream-performance.en.md) | [CSV](2026-12-14-p8-recovery-linux-x86-64-opencv-upstream-performance.csv) | [Metadata](2026-12-14-p8-recovery-linux-x86-64-opencv-upstream-performance.meta.json) |
+
+## Before the performance follow-up
+
 [2026-12-14 P8 candidate review](2026-12-14-p8-candidate/README.md) covers clean
 `0216f4a` on both platforms, with three internal pairs, full Auto, forced UI,
 forced scalar and three paired hot/streaming Pipeline sessions per host.
