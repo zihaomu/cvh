@@ -97,7 +97,7 @@ FetchContent. Copy the examples to another directory or run from this
 checkout. This pin identifies a tested candidate revision.
 
 ```sh
-cmake -S examples -B build-fetch -DCVH_REVISION=8a77ed7a2a28365ac43bbcc73f077cdbaf88f196 -DCMAKE_BUILD_TYPE=Release
+cmake -S examples -B build-fetch -DCVH_REVISION=cb558405c868f1fb505e09ddbae899e8eb5f37a1 -DCMAKE_BUILD_TYPE=Release
 cmake --build build-fetch --config Release
 ctest --test-dir build-fetch -C Release --output-on-failure
 ```
@@ -186,12 +186,12 @@ Legend:
 | `imgproc` | kernel generators, `integral`, `Scharr`, `Laplacian`, `spatialGradient`, `sqrBoxFilter` | Supported | F32/F64 kernel generation, U8 integral sums, derivative extensions, and wide-accumulator square filtering for the documented subset. | Scalar public-header baseline; benchmark rows are established. |
 | `imgproc` | `medianBlur`, `bilateralFilter`, `stackBlur`, `adaptiveThreshold`, `thresholdWithMask`, `equalizeHist`, `applyColorMap` | Supported | U8/F32 nonlinear filters and masked/statistical intensity transforms for the documented type, channel, border, and colormap subsets. | Scalar public-header baseline; no fast path is claimed. |
 | `imgproc` | accumulate family, `blendLinear`, pyramid family, `cvtColorTwoPlane` | Supported | U8/F32 accumulation and blending, fixed-kernel Gaussian pyramids, and separate-plane NV12/NV21 decode. | Scalar public-header baseline; benchmark rows are established. |
-| `imgproc` | `demosaicing` | WIP | The existing U8 bilinear Bayer implementation remains callable for evaluation, but is excluded from the v0.1 support commitment because demand is low and the RC benchmark is `11.70x` behind OpenCV. | Retain correctness and benchmark evidence; reconsider only in a demand-driven later batch. |
+| `imgproc` | `demosaicing` | WIP | The existing U8 bilinear Bayer implementation remains callable for evaluation, but is excluded from the v0.1 support commitment following the August RC benchmark and demand review. | Retain correctness and benchmark evidence; reconsider only in a demand-driven later batch. |
 | `imgproc` | affine/perspective matrix generators, rotation matrix, affine inverse | Supported | Point2f/Point2d matrix generation plus F32/F64 2x3 inverse with explicit degenerate-input behavior. | Small fixed-size scalar solve; no fast path is needed. |
 | `imgproc` | `remap`, `convertMaps`, `warpPerspective`, `getRectSubPix` | Supported | U8/F32 C1/C3/C4 nearest/bilinear geometric sampling, three map layouts, F32/F64 perspective matrices, and sub-pixel patches. | Public scalar baseline with Mode A/B benchmark rows; SIMD is pending. |
 | `imgproc` | `Canny` | Supported + fast path | Image overload for `CV_8UC1`; derivative overload for `CV_16SC1`; `apertureSize=3/5`; L1/L2 gradient. | Shared header magnitude/NMS/hysteresis path. |
 | `imgproc` | `erode`, `dilate`, `morphologyEx` | Supported + fast path | `CV_8U`; `MORPH_ERODE`, `DILATE`, `OPEN`, `CLOSE`, `GRADIENT`, `TOPHAT`, `BLACKHAT`, `HITMISS`; `HITMISS` limited to `CV_8UC1`. | Shared 3x3 rectangular min/max header path; generic kernels fall back. |
-| `pipeline` | `pipe`, `PipelinePlan`, borrowed views, `recipes::modelInput` | Supported + fast path | Ordered packed Gray/BGR/RGB U8/F32 scalar chains, plus the documented packed/NV12/NV21 model-input v1 matrix to continuous batch-1 F32/U8/S8 NCHW/NHWC tensors. | Staged scalar fallback, one-group scalar direct store for canonical Recipes, and narrow measured ARM NEON Nearest predicates; see `doc/pipeline-module-design.md`. |
+| `pipeline` | `pipe`, `PipelinePlan`, borrowed views, `recipes::modelInput` | Supported + fast path | Ordered packed Gray/BGR/RGB U8/F32 scalar chains, plus the documented packed/NV12/NV21 model-input v1 matrix to continuous batch-1 F32/U8/S8 NCHW/NHWC tensors. | Staged scalar fallback, one-group scalar direct store for canonical Recipes, and selected ARM NEON Nearest and Linear paths; see `doc/pipeline-module-design.md`. |
 | `imgcodecs` | `imread` | Supported | stb-backed `CV_8U` image load with `IMREAD_UNCHANGED`, `IMREAD_GRAYSCALE`, `IMREAD_COLOR`; OpenCV-style BGR/BGRA output for color reads. | Same behavior as baseline. |
 | `imgcodecs` | `imwrite` | Supported | `CV_8U` 2D `C1` / `C3` / `C4`; writes `png`, `jpg/jpeg`, `bmp`. | Same behavior as baseline. |
 | `highgui` | `namedWindow`, `imshow`, `waitKey`, `destroyWindow`, `destroyAllWindows` | Supported | Optional header-only AppKit/Win32/X11 window and event-loop subset; `imshow` accepts 2D U8 C1/C3/C4. | Uses the separate `cvh::highgui` target. |
@@ -244,7 +244,7 @@ Current accepted fast paths:
 Compare workspace:
 
 - [Benchmark Framework](benchmark/readme.md) - internal header-only regression and OpenCV upstream compare design
-- [OpenCV Compare README](benchmark/opencv_compare/README.md) - UI-forced `cvh::headers` versus upstream OpenCV
+- [OpenCV Compare README](benchmark/opencv_compare/README.md) - product Auto and forced dispatch versus OpenCV
 - [OpenCV UI Kernel Migration Checklist](doc/opencv-ui-kernel-migration-checklist.md)
 
 Scripts:

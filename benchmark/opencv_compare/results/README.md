@@ -6,7 +6,7 @@
 - [v0.1 NEON hot-kernel product-auto raw CSV](2026-08-06-v0.1-neon-hot-opencv-upstream-performance.csv)
 - [v0.1 NEON hot-kernel product-auto run metadata](2026-08-06-v0.1-neon-hot-opencv-upstream-performance.meta.json)
 
-This is the current reviewed full comparison. It used product `cvh_auto`
+This August snapshot used the NEON hot-kernel candidate. It used product `cvh_auto`
 dispatch on Apple M5 with one thread and contains 370 rows. Of these, 369 are
 valid and the one expected `UNSUPPORTED` row records that upstream OpenCV has
 no single-call BGR-to-NV12 encoder. The clean `adac8bd` cvh snapshot records
@@ -21,6 +21,13 @@ to `1.0031x`. The upstream checkout's dirty marker is limited to its
 `.gitignore`; the compared OpenCV source commit is `d48bf69`.
 
 ## Historical Snapshots
+
+- [2026-12-14 P8 before the long GEMM fix](2026-12-14-p8/README.md).
+  The [Apple Auto report](2026-12-14-p8-apple-m5-opencv-upstream-performance.en.md),
+  [CSV](2026-12-14-p8-apple-m5-opencv-upstream-performance.csv) and
+  [metadata](2026-12-14-p8-apple-m5-opencv-upstream-performance.meta.json)
+  accompany both internal runs. The Linux Auto correctness check failed at
+  512-square NN GEMM. The incomplete run is retained for diagnosis.
 
 - [2026-08-06 pre-hot-kernel v0.1 RC product-auto report](2026-08-06-v0.1-rc-auto-opencv-upstream-performance.en.md),
   [CSV](2026-08-06-v0.1-rc-auto-opencv-upstream-performance.csv), and

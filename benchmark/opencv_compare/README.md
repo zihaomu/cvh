@@ -122,6 +122,10 @@ Current caveats:
 
 ## Dated Snapshots
 
+- [2026-12-14 P8 diagnostic review](results/2026-12-14-p8/README.md)
+  includes both product and forced modes, internal regressions, Pipeline
+  stability and integration costs.
+
 - [2026-08-06 v0.1 RC product-auto OpenCV upstream performance (English)](results/2026-08-06-v0.1-rc-auto-opencv-upstream-performance.en.md):
   clean `cbd5076` cvh snapshot on Apple M5, single-threaded full profile; 369
   valid rows, overall geometric mean `0.7406`, Core `0.6539`, and Imgproc

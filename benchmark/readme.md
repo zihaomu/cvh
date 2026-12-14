@@ -10,6 +10,20 @@
 - **内部回归模式**：旧版本 header-only 和当前版本 header-only 对比，用来指导提速过程。
 - **OpenCV 对比模式**：当前 header-only 实现和官方 OpenCV 主仓库实现对比，用来展示差距和选择优化优先级。
 
+## P8 候选版本测量
+
+在干净的独立工作区执行。把 `CVH_OPENCV_DIR` 指向已在 `build-slim` 编译好静态
+Core 和 Imgproc 的固定参照仓库，并为 `CVH_COMPARE_BUILD_DIR` 选择与该配置匹配的缓存。
+输出目录必须尚不存在。脚本保留三轮内部对照、Auto、UI、Scalar 和三轮 Pipeline 记录。
+
+```bash
+scripts/measure_candidate.sh 5aded649ee81374e32b51fc4bbdd376daa860009 build-p8-evidence
+```
+
+单独复测 Pipeline 时换用新的输出目录并在命令末尾添加 `--pipeline-only`。
+脚本执行成功表示测量结束。按 [P8 诊断报告](opencv_compare/results/2026-12-14-p8/README.md)
+查看各轮回退、校验和变化与稳定性，保留所有失败行。
+
 ## Mode A: Internal Header-only Regression
 
 内部回归模式回答的问题是：这次改动让 `cvh` 自己变快了，还是变慢了？

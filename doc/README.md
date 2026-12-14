@@ -6,6 +6,7 @@ binary dependency of the normal cvh package.
 
 ## Getting started and release
 
+- [P8 pre-fix measurements and Linux GEMM failure](../benchmark/opencv_compare/results/2026-12-14-p8/README.md)
 - [Standalone C++ examples](../examples/) and [OpenCV migration](opencv-migration.md)
 - [Pipeline model input tutorial](pipeline-quickstart.md)
 - [Candidate checklist](release-checklist.md) and [changelog](../CHANGELOG.md)

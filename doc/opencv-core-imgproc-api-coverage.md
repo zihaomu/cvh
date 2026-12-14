@@ -352,7 +352,7 @@ Public implementation source:
 
 | Upstream API | Status | Retained scope and re-entry gate |
 |---|---|---|
-| `demosaicing` | Deferred preview | The U8 Bayer BG/GB/RG/GR bilinear implementation, [standalone header](../include/cvh/imgproc/demosaicing.h), correctness tests, upstream differential and benchmark case remain available for evaluation. It is excluded from v0.1 support after the RC measured OpenCV `11.70x` faster; re-entry requires a real Bayer pipeline demand and an explicit performance acceptance gate. |
+| `demosaicing` | Deferred preview | The U8 Bayer BG/GB/RG/GR bilinear implementation, [standalone header](../include/cvh/imgproc/demosaicing.h), correctness tests, upstream differential and benchmark case remain available for evaluation. It is excluded from v0.1 support after the August RC measured OpenCV `11.70x` faster; re-entry requires a real Bayer pipeline demand and an explicit performance acceptance gate. |
 
 The dated v0.1 RC report remains immutable historical evidence. Keeping a
 correct implementation or benchmark row does not by itself make this family a
