@@ -14,14 +14,14 @@ affiliated with or endorsed by the OpenCV project.
 
 Repository: [github.com/zihaomu/cvh](https://github.com/zihaomu/cvh)
 
-> **Latest performance report:** [cvh v0.1 RC product-auto vs OpenCV upstream benchmark (2026-08-06, English)](benchmark/opencv_compare/results/2026-08-06-v0.1-rc-auto-opencv-upstream-performance.en.md)
+> **Latest performance report:** [Apple M5 vs OpenCV, P8 candidate · 2026-12-14](benchmark/opencv_compare/results/2026-12-14-p8-candidate-apple-m5-opencv-upstream-performance.en.md)
 >
-> Apple M5, single-threaded full profile: 370 cases using the single public
-> `cvh::headers` target with product `cvh_auto` dispatch. The report records
-> `algorithm_path -> dispatch_path -> isa_observed` for every case; all 10 GEMM
-> cases selected the direct NEON backend on this host. Raw data, metadata, and
-> immutable older snapshots are listed in the
-> [benchmark result index](benchmark/opencv_compare/results/README.md).
+> [Linux x86-64 vs OpenCV](benchmark/opencv_compare/results/2026-12-14-p8-candidate-linux-x86-64-opencv-upstream-performance.en.md) · [Two-platform review](benchmark/opencv_compare/results/2026-12-14-p8-candidate/README.md) · [Result archive](benchmark/opencv_compare/results/README.md)
+>
+> Each single-threaded Auto comparison covered 369 supported cases. The geometric
+> mean of OpenCV time divided by cvh time was 0.8455 on Apple M5 and 0.7154 on
+> Linux AMD EPYC 7763. The review identifies regressions and records which
+> Pipeline cases passed the stability and speed thresholds.
 
 ## Status
 
@@ -97,7 +97,7 @@ FetchContent. Copy the examples to another directory or run from this
 checkout. This pin identifies a tested candidate revision.
 
 ```sh
-cmake -S examples -B build-fetch -DCVH_REVISION=cb558405c868f1fb505e09ddbae899e8eb5f37a1 -DCMAKE_BUILD_TYPE=Release
+cmake -S examples -B build-fetch -DCVH_REVISION=0216f4aed61afcd2b6c7b47224366728bbe15a59 -DCMAKE_BUILD_TYPE=Release
 cmake --build build-fetch --config Release
 ctest --test-dir build-fetch -C Release --output-on-failure
 ```

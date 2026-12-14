@@ -4,9 +4,10 @@ Updated 2026-12-14
 
 Historical baseline: `cbd5076` (`release: align support scope and auto dispatch reporting`)
 
-Current stage: P7.2 verified, P7.3 and P7.4 in progress under the
+Current stage: P7.2 and P7.3 verified, P7.4 evidence collected under the
 [P8 execution plan](cvh-v0.1-p8-correctness-and-release-plan.md).
-The candidate is for branch CI only. Release publication is on hold.
+The owner authorized branch CI only. Publication is on hold. Unresolved
+performance regressions also preclude release approval.
 
 ## 1. Purpose
 
@@ -76,7 +77,7 @@ Status: complete in `d96bfde`.
 
 ## 4. P7.2: User Onboarding And Release Packaging
 
-Candidates `8a77ed7` and `4d65a69` passed the local [archive preflight](release-checklist.md)
+Candidates `8a77ed7`, `4d65a69` and `0216f4a` passed the local [archive preflight](release-checklist.md)
 and three external example tests in each integration mode. See the
 [P8 execution record](cvh-v0.1-p8-correctness-and-release-plan.md) for CI status.
 
@@ -126,6 +127,14 @@ Add and validate:
 
 ## 5. P7.3: Cross-Platform Quality Gates
 
+[Candidate CI](https://github.com/zihaomu/cvh/actions/runs/49241556080)
+passed all six jobs on the measured revision after the x86 GEMM correction.
+Linux GCC, Clang and Windows each ran 25 CTest targets, macOS ran 24.
+Installed examples passed on all three systems. The native AVX2 and NEON
+jobs exercised the forced GEMM dispatches. Default MSVC reported fallback,
+and its separate AVX2 build passed all five applicable tests. The Linux
+sanitizer run skipped the optional HDR fixture and two NEON-only GEMM cases.
+
 ### Required platform matrix
 
 | Platform | Toolchain | Required coverage |
@@ -150,8 +159,14 @@ Acceptance criteria:
 
 ## 6. P7.4: Current Performance Baseline
 
-Performance claims must be regenerated after the P7.1 target and dispatch
-consolidation.
+[Initial measurements](../benchmark/opencv_compare/results/2026-12-14-p8/README.md)
+exposed an x86 cancellation error in the 512-square GEMM comparison.
+The [replacement measurement](https://github.com/zihaomu/cvh/actions/runs/49241549591)
+passed the original numerical tolerance. The [candidate evidence](../benchmark/opencv_compare/results/2026-12-14-p8-candidate/README.md)
+records every session. On Apple M5, three Core and zero Imgproc rows exceeded
+8% in every pair. Linux had 32 Core and five Imgproc rows above the limit in
+all three pairs. The U8 normalize and F32 resize costs still need investigation.
+No blanket Pipeline or OpenCV speed advantage is claimed.
 
 Required reports:
 
@@ -170,17 +185,17 @@ Every report records:
 
 Acceptance criteria:
 
-- [ ] README points to an English report generated from the release candidate.
-- [ ] Product-auto reports record specialized ISA paths; forced UI diagnostics exclude them.
-- [ ] Regressions are separated from accepted numerical or implementation changes.
-- [ ] Dated reports remain immutable after publication.
+- [x] README points to an English report generated from the release candidate.
+- [x] Product-auto reports record specialized ISA paths; forced UI diagnostics exclude them.
+- [x] Regressions are separated from accepted numerical or implementation changes.
+- [x] Dated reports remain immutable after publication.
 
 ## 7. `cvh 0.1.0` Definition Of Done
 
 ### Product and documentation
 
-- [ ] README, design, API coverage, CI, and optimization documents agree.
-- [ ] Supported API claims are traceable to tests.
+- [x] README, design, API coverage, CI, and optimization documents agree.
+- [x] Supported API claims are traceable to tests.
 - [x] Public target and configuration examples are executable.
 
 ### Integration and release
@@ -191,16 +206,27 @@ Acceptance criteria:
 
 ### Correctness and platforms
 
-- [ ] Linux GCC/Clang required gate passes.
+- [x] Linux GCC/Clang required gate passes.
 - [x] macOS ARM64 required gate passes.
 - [x] Windows MSVC required gate passes.
-- [ ] Sanitizers and install-tree consumers pass.
+- [x] Sanitizers and install-tree consumers pass.
 
 ### Performance
 
 - [ ] The current English performance report matches the release commit.
 - [x] Scalar, UI, NEON, and AVX2 forced-path tests cover accepted GEMM dispatch.
 - [ ] Important Core and Imgproc anchors have no unexplained regression.
+
+### Preflight decision
+
+Keep the candidate unpublished. `VERSION.txt`, the generated package,
+`find_package(cvh 0.1.0 EXACT)` and the unreleased change log agree.
+The [execution record](cvh-v0.1-p8-correctness-and-release-plan.md) includes
+the local archive digest. No tag or public release exists for this work.
+The two-platform measurements and primary CI were run on `0216f4a`.
+Subsequent changes contain only documentation, measurements and their index.
+Retest any code changes and resolve the remaining performance questions
+before deciding whether to tag a release.
 
 ## 8. Post-Release Priorities
 

@@ -2,6 +2,18 @@
 
 ## Current Snapshot
 
+[2026-12-14 P8 candidate review](2026-12-14-p8-candidate/README.md) covers clean
+`0216f4a` on both platforms, with three internal pairs, full Auto, forced UI,
+forced scalar and three paired hot/streaming Pipeline sessions per host.
+The internal regression gates remain open.
+
+| Host | Product Auto | Raw data | Configuration |
+| --- | --- | --- | --- |
+| Apple M5 | [English report](2026-12-14-p8-candidate-apple-m5-opencv-upstream-performance.en.md) | [CSV](2026-12-14-p8-candidate-apple-m5-opencv-upstream-performance.csv) | [Metadata](2026-12-14-p8-candidate-apple-m5-opencv-upstream-performance.meta.json) |
+| Linux AMD EPYC 7763 | [English report](2026-12-14-p8-candidate-linux-x86-64-opencv-upstream-performance.en.md) | [CSV](2026-12-14-p8-candidate-linux-x86-64-opencv-upstream-performance.csv) | [Metadata](2026-12-14-p8-candidate-linux-x86-64-opencv-upstream-performance.meta.json) |
+
+## August 2026 NEON snapshot
+
 - [v0.1 NEON hot-kernel product-auto English report](2026-08-06-v0.1-neon-hot-opencv-upstream-performance.en.md)
 - [v0.1 NEON hot-kernel product-auto raw CSV](2026-08-06-v0.1-neon-hot-opencv-upstream-performance.csv)
 - [v0.1 NEON hot-kernel product-auto run metadata](2026-08-06-v0.1-neon-hot-opencv-upstream-performance.meta.json)

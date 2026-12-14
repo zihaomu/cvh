@@ -21,7 +21,7 @@ scripts/measure_candidate.sh 5aded649ee81374e32b51fc4bbdd376daa860009 build-p8-e
 ```
 
 单独复测 Pipeline 时换用新的输出目录并在命令末尾添加 `--pipeline-only`。
-脚本执行成功表示测量结束。按 [P8 诊断报告](opencv_compare/results/2026-12-14-p8/README.md)
+脚本执行成功表示测量结束。按 [P8 候选版报告](opencv_compare/results/2026-12-14-p8-candidate/README.md)
 查看各轮回退、校验和变化与稳定性，保留所有失败行。
 
 ## Mode A: Internal Header-only Regression
