@@ -1,8 +1,8 @@
 # cvh 0.1 Release Readiness And Next-Stage Plan
 
-Updated: 2026-08-06
+Updated 2026-12-14
 
-Current baseline: `cbd5076` (`release: align support scope and auto dispatch reporting`)
+Historical baseline: `cbd5076` (`release: align support scope and auto dispatch reporting`)
 
 Current stage: P7.2 and P7.3 in progress under the
 [P8 execution plan](cvh-v0.1-p8-correctness-and-release-plan.md).
@@ -76,6 +76,10 @@ Status: complete in `d96bfde`.
 
 ## 4. P7.2: User Onboarding And Release Packaging
 
+Candidate `8a77ed7` passed the local [archive preflight](release-checklist.md)
+and three external example tests in each integration mode. See the
+[P8 execution record](cvh-v0.1-p8-correctness-and-release-plan.md) for CI status.
+
 ### 4.1 Supported integration paths
 
 README must provide tested examples for:
@@ -115,10 +119,10 @@ Add and validate:
 
 ### 4.4 Acceptance criteria
 
-- [ ] A clean external directory can use all three supported integration paths.
+- [x] A clean external directory can use all three supported integration paths.
 - [ ] Product examples compile in CI.
-- [ ] The source archive installs and is consumed without the repository build tree.
-- [ ] Release documentation contains no developer-machine paths.
+- [x] The source archive installs and is consumed without the repository build tree.
+- [x] Release documentation contains no developer-machine paths.
 
 ## 5. P7.3: Cross-Platform Quality Gates
 
@@ -181,7 +185,7 @@ Acceptance criteria:
 
 ### Integration and release
 
-- [ ] Direct include, install package, and FetchContent consumers pass.
+- [x] Direct include, install package, and FetchContent consumers pass.
 - [ ] Version, tag, package version, changelog, and release notes agree.
 - [ ] Source archive and checksum are published and independently verified.
 

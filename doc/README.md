@@ -4,6 +4,13 @@
 API, behavior, and performance reference; it is not the product identity or a
 binary dependency of the normal cvh package.
 
+## Getting started and release
+
+- [Standalone C++ examples](../examples/) and [OpenCV migration](opencv-migration.md)
+- [Pipeline model input tutorial](pipeline-quickstart.md)
+- [Candidate checklist](release-checklist.md) and [changelog](../CHANGELOG.md)
+- [Contributing](../CONTRIBUTING.md) and [security contact](../SECURITY.md)
+
 ## Current Documents
 
 - [design.md](design.md): product direction, header-only contract, public

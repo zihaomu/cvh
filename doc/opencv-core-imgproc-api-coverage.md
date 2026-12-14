@@ -1,8 +1,11 @@
 # OpenCV Core / Imgproc API Coverage
 
-Last updated: 2026-08-06
-
-cvh baseline: `cbd5076`
+Coverage inventory baseline `cbd5076`. The
+[P8 regression inventory](cvh-v0.1-p8-correctness-and-release-plan.md)
+adds evidence for linear enlargement, implicit sizes, two-dimensional
+parent-aware padding and filtering, and limited-range NV12/NV21 decoding.
+The inventory counts operation families. Individual depth, interpolation,
+border and ISA combinations have separate tests.
 
 ## 1. Purpose
 

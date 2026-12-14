@@ -59,6 +59,54 @@ The `cvh` CMake package exposes two public header-only targets:
 
 New optimized paths enter `cvh::headers` only after correctness and benchmark acceptance; users do not select individual ISA implementations.
 
+## Quick start
+
+Use a C++17 compiler and CMake 3.16 or newer. From a checkout, verify the
+first example without downloading images or building OpenCV.
+
+```sh
+cmake -S examples -B build-examples -DCVH_SOURCE="$PWD" -DCMAKE_BUILD_TYPE=Release
+cmake --build build-examples --config Release --target mat
+ctest --test-dir build-examples -C Release -R '^mat$' --output-on-failure
+```
+
+The [Mat example](examples/mat.cpp) prints `parent=90 copy=20`. Build the
+other targets and run CTest without the filter for PNG, Canny, contours,
+and [prepared NV12 model input](doc/pipeline-quickstart.md).
+Use `-DCVH_ENABLE_OPTIMIZATION=OFF` at configure time for scalar headers.
+
+### Installed CMake package
+
+```sh
+cmake -S . -B build-package -DCMAKE_INSTALL_PREFIX="$PWD/build-prefix"
+cmake --install build-package --config Release
+cmake -S examples -B build-installed -DCMAKE_PREFIX_PATH="$PWD/build-prefix" -DCMAKE_BUILD_TYPE=Release
+cmake --build build-installed --config Release
+ctest --test-dir build-installed -C Release --output-on-failure
+```
+
+Pass the scalar option when configuring the package itself. To add the
+[interactive preview](examples/preview.cpp), configure the installed
+consumer with `-DCVH_EXAMPLE_GUI=ON` and run `preview path/to/image.png`
+from the binary directory on a machine with a display.
+
+### Commit-pinned FetchContent
+
+The standalone [example project](examples/CMakeLists.txt) also supports
+FetchContent. Copy the examples to another directory or run from this
+checkout. This pin identifies a tested candidate revision.
+
+```sh
+cmake -S examples -B build-fetch -DCVH_REVISION=8a77ed7a2a28365ac43bbcc73f077cdbaf88f196 -DCMAKE_BUILD_TYPE=Release
+cmake --build build-fetch --config Release
+ctest --test-dir build-fetch -C Release --output-on-failure
+```
+
+The scalar option applies at the initial FetchContent configure. Use
+`cvh::headers` for compute and `cvh::highgui` for optional display. See the
+[migration guide](doc/opencv-migration.md), [change log](CHANGELOG.md),
+[contributing guide](CONTRIBUTING.md) and [security contact](SECURITY.md).
+
 ## Usage
 
 For CMake users, `cvh::headers` propagates all required include roots. For non-CMake direct include usage, add both `include/` and `include/cvh/3rdparty/opencv_intrin/` to the compiler include path.
