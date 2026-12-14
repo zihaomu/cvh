@@ -1,9 +1,10 @@
 # cvh P8 工作计划：修复兼容性问题并交付 v0.1.0
 
-更新于 2026-12-14 · 回退 Linux 上的范数和仿射性能退化，待复测
+更新于 2026-12-14 · 热点复查完成，正确性与三平台 CI 通过，性能未达标，暂不发布
 
-**本轮结论**　候选 `554e825` 的正确性、三平台 CI、接入和本地打包验证通过。
-两平台[性能复测](../benchmark/opencv_compare/results/2026-12-14-p8-recovery/README.md)已归档，内部性能门槛仍未通过。
+**本轮结论**　候选 `8bcf50b` 的正确性、三平台 CI、接入和本地打包验证通过。
+[双平台复测与原始数据](../benchmark/opencv_compare/results/2026-12-14-p8-dispatch/README.md)已归档。
+原 10 项中 9 项三轮均达标，Apple 梯度超限一次。全量性能门槛仍未通过。
 按授权只提交并推送独立分支，不合并、不创建标签、不发布。
 
 [项目评审](cvh-v0.1-project-review-2026-12-14.md)中的 U8 Linear 从 32/72
@@ -20,7 +21,7 @@
 | P8.3 用户接入与打包 | 完成 | 可运行示例、接入指南和源码包 | P7.2 接入与打包清单 |
 | P8.4 候选版本性能基线 | 完成基线，性能门槛未通过 | ARM64 和 x86-64 报告、原始数据与元数据 | P7.4 性能清单 |
 | P8.4 后续性能回退复查 | 已完成复测，仍有回退 | 同一基线的双平台数据、原始校验和与差分验证 | 第 8 节 R1–R4 |
-| P8.4 剩余热点复查 | 进行中 | 10 项跨平台热点、上游验证、原始数据 | 第 9 节 R5–R7 |
+| P8.4 剩余热点复查 | 复测完成，逐轮门槛未通过 | 10 项跨平台热点、上游验证、原始数据 | 第 9 节 R5–R7 |
 | P8.5 发布 0.1.0 | 本地预检完成，暂不发布 | 版本、发布说明、归档和独立校验结果 | 发布计划第 7 节 |
 | P9 端侧 AI 应用 | 候选 | 真实模型、设备和输入链的端到端证据 | 按应用需求单独立项 |
 
@@ -162,11 +163,10 @@ Linux ARM64、交互式窗口和真实模型推理不在本轮运行范围。
 
 ### P8.5 发布检查
 
-**暂缓发布。** 版本号与安装消费已验证，源码归档和校验和保留在本地。
-[三平台 CI](https://github.com/zihaomu/cvh/actions/runs/49263945906)、
-[Linux 测量](https://github.com/zihaomu/cvh/actions/runs/49263939108)和 ARM64 测量都使用 `554e825`。
-后续仅归档数据并更新文档。远程计时作业成功表示数据完整，每一轮都按原始门槛独立判断。
-[第 8 节](#8-p84-后续性能回退复查)记录剩余风险。用户要求暂不发布。
+**暂缓发布。** 版本号及源码归档已验证。[三平台 CI](https://github.com/zihaomu/cvh/actions/runs/49286438101)、
+[Linux 计时](https://github.com/zihaomu/cvh/actions/runs/49286431997)和 Apple M5 计时使用同一提交 `8bcf50b`。
+后续改动限于文档与测量归档。作业成功表示数据完整，每一轮按原有门槛独立判定。
+[第 9 节](#9-p84-剩余热点复查)保留复测结果、未解决问题和后续建议。用户要求暂不发布。
 
 对照[发布计划第 7 节](cvh-v0.1-release-readiness-and-next-stage-plan.md)逐项核验。
 确认支持范围与测试一致、外部示例可运行、三平台结果齐全、性能回退已有解释。
@@ -287,9 +287,9 @@ Apple M5 七行和 Linux 三行。继续使用 `5aded64`、每轮 8% 门槛和�
 
 | 批次 | 状态 | 验收依据 |
 | --- | --- | --- |
-| R5 Core | 已限制到 ARM64，双架构专项通过，待原生计时 | 按列极值、小图范数、Transform、findNonZero 和 hconcat，复核逐元素 MAX |
-| R6 Imgproc | 三轮目标均未超限，上游通过 | F32 Linear、F32 C3 Exact、形态学梯度，核对 ROI、尾部和上游结果 |
-| R7 集成验收 | 开始限定版完整验证 | ON/OFF、消毒器、头文件、平台 CI、双平台性能归档与接入预检 |
+| R5 Core | 原目标均未连续超限，Linux 另有 3 项待查 | 按列极值、小图范数、Transform、findNonZero 和 hconcat，复核逐元素 MAX |
+| R6 Imgproc | 原目标均未连续超限，上游通过，Apple 波动大 | F32 Linear、F32 C3 Exact、形态学梯度，核对 ROI、尾部和上游结果 |
+| R7 集成验收 | 三平台和接入通过，性能归档已验证，性能门槛未通过 | ON/OFF、消毒器、头文件、平台 CI、双平台性能归档与接入预检 |
 
 执行记录
 
@@ -310,3 +310,25 @@ Apple M5 七行和 Linux 三行。继续使用 `5aded64`、每轮 8% 门槛和�
 - `bb1364a` 原 Linux 三项均未连续超限。findNonZero 0.002313 → 0.000847 ms，F32 Linear 0.805257 → 0.245218 ms，hconcat 0.579197 → 0.670480 ms 且两轮超限。新增 23 行 Core 连续超限包含 15 行 U8 Norm、1 行 F32 C3→C4 Transform。1920×1080 C3 L2 比基线慢 46.4%，Transform 慢 24.8%。限制双累加和定宽仿射特化到 ARM64，让 x86 回到原路径。
 - `bb1364a` 的 6 项主 CI 均通过。[首轮性能报告](../benchmark/opencv_compare/results/2026-12-14-p8-residual/README.md)记录原 10 项与新增退化。Linux 的 F32 Linear 及密集 findNonZero 均未超限。两平台与 `554e825` 的校验和差异均为 3 个 F32 Linear 输入，均在上游逐一验过。保留失败候选的全部数据，架构限定版重新接受同一套门槛。
 - 回退后，ARM64 和转译 x86-64 各有 38 个归约和 Transform 专项通过，两个完整 Core 模块也通过。x86 使用原先的单累加、通用通道处理及完整行描述。
+- `8bcf50b` 同步启动[三平台 CI](https://github.com/zihaomu/cvh/actions/runs/49286438101)与[原生 Linux 计时](https://github.com/zihaomu/cvh/actions/runs/49286431997)，ARM64 独立工作区同步至这一提交。
+- `8bcf50b` 直接包含、移位安装及远程 FetchContent 各 3/3。`cvh-0.1.0-8bcf50bb11a2.tar.gz` SHA-256 为 `7b3e879b4e0d2506c711529193b95625f1dfa1b2e9f9180a49f99ba76f9aa8e7`。
+- `8bcf50b` 本地 ARM64 优化 ON 29/29、OFF 23/23、ASan/UBSan 24/24，转译 x86-64 专项 6/6，头文件、ODR 和安装消费 15/15。
+- `8bcf50b` 的 Apple 首组三轮，七项中仅梯度超限一次。Core 超限 202、159、159 行，Imgproc 为 84、122、82 行，重复三轮的分别为 8、14 行。两套候选的 Imgproc 二进制 SHA-256 相同，重用 `8bcf50b` 的二进制追加 BA/AB/BA，检查波动。
+- `8bcf50b` 的 6 个主 CI 作业通过。核对 22 份 XML，Linux GCC、Clang 与 Windows 各 25/25，macOS 24/24，三平台安装示例各 3/3，上游优化 ON、OFF 各 3/3。Linux 消毒器 Core 221/221、Imgproc 215/215，跳过可选 HDR 与两项架构相关 GEMM。Windows 默认与 AVX2 版本分别通过 2 和 5 项适用 GEMM，macOS 通过 6 项。
+- Apple 追加三轮逆序运行后，原七项中的 L1、Inf、梯度各 1/6 超限，其余四项 0/6。两个逐元素 F32 MAX 与 F32 C3 最近邻 Exact 均 0/6。全量 920 项中没有六轮均超限的用例，但 31 项 Core 和 6 项 Imgproc 有五轮超限。复测保留所有逐轮失败。
+- 原生 Linux 作业改由 Intel Xeon Platinum 8573C 执行。对同机 `5aded64`，原 3 项与 x86 回退相关 16 项均 0/3 超限，后者配对中位比为 0.9902–1.0061。原 AMD EPYC 7763 上的回退效果仍需同型号复核。Core 超限 20、32、21 行，逐元素 MIN、Mat 释放再创建、插入通道连续三轮超限。Imgproc 超限 3、1、1 行，无连续三轮超限。
+- `8bcf50b` 每个平台的 920 项内部校验和均与 `bb1364a` 一致。重放 18 份内部摘要，超限判定完全一致，仅 Linux 第二轮 Core 几何均值在 macOS 重算时相差一个最小浮点间隔。两平台 Pipeline 聚合表及报告逐字节一致。Auto、强制 UI、强制 Scalar 各 369 项有效，BGR 到 NV12 单调用缺失另记。Apple 的 144 行 Pipeline 有 138 行 CV 超限，Linux 有 1 行。只有 Linux PF5 流式通过完整性能判定。
+
+### 本轮结论与后续顺序
+
+[双平台报告](../benchmark/opencv_compare/results/2026-12-14-p8-dispatch/README.md)保留每轮结果、校验和与执行环境。
+原十项中九项在主测的三轮均达标，Apple 形态学梯度超限一次。上游数值阈值、8% 逐轮门槛
+与 Pipeline 稳定性门槛保持不变。发布清单仍有四项未勾选，包括重要热点回退、正式版本报告、
+版本与标签一致性及公开归档校验。
+
+1. Linux 先看 640×480 C3 插入通道（配对中位比 1.101），再确认 32×32 逐元素 MIN（1.165）
+   及释放再创建（1.104）。后两项每次耗时不足 0.2 微秒。按同一基线在 AMD EPYC 7763 补测 Norm 和 Transform。
+2. Apple 在低负载条件下重测[六轮对照表](../benchmark/opencv_compare/results/2026-12-14-p8-dispatch/apple-m5/reverse-order.csv)
+   中 `total_crossings=5` 的 37 项，同时核验 Pipeline 稳定性。优先检查 640×480 C3 均值与标准差、
+   差值无穷范数和按行求平均。
+3. 在复现之前保留本轮数据，不把跨 CPU 变化直接归因于代码。发布仍按第 5 节暂缓。

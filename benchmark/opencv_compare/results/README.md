@@ -2,6 +2,18 @@
 
 ## Current Snapshot
 
+[2026-12-14 P8 ARM64 and x86 retest](2026-12-14-p8-dispatch/README.md)
+tracks ten original regressions and the sixteen Linux cases that prompted
+an architecture guard on `8bcf50b`. The report includes the failed pairs
+and additional Apple sessions. The performance gate remains open.
+
+| Host | Product Auto | Raw data | Configuration |
+| --- | --- | --- | --- |
+| Apple M5 | [English report](2026-12-14-p8-dispatch-apple-m5-opencv-upstream-performance.en.md) | [CSV](2026-12-14-p8-dispatch-apple-m5-opencv-upstream-performance.csv) | [Metadata](2026-12-14-p8-dispatch-apple-m5-opencv-upstream-performance.meta.json) |
+| Linux Intel Xeon Platinum 8573C | [English report](2026-12-14-p8-dispatch-linux-x86-64-opencv-upstream-performance.en.md) | [CSV](2026-12-14-p8-dispatch-linux-x86-64-opencv-upstream-performance.csv) | [Metadata](2026-12-14-p8-dispatch-linux-x86-64-opencv-upstream-performance.meta.json) |
+
+## Previous follow-up
+
 [2026-12-14 P8 performance follow-up](2026-12-14-p8-recovery/README.md)
 compares `554e825` with the original baseline, tracks recurring regressions
 from the previous review and records additional Apple M5 diagnostics.

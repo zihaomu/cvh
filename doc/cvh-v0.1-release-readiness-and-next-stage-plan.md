@@ -77,7 +77,8 @@ Status: complete in `d96bfde`.
 
 ## 4. P7.2: User Onboarding And Release Packaging
 
-Candidates `8a77ed7`, `4d65a69`, `0216f4a` and `554e825` passed the local
+Candidates `8a77ed7`, `4d65a69`, `0216f4a`, `554e825`, `3b13076`,
+`bb1364a` and `8bcf50b` passed the local
 [archive preflight](release-checklist.md)
 and three external example tests in each integration mode. See the
 [P8 execution record](cvh-v0.1-p8-correctness-and-release-plan.md) for CI status.
@@ -128,8 +129,8 @@ Add and validate:
 
 ## 5. P7.3: Cross-Platform Quality Gates
 
-[Candidate CI](https://github.com/zihaomu/cvh/actions/runs/49241556080)
-passed all six jobs on the measured revision after the x86 GEMM correction.
+[Candidate CI](https://github.com/zihaomu/cvh/actions/runs/49286438101)
+passed all six jobs on the measured revision `8bcf50b`.
 Linux GCC, Clang and Windows each ran 25 CTest targets, macOS ran 24.
 Installed examples passed on all three systems. The native AVX2 and NEON
 jobs exercised the forced GEMM dispatches. Default MSVC reported fallback,
@@ -175,6 +176,13 @@ No reshape case exceeded 8% in all three pairs. Linux had two recurring
 Core regressions and one Imgproc regression. Apple M5 had six Core and
 one Imgproc. Every failed session remains visible. The measurements do
 not support a blanket Pipeline or OpenCV speed advantage.
+
+The [ARM64 and x86 retest](../benchmark/opencv_compare/results/2026-12-14-p8-dispatch/README.md)
+covers 8bcf50b after restricting two optimizations to ARM64. Nine original
+targets met the 8% limit in every primary pair. The Apple gradient missed
+it once. All 16 additional Linux Norm and transform cases stayed within
+the limit on a Xeon Platinum 8573C. The earlier run used an EPYC 7763.
+The two CPU models require separate performance conclusions.
 
 Required reports:
 
@@ -228,15 +236,16 @@ Acceptance criteria:
 ### Performance follow-up
 
 The [ten-case investigation](../benchmark/opencv_compare/results/2026-12-14-p8-residual/README.md)
-found 15 U8 Norm regressions on x86 and a slower affine transform.
-Those two optimizations need to stay on ARM64 pending validation. The
-per-session performance gate remains open.
+and [retest](../benchmark/opencv_compare/results/2026-12-14-p8-dispatch/README.md)
+retain the original per-pair gate. On Linux, review channel insertion,
+small matrix minimum and Mat release followed by creation. Recheck the
+Norm and transform changes on EPYC 7763. On Apple M5, 22 cases failed
+all three primary pairs and 37 failed five of six after reversing order.
+Recheck under lower load before changing those kernels. Only Linux PF5
+streaming met the Pipeline performance criteria.
 
-The [P8 execution plan](cvh-v0.1-p8-correctness-and-release-plan.md) tracks
-the completed Normalize, Resize and Mat review. Keep the gate open for
-Apple axis-0 maximum reduction, small Norm cases, Transform and morphology
-gradient, and for Linux hconcat, F32 Linear and dense findNonZero.
-Recheck the ARM F32 C3 Exact Nearest result that varied with session order.
+The [P8 execution plan](cvh-v0.1-p8-correctness-and-release-plan.md)
+tracks the implementation, CI, archive verification and open risks.
 
 ### Preflight decision
 
@@ -244,7 +253,7 @@ Keep the candidate unpublished. `VERSION.txt`, the generated package,
 `find_package(cvh 0.1.0 EXACT)` and the unreleased change log agree.
 The [execution record](cvh-v0.1-p8-correctness-and-release-plan.md) includes
 the local archive digest. No tag or public release exists for this work.
-The latest two-platform measurements and primary CI used `554e825`.
+The latest two-platform measurements and primary CI used `8bcf50b`.
 Subsequent changes contain only documentation, measurements and their index.
 Retest any code changes and resolve the remaining performance questions
 before deciding whether to tag a release.
