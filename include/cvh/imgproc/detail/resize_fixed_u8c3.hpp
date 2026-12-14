@@ -269,6 +269,46 @@ inline void resize_linear_scalar_reference(
 
     const int src_rows = src.size[0];
     const int src_cols = src.size[1];
+#if !defined(__aarch64__) && !defined(_M_ARM64)
+    // The generic upstream U8 backend uses Q11 coefficients. It discards
+    // four low bits of the horizontal sum before the two vertical products.
+    struct Tap { int first, second, weight; };
+    const auto axis = [](int input, int output) {
+        std::vector<Tap> taps(static_cast<size_t>(output));
+        const double scale = 1.0 / (static_cast<double>(output) / input);
+        for (int i = 0; i < output; ++i)
+        {
+            const float position = static_cast<float>((i + 0.5) * scale - 0.5);
+            const int base = static_cast<int>(std::floor(position));
+            taps[i] = {std::clamp(base, 0, input - 1), std::clamp(base + 1, 0, input - 1),
+                       static_cast<int>(std::nearbyint((position - base) * 2048.f))};
+        }
+        return taps;
+    };
+    const auto horizontal = axis(src_cols, dst_cols);
+    const auto vertical = axis(src_rows, dst_rows);
+    dst.create(std::vector<int>{dst_rows, dst_cols}, CV_8UC3);
+    parallel_for_index_if(should_parallelize_resize(dst_rows, dst_cols, 3), dst_rows, [&](int y) {
+        const Tap& v = vertical[y];
+        const auto* top = src.data + v.first * src.step(0);
+        const auto* bottom = src.data + v.second * src.step(0);
+        auto* output = dst.data + y * dst.step(0);
+        for (int x = 0; x < dst_cols; ++x)
+        {
+            const Tap& h = horizontal[x];
+            for (int c = 0; c < 3; ++c)
+            {
+                const auto row = [&](const uchar* data) {
+                    return (data[3 * h.first + c] * (2048 - h.weight) +
+                            data[3 * h.second + c] * h.weight) >> 4;
+                };
+                const int a = (row(top) * (2048 - v.weight)) >> 16;
+                const int b = (row(bottom) * v.weight) >> 16;
+                output[3 * x + c] = static_cast<uchar>((a + b + 2) >> 2);
+            }
+        }
+    });
+#else
     const Maps maps = build_maps(
         src_rows, src_cols, dst_rows, dst_cols);
 
@@ -300,6 +340,7 @@ inline void resize_linear_scalar_reference(
             }
         }
     });
+#endif
 }
 
 }  // namespace resize_fixed_u8c3

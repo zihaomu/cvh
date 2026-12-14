@@ -275,6 +275,30 @@ TEST(ResizeTest, cv32f_non_contiguous_roi_matches_reference)
 
 TEST(ResizeTest, linear_replicates_top_left_edges)
 {
+#if defined(__aarch64__) || defined(_M_ARM64)
+    // The three-quarter C4 map repeats 1/6, 1/2, 5/6 in each group.
+    // Check the ARM Q7 path with deliberately unaligned, padded rows.
+    std::vector<uchar> bytes(1 + 16 * 17 * 4);
+    Mat parent({16, 17}, CV_8UC4, bytes.data() + 1);
+    for (size_t i = 1; i < bytes.size(); ++i)
+        bytes[i] = static_cast<uchar>(i * 113u + i / 13u);
+    const Mat view = parent.colRange(0, 16);
+    Mat scaled;
+    resize(view, scaled, Size(12, 12), 0, 0, INTER_LINEAR);
+    const int weights[] = {22, 64, 107};
+    for (int y = 0; y < 12; ++y)
+    for (int x = 0; x < 12; ++x)
+    for (int c = 0; c < 4; ++c)
+    {
+        const int j = y + y / 3, i = x + x / 3;
+        const auto vertical = [&](int col) {
+            const int a = view.at<uchar>(j, col, c), b = view.at<uchar>(j + 1, col, c);
+            return std::round(a + (b - a) * weights[y % 3] / 128.0);
+        };
+        const double left = vertical(i), right = vertical(i + 1);
+        EXPECT_EQ(scaled.at<uchar>(y, x, c), std::round(left + (right - left) * weights[x % 3] / 128.0));
+    }
+#endif
     cvh::Mat src({2, 2}, CV_8UC1), dst;
     src = 180;
     src.data[0] = 100;

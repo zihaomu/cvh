@@ -3,7 +3,7 @@
 
 #include "cvh/core/detail/isa_intrinsics.hpp"
 
-#if CVH_DETAIL_HAVE_AVX2_KERNEL && defined(_MSC_VER)
+#if defined(_MSC_VER) && (defined(_M_IX86) || defined(_M_X64))
 #include <intrin.h>
 #endif
 
@@ -34,9 +34,11 @@ inline bool neon_runtime_available()
     return neon_kernel_compiled();
 }
 
-inline bool avx2_fma_runtime_available()
+// Host characteristics also determine upstream numeric semantics when
+// cvh dispatch is disabled. This query never enables an instruction path.
+inline bool host_supports_avx2_fma()
 {
-#if CVH_DETAIL_HAVE_AVX2_KERNEL && (defined(__clang__) || defined(__GNUC__))
+#if (defined(__x86_64__) || defined(__i386__)) && (defined(__clang__) || defined(__GNUC__))
     static const bool available = []() {
 #if defined(__GNUC__) && !defined(__clang__)
         __builtin_cpu_init();
@@ -45,7 +47,7 @@ inline bool avx2_fma_runtime_available()
                __builtin_cpu_supports("fma");
     }();
     return available;
-#elif CVH_DETAIL_HAVE_AVX2_KERNEL && defined(_MSC_VER)
+#elif defined(_MSC_VER) && (defined(_M_IX86) || defined(_M_X64))
     static const bool available = []() {
         int registers[4] = {};
         __cpuidex(registers, 1, 0);
@@ -68,6 +70,11 @@ inline bool avx2_fma_runtime_available()
 #else
     return false;
 #endif
+}
+
+inline bool avx2_fma_runtime_available()
+{
+    return avx2_kernel_compiled() && host_supports_avx2_fma();
 }
 
 inline Isa best_available_isa()

@@ -186,6 +186,11 @@ TEST(ResizeFixedPointInternalTest,
         bool roi;
         bool expects_vector_path;
     };
+#if defined(__aarch64__) || defined(_M_ARM64)
+    constexpr const char* expected_map = "fixed_q16_q8";
+#else
+    constexpr const char* expected_map = "fixed_q11";
+#endif
     const std::vector<Case> cases = {
         {40, 8, false, false},
         {40, 12, false, true},
@@ -235,7 +240,7 @@ TEST(ResizeFixedPointInternalTest,
             0.0, 0.0, INTER_LINEAR);
         EXPECT_EQ(cpu::last_dispatch_tag(), cpu::DispatchTag::Scalar);
         EXPECT_NE(
-            std::string(cpu::last_kernel_route()).find("fixed_q16_q8"),
+            std::string(cpu::last_kernel_route()).find(expected_map),
             std::string::npos);
 
         cpu::set_dispatch_mode(cpu::DispatchMode::OpenCVUIOnly);
@@ -246,7 +251,7 @@ TEST(ResizeFixedPointInternalTest,
             0.0, 0.0, INTER_LINEAR);
         EXPECT_EQ(cpu::last_dispatch_tag(), cpu::DispatchTag::Scalar);
         EXPECT_NE(
-            std::string(cpu::last_kernel_route()).find("fixed_q16_q8"),
+            std::string(cpu::last_kernel_route()).find(expected_map),
             std::string::npos);
         expect_resize_equal(scalar, ui_only);
 

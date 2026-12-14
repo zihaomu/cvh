@@ -204,6 +204,31 @@ inline void resize_linear_u8(const uchar* src_data,
                 return (a * (128 - w) + b * w + 64) >> 7;
             };
             const int v = static_cast<int>(wyv);
+            if (channels == 4)
+            {
+                // Widen four bytes into independent 16-bit fields. The largest
+                // weighted sum is 255*128+64, so no carry crosses a field.
+                constexpr std::uint64_t mask = 0x00ff00ff00ff00ffULL;
+                const auto load_pixel = [](const uchar* p) {
+                    std::uint32_t word;
+                    std::memcpy(&word, p, sizeof(word));
+                    return (word | (std::uint64_t{word} << 24)) & mask;
+                };
+                const auto blend = [](std::uint64_t a, std::uint64_t b, int w) {
+                    return ((a * (128 - w) + b * w + 0x0040004000400040ULL) >> 7) & mask;
+                };
+                for (int x = 0; x < dst_cols; ++x)
+                {
+                    const int l = x0b[x], r = x1b[x];
+                    const auto pixel = blend(
+                        blend(load_pixel(src_row0 + l), load_pixel(src_row1 + l), v),
+                        blend(load_pixel(src_row0 + r), load_pixel(src_row1 + r), v),
+                        static_cast<int>(wx[x]));
+                    const auto packed = static_cast<std::uint32_t>(pixel | (pixel >> 24));
+                    std::memcpy(dst_row + 4 * x, &packed, sizeof(packed));
+                }
+                return;
+            }
             for (int x = 0; x < dst_cols; ++x)
             {
                 const int u = static_cast<int>(wx[x]);
@@ -338,8 +363,13 @@ inline bool try_resize_fastpath_u8(const Mat& src, Mat& dst, Size dsize, double 
         resize_fixed_u8c3::is_exact_three_quarter_shape(
             src_rows, src_cols, dst_rows, dst_cols))
     {
+#if defined(__aarch64__) || defined(_M_ARM64)
         cpu::set_last_kernel_route(
             "resize_linear_u8c3:map=fixed_q16_q8;layout=flat_c3;interpolate=fixed8_scalar;store=scalar;tail=scalar");
+#else
+        cpu::set_last_kernel_route(
+            "resize_linear_u8c3:map=fixed_q11;layout=flat_c3;interpolate=fixed11_scalar;store=scalar;tail=scalar");
+#endif
         resize_fixed_u8c3::resize_linear_scalar_reference(
             src, dst, dst_rows, dst_cols);
         return true;
