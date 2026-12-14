@@ -254,11 +254,15 @@ TEST(DerivativesDispatchInternalTest,
                         derivative_x ? 0 : 1,
                         3, 1.0, 0.0,
                         border_type | BORDER_ISOLATED);
+                    // Direct NEON covers all six depth/channel pairs. The UI
+                    // derivative kernel only accepts U8C1 -> F32C1.
+                    const auto fallback = channels == 1 && output_depth == CV_32F
+                        ? cvh::test::expected_fixed_width_dispatch_tag()
+                        : cpu::DispatchTag::Scalar;
                     EXPECT_EQ(
                         cpu::last_dispatch_tag(),
-                        cpu::neon_runtime_available()
-                            ? cpu::DispatchTag::NEON
-                            : cvh::test::expected_fixed_width_dispatch_tag());
+                        cpu::neon_runtime_available() ? cpu::DispatchTag::NEON : fallback)
+                        << "channels=" << channels << " depth=" << output_depth;
                     EXPECT_EQ(
                         std::memcmp(
                             scalar.data,

@@ -1,6 +1,6 @@
 # cvh P8 工作计划：修复兼容性问题并交付 v0.1.0
 
-更新于 2026-12-14 · A0–A6 完成，等待 A7、三平台 CI 和候选性能数据
+更新于 2026-12-14 · Release ON 29/29、OFF 23/23、ASan/UBSan 24/24，本地 x86 5/5
 
 **起点为 P8.0 / A0。** 将[项目评审](cvh-v0.1-project-review-2026-12-14.md)发现的
 Resize 和 ROI 反例纳入现有测试，先记录修复前的失败，再按批次修复。首个里程碑是让
@@ -11,10 +11,10 @@ Resize 和 ROI 反例纳入现有测试，先记录修复前的失败，再按�
 
 | 阶段 | 状态 | 交付物 | 完成依据 |
 | --- | --- | --- | --- |
-| P8.0 正确性修复 | 进行中 | 可复现的反例、实现修复、回归结果 | A0–A7 逐项验收 |
-| P8.1 加强差分测试 | 进行中 | 高频算子的独立参考、路径对照、上游差分 | 每个已覆盖场景能追溯到测试和执行结果 |
-| P8.2 跨平台验证 | 进行中 | 三平台持续构建、测试和安装消费记录 | P7.3 平台清单 |
-| P8.3 用户接入与打包 | 进行中 | 可运行示例、接入指南和源码包 | P7.2 接入与打包清单 |
+| P8.0 正确性修复 | 待性能复测 | 可复现的反例、实现修复、回归结果 | A0–A7 逐项验收 |
+| P8.1 加强差分测试 | 完成 | 高频算子的独立参考、路径对照、上游差分 | 每个已覆盖场景能追溯到测试和执行结果 |
+| P8.2 跨平台验证 | x86 断言已修正，待远程复验 | 三平台持续构建、测试和安装消费记录 | P7.3 平台清单 |
+| P8.3 用户接入与打包 | 本地通过，待 CI | 可运行示例、接入指南和源码包 | P7.2 接入与打包清单 |
 | P8.4 候选版本性能基线 | 进行中 | ARM64 和 x86-64 报告、原始数据与元数据 | P7.4 性能清单 |
 | P8.5 发布 0.1.0 | 仅预检，暂不发布 | 版本、发布说明、归档和独立校验结果 | 发布计划第 7 节 |
 | P9 端侧 AI 应用 | 候选 | 真实模型、设备和输入链的端到端证据 | 按应用需求单独立项 |
@@ -57,7 +57,7 @@ Resize 和 ROI 反例纳入现有测试，先记录修复前的失败，再按�
 | A4 明确 ROI 采样范围 | 完成 | 评估复用 Sobel 的父图采样逻辑。验证中心、贴边、原点、嵌套 ROI、外部内存及非连续步长，隔离模式只读子图 |
 | A5 修复补边与滤波 | 完成 | 逐项对照 copyMakeBorder、boxFilter、GaussianBlur。上游端从相同父图创建 ROI，保留父图邻域。单独解释高斯滤波在隔离模式下仍相差 1 的原因 |
 | A6 对齐 Pipeline | 完成 | 对照 Resize 与 Letterbox 的分阶段、融合、Recipe 输出。覆盖放大、混合缩放、填充、尾部和量化边界，复验坐标逆变换、预执行计划复用和运行期零分配 |
-| A7 完整回归 | 进行中 | 汇总优化开关、强制路径、模块与全量测试、ASan/UBSan、独立头文件、多翻译单元链接、安装消费及受影响性能用例的结果 |
+| A7 完整回归 | 本地通过，性能复测中 | 汇总优化开关、强制路径、模块与全量测试、ASan/UBSan、独立头文件、多翻译单元链接、安装消费及受影响性能用例的结果 |
 
 **建议执行顺序**为 A0 后分别推进 A1–A3 和 A4–A5。A6 复用已经确认的几何规则，
 A7 汇总所有结果。C4 缩小和隔离模式下的高斯误差仍需定位，分别保留最小复现。
@@ -89,15 +89,30 @@ ctest --test-dir "$CVH_COMPARE_BUILD" --output-on-failure \
 按[现有支持范围](opencv-core-imgproc-api-coverage.md)盘点测试。先覆盖几何采样和
 边界处理，再扩展到颜色转换、YUV、形态学和 Mat。每类算子保留三种互补证据。
 
-- [ ] **独立参考**。对小图使用手算结果或独立公式，覆盖常量图、梯度图、单像素和极值。
+- [x] **独立参考**。对小图使用手算结果或独立公式，覆盖常量图、梯度图、单像素和极值。
   参考实现避免调用产品内部的坐标、插值或边界辅助函数。
-- [ ] **执行路径对照**。在可用平台比较 Scalar、OpenCV UI、NEON、AVX2 和 Auto。
+- [x] **执行路径对照**。在可用平台比较 Scalar、OpenCV UI、NEON、AVX2 和 Auto。
   记录实际路径和回退原因，覆盖向量尾部、非对齐地址、ROI、非连续输入与原地操作。
-- [ ] **上游差分**。用相同输入、参数、步长和父图构造比较完整输出与异常。随机用例固定
+- [x] **上游差分**。用相同输入、参数、步长和父图构造比较完整输出与异常。随机用例固定
   种子，失败时保存复现参数。先覆盖 Resize、WarpAffine、WarpPerspective、Remap，
   再检查 GaussianBlur、BoxFilter、Filter2D、Sobel、CopyMakeBorder 和 Morphology。
-- [ ] **接入持续验证**。将无需 OpenCV 的最小反例纳入常规测试，在有上游依赖的配置运行
+- [x] **接入持续验证**。将无需 OpenCV 的最小反例纳入常规测试，在有上游依赖的配置运行
   差分测试。同步[测试清单与跳过预期](../test/ci/header_gate_expectations.json)，记录仍未覆盖的组合。
+
+### P8.1 回归清单
+
+| 范围 | 独立检查 | 上游和调度检查 |
+| --- | --- | --- |
+| Resize | [单行、单列、常量、手算放大图和 F32](../test/imgproc/geometry/resize_test.cpp) | 72 组、18 项比例对照、[C3 强制路径和尾部](../test/imgproc/internal/resize_dispatch_test.cpp) |
+| WarpAffine、WarpPerspective、Remap | [恒等、逆变换、半像素、奇异矩阵、别名](../test/imgproc/geometry/) | `imgproc_geometry_sampling_matches_upstream` 的浮点与定点映射、仿射与透视采样 |
+| 补边、Box、Gaussian、Filter2D、Sobel | [父图裁剪后对照、外部内存、嵌套视图与原地处理](../test/imgproc/filtering/) | `roi_parent_and_isolated_filters`、3×3 半整数、固定 5×5、Box、十字核及 Sobel 上游用例 |
+| 颜色、YUV、形态学 | [独立颜色参考](../test/imgproc/support/cvtcolor_test_utils.hpp)、[形态学](../test/imgproc/morphology/) | `padded_morphology_and_yuv` 使用 40 字节行距、首列偏移 1、宽 34 或 35。实测 ARM64 的 NV12/NV21 Auto 与 NeonOnly 进入 NEON，其余请求回到 Scalar |
+| Mat、GEMM 与 Pipeline | [Mat](../test/core/mat/)、[预处理](../test/pipeline/pipeline_test.cpp) | Core 类型、布局、数值边界与上游逐项比较。GEMM 使用独立 ISA 测试，Pipeline 使用分阶段参考与分配计数 |
+
+上游用例均在 [OpenCVContractSmoke](../test/opencv_contract/opencv_contract_smoke_test.cpp)。
+普通产品无需链接 OpenCV。未穷举全部核尺寸、颜色空间、通道数与祖先 ROI 的笛卡尔积。
+形态学新用例限定为隔离边界。强制请求无法用目标 ISA 执行时按实际回退路径记录。
+Linux ARM64、交互式窗口和真实模型推理不在本轮运行范围。
 
 ## 4. P8.2 与 P8.3 跨平台验证和用户接入
 
@@ -179,3 +194,7 @@ P8 优先保持现有 Exact Normalize 语义，建议将倒数乘法迁移与几
 - `8a77ed7` 合并上述修正，Release ON 的 Imgproc 和 Pipeline 模块通过，原半整数边界用例扩为核对全部 5 行。P8.2 由更新后的 [CI](https://github.com/zihaomu/cvh/actions/runs/49235933891) 取代早期运行，P8.4 [Linux 测量](https://github.com/zihaomu/cvh/actions/runs/49235903048) 使用同一提交和 `5aded64` 基线。P8.5 仅进行本地归档预检。
 
 - `8a77ed7` 在外部目录分别完成直接包含（C++20、标量）、安装目录迁移（C++17、含 GUI 编译）和从远端按完整提交 FetchContent（C++17），三组均 3/3 通过。归档 `cvh-0.1.0-8a77ed7a2a28.tar.gz` 的 SHA-256 为 `daabe42f2a5a7abd9df2090805afe4308f8dd7b7162690e863378b02c5c2b15a`。首个示例的接入要点为两个包含目录、宽高顺序和多配置生成器的 Release 选项。
+
+- ARM64 Debug ASan/UBSan 24/24，独立安装合同 15/15，Release ON Imgproc 211/211、Pipeline 54/54。直接包含、外部安装和固定提交 FetchContent 各 3/3。
+
+- ARM64 标量配置 Core 205 通过、13 项依赖 SIMD 的检查跳过，GEMM ISA 1 通过、5 跳过。开启优化时 GEMM ISA 6/6。本机 x86-64 转译执行发现 Sobel 断言把全部通道深度都预期为 UI，实际仅 U8C1 → F32C1 有该路径。按实现分别断言 UI 与 Scalar，保留 NEON 和全部逐字节断言。x86 复验 5/5，四种构建 Imgproc 各 211/211。
