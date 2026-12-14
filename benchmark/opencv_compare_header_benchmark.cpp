@@ -60,6 +60,7 @@ struct CompareRow
     int channels = 0;
     std::string layout = "continuous";
     std::string shape;
+    std::string cvh_probe;
     double cvh_ms = -1.0;
     double opencv_ms = -1.0;
     double speedup = 0.0;
@@ -74,6 +75,7 @@ struct ShapeCase
 };
 
 volatile std::uint64_t g_sink = 0;
+std::string last_cvh_probe;
 
 void configure_benchmark_qos()
 {
@@ -365,7 +367,9 @@ template <typename RunFn, typename ProbeFn>
 double measure_cvh_ms(RunFn&& run, ProbeFn&& probe, const Args& args)
 {
     const auto timing = cvh_bench::common::measure_repeated_ms(run, args.warmup, args.iters, args.repeats);
-    g_sink ^= static_cast<std::uint64_t>(probe());
+    const auto value = probe();
+    last_cvh_probe = cvh_bench::common::probe_value(value);
+    g_sink ^= static_cast<std::uint64_t>(value);
     return timing.min_ms;
 }
 
@@ -407,6 +411,7 @@ void append_row(std::vector<CompareRow>& rows,
     row.depth = depth;
     row.channels = channels;
     row.shape = shape;
+    row.cvh_probe.swap(last_cvh_probe);
     row.cvh_ms = cvh_ms;
     row.opencv_ms = opencv_ms;
     row.speedup = safe_speedup(cvh_ms, opencv_ms);
@@ -500,6 +505,7 @@ void append_phase1_cases(const Args& args, std::vector<CompareRow>& rows)
             result.note);
         rows.back().algorithm_path = result.algorithm_path;
         rows.back().kernel_route = result.kernel_route;
+        rows.back().cvh_probe = result.cvh_probe;
         rows.back().layout = result.layout;
     }
 }
@@ -528,6 +534,7 @@ void append_phase2_cases(const Args& args, std::vector<CompareRow>& rows)
             result.cvh_ms,
             result.opencv_ms,
             result.note);
+        rows.back().cvh_probe = result.cvh_probe;
         rows.back().layout = result.layout;
         g_sink ^=
             static_cast<std::uint64_t>(result.cvh_ms * 1.0e9) ^
@@ -2613,7 +2620,7 @@ void write_csv(const std::vector<CompareRow>& rows, const std::string& path)
         std::exit(2);
     }
 
-    out << "impl,profile,suite,op,variant,algorithm_path,dispatch_path,isa_observed,kernel_route,depth,channels,layout,shape,cvh_ms,opencv_ms,speedup,status,note\n";
+    out << "impl,profile,suite,op,variant,algorithm_path,dispatch_path,isa_observed,kernel_route,depth,channels,layout,shape,cvh_ms,opencv_ms,speedup,status,cvh_probe,note\n";
     out << std::fixed << std::setprecision(6);
     for (const auto& row : rows)
     {
@@ -2634,6 +2641,7 @@ void write_csv(const std::vector<CompareRow>& rows, const std::string& path)
             << row.opencv_ms << ","
             << row.speedup << ","
             << row.status << ","
+            << row.cvh_probe << ","
             << row.note << "\n";
     }
 }

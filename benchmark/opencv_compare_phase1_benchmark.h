@@ -129,6 +129,7 @@ struct Phase1BenchmarkResult
     int channels = 1;
     std::string layout = "continuous";
     std::string shape;
+    std::string cvh_probe;
     double cvh_ms = 0.0;
     double opencv_ms = 0.0;
     std::string note;

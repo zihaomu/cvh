@@ -19,6 +19,7 @@ namespace cvh_bench_compare {
 namespace {
 
 volatile double g_phase2_cvh_sink = 0.0;
+std::string last_cvh_probe;
 
 constexpr int kMicroWarmup = 2;
 constexpr int kMicroIterations = 100;
@@ -183,7 +184,9 @@ double p2_measure_ms(RunFn&& run,
     };
     const auto timing = cvh_bench::common::measure_repeated_ms(
         measured_run, warmup, iters, repeats);
-    g_phase2_cvh_sink += static_cast<double>(probe());
+    const auto value = probe();
+    last_cvh_probe = cvh_bench::common::probe_value(value);
+    g_phase2_cvh_sink += static_cast<double>(value);
     return timing.min_ms;
 }
 
@@ -361,6 +364,7 @@ std::vector<Phase2BenchmarkResult> run_phase2_benchmarks(
             result.shape =
                 std::to_string(cols) + "x" + std::to_string(rows);
         }
+        result.cvh_probe.swap(last_cvh_probe);
         result.cvh_ms = cvh_ms;
         result.opencv_ms = opencv_ms;
         result.note =

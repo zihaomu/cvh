@@ -195,6 +195,17 @@ inline std::uint64_t fnv1a64_mix_u64(std::uint64_t hash, std::uint64_t value)
     return hash;
 }
 
+// Capture the existing post-timing probe without sampling the kernel again.
+// Some probes are scalar reductions, others are full byte checksums.
+template<class T>
+inline std::string probe_value(T value)
+{
+    std::ostringstream out;
+    out.precision(17);
+    out << +value;
+    return out.str();
+}
+
 inline std::uint64_t checksum_bytes(const uchar* data, std::size_t count)
 {
     std::uint64_t value = fnv1a64_basis();

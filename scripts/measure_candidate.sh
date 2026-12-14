@@ -52,6 +52,27 @@ benchmark/internal/run_header_regression.sh --baseline-ref "$ref" --suite all \
 if (( status > 1 )); then exit "$status"; fi
 test -s "$out"/internal/*/meta.json
 echo "internal gate=$status" >> "$out/environment.txt"
+# Reuse the two Release binaries. Alternate execution order and retain the
+# original gate for each pair, including noisy runs and changed checksums.
+internal=("$out"/internal/*)
+for session in 2 3; do
+    order=(current baseline)
+    if [[ $session == 3 ]]; then order=(baseline current); fi
+    for suite in core_mat imgproc; do
+        prefix="$internal/${suite}_s$session"
+        for side in "${order[@]}"; do
+            "$internal/build-$side/cvh_benchmark_${suite}_header" --profile stable \
+                --warmup 2 --iters 20 --repeats 5 --output "${prefix}_$side.csv" >/dev/null
+        done
+        status=0
+        python3 benchmark/common/benchmark_report.py internal --suite "$suite" \
+            --baseline "${prefix}_baseline.csv" --current "${prefix}_current.csv" \
+            --output-md "${prefix}_report.md" --output-json "${prefix}_summary.json" \
+            --max-slowdown 0.08 || status=$?
+        if (( status > 1 )); then exit "$status"; fi
+        echo "$suite session $session gate=$status" >> "$out/environment.txt"
+    done
+done
 for mode in auto ui scalar; do
     CVH_COMPARE_OUTPUT_MD="$out/$mode.en.md" CVH_COMPARE_OUTPUT_META="$out/$mode.meta.json" \
         benchmark/opencv_compare/run_compare.sh --profile full --impls "$mode" \
