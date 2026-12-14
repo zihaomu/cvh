@@ -18,7 +18,7 @@ jobs:
   headers_ui:
     name: Header-only UI
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -35,3 +35,83 @@ jobs:
           name: header-test-reports-ui
           path: build-ci-headers-ui/test-reports/*.xml
           if-no-files-found: warn
+
+  platforms:
+    name: ${{ matrix.toolchain }} C++${{ matrix.standard }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 65
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-latest, toolchain: clang++, standard: 20}
+          - {os: macos-15, toolchain: clang++, standard: 17}
+          - {os: windows-latest, toolchain: cl, standard: 17}
+    env:
+      CXX: ${{ matrix.toolchain }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Configure platform tests
+        run: cmake -S . -B build-platform -DCVH_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_STANDARD=${{ matrix.standard }}
+      - name: Compile public headers, HighGUI and tests
+        run: cmake --build build-platform --config Release --parallel 2
+      - name: Run platform tests
+        run: ctest --test-dir build-platform -C Release --no-tests=error --output-on-failure --output-junit ctest.xml
+      - name: Install public interface
+        run: cmake --install build-platform --config Release --prefix "${{ runner.temp }}/cvh-install"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: platform-${{ matrix.os }}-${{ matrix.standard }}
+          path: build-platform/ctest.xml
+
+  x86:
+    name: GCC x86-64-v3 and sanitizers
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+      - run: ./scripts/ci_x86_correctness.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: x86-reports
+          path: build-ci-x86-*/test-reports/*.xml
+
+  contract:
+    name: Upstream differential and scalar smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      OPENCV_COMMIT: d48bf69f65444a13f8a34b8982b083c1b78fa0e8
+    steps:
+      - uses: actions/checkout@v6
+      - name: Check out pinned reference
+        uses: actions/checkout@v6
+        with:
+          repository: opencv/opencv
+          ref: ${{ env.OPENCV_COMMIT }}
+          path: build-reference
+          persist-credentials: false
+      - name: Build core and imgproc
+        run: |
+          cmake -S build-reference -B build-reference/build-slim -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_LIST=core,imgproc -DBUILD_SHARED_LIBS=OFF -DBUILD_TESTS=OFF \
+            -DBUILD_PERF_TESTS=OFF -DBUILD_EXAMPLES=OFF -DBUILD_opencv_apps=OFF \
+            -DWITH_IPP=OFF -DWITH_OPENCL=OFF -DWITH_ITT=OFF -DWITH_LAPACK=OFF
+          cmake --build build-reference/build-slim --parallel 2
+      - name: Run both configurations
+        run: |
+          for opt in ON OFF; do
+            dir=build-contract-$opt
+            cmake -S . -B "$dir" -DCMAKE_BUILD_TYPE=Release -DCVH_BUILD_TESTS=ON \
+              -DCVH_ENABLE_OPTIMIZATION=$opt -DCVH_ENABLE_OPENCV_COMPARE=ON \
+              -DOpenCV_DIR="$PWD/build-reference/build-slim"
+            cmake --build "$dir" --parallel 2 --target cvh_test_opencv_contract_smoke cvh_test_pipeline cvh_pipeline_zero_allocation_smoke
+            ctest --test-dir "$dir" -R '^cvh_(test_(opencv_contract_smoke|pipeline)|pipeline_zero_allocation_smoke)$' --no-tests=error --output-on-failure --output-junit ctest.xml
+          done
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: upstream-tests
+          path: build-contract-*/ctest.xml
