@@ -312,6 +312,38 @@ TEST(ResizeTest, nearest_preserves_float_bits_on_unaligned_strided_views)
     }
 }
 
+TEST(ResizeTest, linear_f32_respects_unaligned_input_and_padded_destination)
+{
+    for (int cn : {1, 3, 4})
+    {
+        const int type = CV_MAKETYPE(CV_32F, cn);
+        const size_t bytes = cn * sizeof(float);
+        std::vector<uchar> input(1 + 4 * 11 * bytes, 0x75);
+        std::vector<uchar> output(1 + 3 * 9 * bytes, 0x8a);
+        Mat src = Mat({4, 11}, type, input.data() + 1).colRange(1, 9);
+        Mat dst = Mat({3, 9}, type, output.data() + 1).colRange(1, 7);
+        Mat aligned({4, 8}, type);
+        for (int y = 0; y < 4; ++y)
+        {
+            for (int x = 0; x < 8; ++x)
+                for (int c = 0; c < cn; ++c)
+                    aligned.at<float>(y, x, c) = float(y * 8 + x + c) * 0.25f;
+            std::memcpy(src.data + y * src.step(0), aligned.data + y * aligned.step(0), 8 * bytes);
+        }
+        Mat expected;
+        resize(aligned, expected, Size(6, 3), 0., 0., INTER_LINEAR);
+        resize(src, dst, Size(6, 3), 0., 0., INTER_LINEAR);
+        ASSERT_EQ(dst.data, output.data() + 1 + bytes);
+        for (int y = 0; y < 3; ++y)
+        {
+            EXPECT_EQ(std::memcmp(dst.data + y * dst.step(0),
+                                  expected.data + y * expected.step(0), 6 * bytes), 0);
+            EXPECT_EQ(output[1 + y * 9 * bytes], 0x8a);
+            EXPECT_EQ(output[1 + (y * 9 + 7) * bytes], 0x8a);
+        }
+    }
+}
+
 TEST(ResizeTest, linear_replicates_top_left_edges)
 {
 #if defined(__aarch64__) || defined(_M_ARM64)

@@ -1152,19 +1152,14 @@ inline bool reduce_axis0_u8(const Mat& src,
     int scalar = 0;
     if (rtype == REDUCE_MAX || rtype == REDUCE_MIN)
     {
-        const uchar* first_row =
-            reinterpret_cast<const uchar*>(src.data);
+        const size_t row_stride = src.step(0);
         for (; scalar + lanes <= width; scalar += lanes)
         {
-            Vector best = cv::vx_load(first_row + scalar);
+            const uchar* column = src.data + scalar;
+            Vector best = cv::vx_load(column);
             for (int row = 1; row < rows; ++row)
             {
-                const uchar* src_row =
-                    reinterpret_cast<const uchar*>(
-                        src.data +
-                        static_cast<size_t>(row) * src.step(0));
-                const Vector values =
-                    cv::vx_load(src_row + scalar);
+                const Vector values = cv::vx_load(column + static_cast<size_t>(row) * row_stride);
                 const Vector better = rtype == REDUCE_MAX
                     ? cv::v_gt(values, best)
                     : cv::v_lt(values, best);
@@ -1891,6 +1886,16 @@ inline bool norm_u8_range(const uchar* first,
     if (norm_type == NORM_INF)
     {
         cv::v_uint8 maximum = cv::vx_setzero_u8();
+        if (second == nullptr && length >= 2 * lanes)
+        {
+            cv::v_uint8 other = cv::vx_setzero_u8();
+            for (; x + 2 * lanes <= length; x += 2 * lanes)
+            {
+                maximum = cv::v_max(maximum, cv::vx_load(first + x));
+                other = cv::v_max(other, cv::vx_load(first + x + lanes));
+            }
+            maximum = cv::v_max(maximum, other);
+        }
         for (; x + lanes <= length; x += lanes)
         {
             const cv::v_uint8 first_values = cv::vx_load(first + x);
@@ -1918,6 +1923,18 @@ inline bool norm_u8_range(const uchar* first,
                 vectors_per_chunk, (length - x) / lanes);
             const size_t end = x + vector_count * lanes;
             cv::v_uint32 accumulator = cv::vx_setzero_u32();
+            if (second == nullptr && vector_count >= 2)
+            {
+                cv::v_uint32 other = cv::vx_setzero_u32();
+                for (; x + 2 * lanes <= end; x += 2 * lanes)
+                {
+                    const cv::v_uint8 a = cv::vx_load(first + x);
+                    const cv::v_uint8 b = cv::vx_load(first + x + lanes);
+                    accumulator = cv::v_dotprod_expand_fast(a, norm_type == NORM_L1 ? one : a, accumulator);
+                    other = cv::v_dotprod_expand_fast(b, norm_type == NORM_L1 ? one : b, other);
+                }
+                accumulator = cv::v_add(accumulator, other);
+            }
             for (; x < end; x += lanes)
             {
                 const cv::v_uint8 first_values =
@@ -2770,11 +2787,22 @@ inline bool find_nonzero_rows(const Mat& src,
 
             if (cv::v_check_all(cv::v_ne(values, zero)))
             {
-                for (size_t lane = 0; lane < lanes; ++lane)
+                if constexpr (std::is_same<T, uchar>::value)
                 {
-                    emit(column + lane, row);
+                    // Append a dense run at once, keeping row-major order.
+                    const size_t start = column;
+                    column += lanes;
+                    while (column + lanes <= cols &&
+                           cv::v_check_all(cv::v_ne(cv::vx_load(row_data + column), zero)))
+                        column += lanes;
+                    emit(start, row, column - start);
                 }
-                column += lanes;
+                else
+                {
+                    for (size_t lane = 0; lane < lanes; ++lane)
+                        emit(column + lane, row);
+                    column += lanes;
+                }
                 break;
             }
 
@@ -2820,6 +2848,17 @@ inline bool try_norm(const Mat& src,
 
 #if CVH_DETAIL_HAVE_OPENCV_UI && (CV_SIMD || CV_SIMD_SCALABLE) && \
     (CV_NEON || CV_SSE2 || CV_AVX2 || CV_AVX512_SKX)
+    // Avoid building the masked row descriptor on the common flat U8 path.
+    if (src.depth() == CV_8U && mask.empty() && src.isContinuous())
+    {
+        NormResult flat;
+        const bool used = norm_u8_range(
+            src.data, nullptr, src.total() * src.channels(), norm_type, flat);
+        cv::v_cleanup();
+        if (used)
+            result = flat;
+        return used;
+    }
     const PixelRows rows = pixel_rows(src, mask);
     NormResult candidate;
     bool used_vector_block = false;

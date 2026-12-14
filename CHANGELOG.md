@@ -11,8 +11,12 @@
 - On x86, floating-point min and max match the reference choices for NaNs
   and signed zeros in vector blocks and their scalar tails.
 - Core U8 normalization uses nearest-even rounding and orders MinMax endpoints
-  consistently with the upstream reference. Larger inputs reuse a local lookup
-  table. Prepared Pipeline normalization is unchanged.
+  consistently with the upstream reference. Larger inputs reuse a lookup
+  table or a single threshold when the only possible outputs are zero and
+  one. Prepared Pipeline normalization is unchanged.
+- F32 linear resizing now computes half-pixel coordinates in double precision
+  before storing float weights. Gradient, top-hat and black-hat respect
+  input and output row strides, including padded views.
 - F32 nearest resizing reuses its source columns and preserves the sampled
   float bits. Reshape builds the final layout while sharing the allocation.
 - Long x86 FP32 NN matrix products use bounded partial sums to reduce cancellation error.

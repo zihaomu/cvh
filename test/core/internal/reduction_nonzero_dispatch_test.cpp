@@ -171,3 +171,28 @@ TEST(ReductionNonZeroDispatchInternalTest, find_nonzero_handles_vector_boundarie
     GTEST_SKIP() << "OpenCV UI fixed-width backend is unavailable";
 #endif
 }
+
+TEST(ReductionNonZeroDispatchInternalTest, dense_runs_preserve_row_order_on_padded_views)
+{
+    Mat parent({5, 145}, CV_8UC1);
+    parent.setTo(Scalar::all(255));
+    Mat src = parent.colRange(3, 138);
+    for (int x : {0, 15, 32, 63, 64, 130, 134})
+        src.at<uchar>(1, x) = 0;
+    for (int x = 0; x < 135; ++x)
+        src.at<uchar>(3, x) = 0;
+
+    std::vector<Point> expected;
+    for (int y = 0; y < 5; ++y)
+        for (int x = 0; x < 135; ++x)
+            if (src.at<uchar>(y, x))
+                expected.emplace_back(x, y);
+    std::vector<Point> actual;
+    for (auto mode : {cpu::DispatchMode::Auto, cpu::DispatchMode::ScalarOnly,
+                      cpu::DispatchMode::OpenCVUIOnly})
+    {
+        DispatchModeGuard guard(mode);
+        findNonZero(src, actual);
+        EXPECT_EQ(actual, expected);
+    }
+}

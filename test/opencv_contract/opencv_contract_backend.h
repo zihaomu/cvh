@@ -388,13 +388,13 @@ bool validate_imgproc_geometry_sampling(
     std::size_t actual_bytes);
 
 enum class RoiFilter { Pad, Box, Gaussian, GaussianTie };
-enum class PaddedOp { Erode, Dilate, Nv12, Nv21 };
+enum class PaddedOp { Erode, Dilate, Gradient, TopHat, BlackHat, Nv12, Nv21 };
 bool validate_padded_image(PaddedOp op, const void* actual, std::size_t bytes);
 
 bool validate_roi_filter(RoiFilter op, int top, int left, int border,
                          const void* actual, std::size_t bytes);
 
-bool validate_nearest_f32(int rows, int cols, int channels, void* src, std::size_t step,
+bool validate_resize_f32(int rows, int cols, int channels, void* src, std::size_t step,
                           int width, int height, double fx, double fy, int method,
                           int out_rows, int out_cols, const void* actual, std::size_t bytes);
 
@@ -437,6 +437,9 @@ bool validate_imgproc_sobel3_u8(int rows,
 
 bool validate_phase2_random_zero_stddev(const void* actual_data,
                                         std::size_t actual_bytes);
+
+bool validate_affine_f32_c3_to_c4(int rows, int cols, void* src, std::size_t step,
+                                  void* matrix, const void* actual, std::size_t bytes);
 
 bool validate_phase2_transform(const void* actual_data,
                                std::size_t actual_bytes);

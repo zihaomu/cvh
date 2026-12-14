@@ -31,6 +31,12 @@ A newly allocated masked destination starts with zeros.
 For linear resizing, compare the complete output including the first row
 and column. Explicit dimensions take precedence. With an empty size the
 scale is retained for sampling, so rounding dimensions and resubmitting an
-explicit size can change the result. Model pipelines also need explicit
+explicit size can change the result. F32 Linear rounds each half-pixel
+coordinate to float after evaluating the scale in double precision. This
+can change results on wide images compared with the earlier cvh version.
+For morphology on a cropped view, use `BORDER_ISOLATED` for local boundaries.
+Gradient, top-hat and black-hat preserve the padding of a destination ROI.
+
+Model pipelines also need explicit
 BGR/RGB order, YUV color range and tensor layout. See the
 [image example](../examples/image.cpp) and [model tutorial](pipeline-quickstart.md).

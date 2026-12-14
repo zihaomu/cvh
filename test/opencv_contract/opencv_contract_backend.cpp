@@ -1427,8 +1427,15 @@ bool validate_padded_image(PaddedOp op, const void* actual, std::size_t bytes)
         cv::cvtColor(src, expected, op == PaddedOp::Nv12 ? cv::COLOR_YUV2BGR_NV12 : cv::COLOR_YUV2BGR_NV21);
     else if (op == PaddedOp::Erode)
         cv::erode(src, expected, cv::Mat(), cv::Point(-1, -1), 1, cv::BORDER_REPLICATE | cv::BORDER_ISOLATED);
-    else
+    else if (op == PaddedOp::Dilate)
         cv::dilate(src, expected, cv::Mat(), cv::Point(-1, -1), 1, cv::BORDER_REPLICATE | cv::BORDER_ISOLATED);
+    else
+    {
+        const int method = op == PaddedOp::Gradient ? cv::MORPH_GRADIENT
+                         : op == PaddedOp::TopHat ? cv::MORPH_TOPHAT : cv::MORPH_BLACKHAT;
+        cv::morphologyEx(src, expected, method, cv::Mat(), cv::Point(-1, -1), 1,
+                         cv::BORDER_REPLICATE | cv::BORDER_ISOLATED);
+    }
     return matches_bytes(expected, actual, bytes, 0);
 }
 
@@ -1454,13 +1461,21 @@ bool validate_roi_filter(RoiFilter op, int top, int left, int border,
     return matches_bytes(expected, actual, bytes, 0);
 }
 
-bool validate_nearest_f32(int rows, int cols, int channels, void* src, std::size_t step,
+bool validate_resize_f32(int rows, int cols, int channels, void* src, std::size_t step,
                           int width, int height, double fx, double fy, int method,
                           int out_rows, int out_cols, const void* actual, std::size_t bytes)
 {
     cv::Mat input(rows, cols, CV_MAKETYPE(CV_32F, channels), src, step);
     cv::Mat expected;
     cv::resize(input, expected, cv::Size(width, height), fx, fy, method);
+    if (method == cv::INTER_LINEAR)
+    {
+        if (expected.rows != out_rows || expected.cols != out_cols ||
+            bytes != expected.total() * expected.elemSize())
+            return false;
+        const cv::Mat output(out_rows, out_cols, expected.type(), const_cast<void*>(actual));
+        return cv::checkRange(output) && cv::norm(expected, output, cv::NORM_INF) <= 1e-5;
+    }
     return expected.rows == out_rows && expected.cols == out_cols &&
            matches_bytes(expected, actual, bytes, 0);
 }
@@ -1816,6 +1831,16 @@ bool validate_phase2_random_zero_stddev(const void* actual_data,
               cv::Scalar(-10.0, 12.6, 300.0, 42.0),
               cv::Scalar::all(0.0));
     return matches_bytes(expected, actual_data, actual_bytes, 0);
+}
+
+bool validate_affine_f32_c3_to_c4(int rows, int cols, void* src, std::size_t step,
+                                  void* matrix, const void* actual, std::size_t bytes)
+{
+    cv::Mat input(rows, cols, CV_32FC3, src, step);
+    cv::Mat coefficients(4, 4, CV_64FC1, matrix);
+    cv::Mat expected;
+    cv::transform(input, expected, coefficients);
+    return matches_float_values(expected, actual, bytes, 1e-6);
 }
 
 bool validate_phase2_transform(const void* actual_data,

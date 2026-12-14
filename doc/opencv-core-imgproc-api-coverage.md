@@ -303,7 +303,7 @@ parameter matrix.
 | `isContourConvex` | Available (subset) | Integer/float point vectors with pinned collinear, duplicate and degenerate behavior. |
 | `matchTemplate` | Available (subset) | U8/F32 C1 image/template with SQDIFF, SQDIFF_NORMED, CCORR and CCORR_NORMED direct spatial matching. |
 | `medianBlur` | Available (subset) | `CV_8U`/`CV_32F`, C1/C3/C4; F32 is limited to kernel sizes 3/5. |
-| `morphologyEx` | Available (subset) | Erode, dilate, open, close, gradient, top-hat, black-hat, and hit-or-miss; hit-or-miss is limited to `CV_8UC1`. |
+| `morphologyEx` | Available (subset) | Erode, dilate, open, close, gradient, top-hat, black-hat, and hit-or-miss. Gradient and both hat operations support padded output views. Hit-or-miss is limited to `CV_8UC1`. |
 | `moments` | Available (subset) | Integer/float contours and U8C1 raster images, including binary-image mode and complete central/normalized moments. |
 | `buildPyramid` | Available (subset) | U8/F32 C1/C3/C4 Gaussian pyramid built from the same pyrDown contract. |
 | `pyrDown` | Available (subset) | U8/F32 C1/C3/C4 fixed 5x5 Gaussian downsampling with default/custom compatible sizes. |

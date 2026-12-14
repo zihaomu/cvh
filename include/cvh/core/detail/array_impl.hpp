@@ -844,18 +844,14 @@ inline void hconcat(const Mat& src1, const Mat& src2, Mat& dst)
         static_cast<size_t>(first.size.p[1]) * first.elemSize();
     const size_t second_bytes =
         static_cast<size_t>(second.size.p[1]) * second.elemSize();
+    const size_t first_stride = first.step(0);
+    const size_t second_stride = second.step(0);
+    const size_t output_stride = dst.step(0);
     for (int row = 0; row < first.size.p[0]; ++row)
     {
-        uchar* dst_row =
-            dst.data + static_cast<size_t>(row) * dst.step(0);
-        std::memcpy(
-            dst_row,
-            first.data + static_cast<size_t>(row) * first.step(0),
-            first_bytes);
-        std::memcpy(
-            dst_row + first_bytes,
-            second.data + static_cast<size_t>(row) * second.step(0),
-            second_bytes);
+        uchar* dst_row = dst.data + row * output_stride;
+        std::memcpy(dst_row, first.data + row * first_stride, first_bytes);
+        std::memcpy(dst_row + first_bytes, second.data + row * second_stride, second_bytes);
     }
     cpu::set_last_dispatch_tag(cpu::DispatchTag::Scalar);
 }

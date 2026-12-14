@@ -149,15 +149,10 @@ void apply_mat_mat_binary_impl(const Mat& a, const Mat& b, Mat& dst, Op op)
         const T* b_row = reinterpret_cast<const T*>(b.data + i * b_step0);
         T* dst_row = reinterpret_cast<T*>(dst.data + i * dst_step0);
 
-        for (size_t p = 0; p < pixel_per_outer; ++p)
-        {
-            const size_t base = p * static_cast<size_t>(cn);
-            for (int ch = 0; ch < cn; ++ch)
-            {
-                const size_t idx = base + static_cast<size_t>(ch);
-                dst_row[idx] = saturate_cast<T>(op(a_row[idx], b_row[idx]));
-            }
-        }
+        // Both operands use the same interleaved channel layout.
+        const size_t count = pixel_per_outer * static_cast<size_t>(cn);
+        for (size_t idx = 0; idx < count; ++idx)
+            dst_row[idx] = saturate_cast<T>(op(a_row[idx], b_row[idx]));
     }
 }
 

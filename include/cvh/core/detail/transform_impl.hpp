@@ -8,6 +8,7 @@
 #include <cmath>
 #include <cstddef>
 #include <limits>
+#include <type_traits>
 
 namespace cvh
 {
@@ -129,6 +130,18 @@ inline void transform_typed(const Mat& src,
 {
     if (src.isContinuous() && dst.isContinuous())
     {
+        // A fixed output width lets the compiler evaluate all four affine
+        // rows together without changing the accumulation order per channel.
+        if constexpr (SourceChannels == 3 && Affine && std::is_same<T, float>::value)
+        {
+            if (destination_channels == 4)
+            {
+                transform_span<T, SourceChannels, Affine>(
+                    reinterpret_cast<const T*>(src.data),
+                    reinterpret_cast<T*>(dst.data), src.total(), coefficients, 4);
+                return;
+            }
+        }
         transform_span<T, SourceChannels, Affine>(
             reinterpret_cast<const T*>(src.data),
             reinterpret_cast<T*>(dst.data),
