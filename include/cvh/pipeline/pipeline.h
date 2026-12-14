@@ -745,11 +745,18 @@ public:
         }
         out << "\nfull-frame intermediates: "
             << impl_->info.full_frame_intermediates << "\n";
+        out << "prepared tables: " << impl_->info.prepared_table_bytes
+            << " bytes\n";
         out << "workspace: " << impl_->info.workspace_bytes
             << " bytes, alignment "
             << impl_->info.workspace_alignment << "\n";
         out << "candidate route: "
             << detail::pipelineRouteName(impl_->info.candidate_route)
+            << "\n";
+        out << "candidate kernel: "
+            << (impl_->info.candidate_kernel != nullptr
+                    ? impl_->info.candidate_kernel
+                    : "unknown")
             << "\n";
         return out.str();
     }
@@ -824,6 +831,17 @@ public:
                      YuvQuantizedModelInputFused))
         {
             cpu::set_last_dispatch_tag(cpu::DispatchTag::Scalar);
+            if (impl_->execution_groups[0].kind ==
+                detail::PipelineExecutionGroupKind::YuvModelInputFused)
+            {
+                cpu::set_last_kernel_route(
+                    "pipeline-scalar-yuv420");
+            }
+            else
+            {
+                cpu::set_last_kernel_route(
+                    "pipeline-scalar-yuv420-quantized");
+            }
             const PipelineStatus status =
                 impl_->execution_groups[0].kind ==
                         detail::PipelineExecutionGroupKind::
@@ -845,6 +863,8 @@ public:
                 run_info->thread_count = 1;
                 run_info->used_fallback = false;
                 run_info->fallback_reason = nullptr;
+                run_info->actual_kernel =
+                    impl_->execution_groups[0].candidate_kernel;
             }
             return status;
         }
@@ -909,7 +929,12 @@ private:
         PipelineRoute observed_isa = PipelineRoute::Scalar;
         bool used_fallback = false;
         const char* fallback_reason = nullptr;
+        const char* actual_kernel =
+            impl_->execution_groups.size() == 1
+            ? impl_->execution_groups.front().candidate_kernel
+            : "staged-scalar";
         cpu::set_last_dispatch_tag(cpu::DispatchTag::Scalar);
+        cpu::set_last_kernel_route("staged-scalar");
 
         const Mat* current = &input;
         for (std::size_t group_index = 0;
@@ -948,20 +973,57 @@ private:
             {
                 const cpu::DispatchMode mode = cpu::dispatch_mode();
                 const bool use_neon =
+                    group.model_input_kernel !=
+                        detail::PipelineModelInputKernelKind::Scalar &&
                     group.candidate_route == PipelineRoute::Neon &&
                     detail::neonModelInputRuntimeAllowed();
                 if (use_neon)
                 {
-                    status = detail::executeNeonModelInputFused(
-                        *impl_, group, *current, *target);
+                    if (group.model_input_kernel ==
+                        detail::PipelineModelInputKernelKind::
+                            LinearX3NchwNeonTbl3)
+                    {
+                        status =
+                            detail::executeNeonLinearX3ModelInputFused(
+                                *impl_, group, *current, *target);
+                        cpu::set_last_kernel_route(
+                            "map=exact3;load=contiguous48;"
+                            "select=tbl3;tail=scalar");
+                    }
+                    else if (group.model_input_kernel ==
+                                 detail::PipelineModelInputKernelKind::
+                                     LinearX2NchwNeonLd3Uaddlp ||
+                             group.model_input_kernel ==
+                                 detail::PipelineModelInputKernelKind::
+                                     LinearX2NhwcNeonLd3Uaddlp)
+                    {
+                        status =
+                            detail::executeNeonLinearX2ModelInputFused(
+                                *impl_, group, *current, *target);
+                        cpu::set_last_kernel_route(
+                            "map=exact2;load=ld3;"
+                            "horizontal=uaddlp-f32-half;"
+                            "tail=scalar");
+                    }
+                    else
+                    {
+                        status = detail::executeNeonModelInputFused(
+                            *impl_, group, *current, *target);
+                        cpu::set_last_kernel_route(
+                            "map=nearest2;load=vld3;tail=scalar");
+                    }
                     actual_route = PipelineRoute::Neon;
                     observed_isa = PipelineRoute::Neon;
+                    actual_kernel = group.candidate_kernel;
                     cpu::set_last_dispatch_tag(cpu::DispatchTag::NEON);
                 }
                 else
                 {
                     status = detail::executeScalarModelInputFused(
                         *impl_, group, *current, *target);
+                    actual_kernel = detail::pipelineModelInputKernelName(
+                        detail::PipelineModelInputKernelKind::Scalar);
+                    cpu::set_last_kernel_route("pipeline-scalar");
                     if (mode == cpu::DispatchMode::NeonOnly ||
                         (mode == cpu::DispatchMode::Auto &&
                          group.candidate_route == PipelineRoute::Neon))
@@ -987,6 +1049,8 @@ private:
             {
                 status = detail::executeScalarQuantizedModelInputFused(
                     *impl_, group, *current, *target);
+                cpu::set_last_kernel_route(
+                    "pipeline-scalar-quantized");
             }
             else if (group.kind == detail::PipelineExecutionGroupKind::
                                        YuvQuantizedModelInputFused)
@@ -1019,6 +1083,7 @@ private:
             run_info->thread_count = 1;
             run_info->used_fallback = used_fallback;
             run_info->fallback_reason = fallback_reason;
+            run_info->actual_kernel = actual_kernel;
         }
         return PipelineStatus();
     }
@@ -1255,7 +1320,9 @@ public:
                 "normalize expects equal mean/stddev counts in range 1..4");
         }
         return appendNormalize(
-            mean.begin(), stddev.begin(), static_cast<int>(mean.size()));
+            mean.begin(),
+            stddev.begin(),
+            static_cast<int>(mean.size()));
     }
 
     PipelineBuilder& quantize(PipelineDataType target_type,

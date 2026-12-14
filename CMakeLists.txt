@@ -126,6 +126,18 @@ if(CVH_BUILD_BENCHMARKS)
     target_link_libraries(cvh_benchmark_pipeline_header PRIVATE cvh::headers)
     target_compile_features(cvh_benchmark_pipeline_header PRIVATE cxx_std_17)
 
+    if(BUILD_TESTING)
+        find_package(Python3 COMPONENTS Interpreter QUIET)
+        if(Python3_Interpreter_FOUND)
+            add_test(
+                NAME cvh_benchmark_pipeline_normalize_cross_revision_self_test
+                COMMAND ${Python3_EXECUTABLE} -B
+                    ${CMAKE_CURRENT_SOURCE_DIR}/scripts/pipeline_normalize_cross_revision.py
+                    self-test
+            )
+        endif()
+    endif()
+
     if(CVH_ENABLE_OPENCV_COMPARE)
         add_library(cvh_benchmark_opencv_compare_backend_obj OBJECT
             benchmark/opencv_compare_opencv_backend.cpp
@@ -183,6 +195,30 @@ if(CVH_BUILD_BENCHMARKS)
                 COMMAND cvh_benchmark_pipeline_compare
                     --profile quick
                     --cache-mode both
+                    --warmup 0
+                    --iters 1
+                    --repeats 1
+                    --ring-mib 1
+                    --session 1
+            )
+            if(Python3_Interpreter_FOUND)
+                add_test(
+                    NAME cvh_benchmark_pipeline_compare_output_self_test
+                    COMMAND ${Python3_EXECUTABLE} -B
+                        ${CMAKE_CURRENT_SOURCE_DIR}/scripts/pipeline_normalize_cross_revision.py
+                        compare-output-self-test
+                        --binary $<TARGET_FILE:cvh_benchmark_pipeline_compare>
+                )
+            endif()
+            add_test(
+                NAME cvh_benchmark_pipeline_compare_linear_case_filter_correctness
+                COMMAND cvh_benchmark_pipeline_compare
+                    --profile stable
+                    --case PF1
+                    --case PF2
+                    --case PF3
+                    --case PF4
+                    --cache-mode hot
                     --warmup 0
                     --iters 1
                     --repeats 1

@@ -2,6 +2,7 @@
 #define CVH_PIPELINE_DETAIL_SCALAR_MODEL_INPUT_FUSED_HPP
 
 #include "ir.hpp"
+#include "linear_interpolation.hpp"
 #include "../../core/mat.h"
 #include "../../core/saturate.h"
 
@@ -103,18 +104,17 @@ inline PipelineStatus executeScalarModelInputFused(
                             source_x0 * 3 + source_channel;
                         const int offset01 =
                             source_x1 * 3 + source_channel;
-                        const float top =
-                            static_cast<float>(source_row0[offset00]) +
-                            (static_cast<float>(source_row0[offset01]) -
-                             static_cast<float>(source_row0[offset00])) *
-                                weight_x;
-                        const float bottom =
-                            static_cast<float>(source_row1[offset00]) +
-                            (static_cast<float>(source_row1[offset01]) -
-                             static_cast<float>(source_row1[offset00])) *
-                                weight_x;
+                        const float top = linearInterpolateU8DerivedF32(
+                            static_cast<float>(source_row0[offset00]),
+                            static_cast<float>(source_row0[offset01]),
+                            weight_x);
+                        const float bottom = linearInterpolateU8DerivedF32(
+                            static_cast<float>(source_row1[offset00]),
+                            static_cast<float>(source_row1[offset01]),
+                            weight_x);
                         resized_value = saturate_cast<uchar>(
-                            top + (bottom - top) * weight_y);
+                            linearInterpolateU8DerivedF32(
+                                top, bottom, weight_y));
                     }
                     const float normalized =
                         normalized_lut[channel][resized_value];
@@ -201,18 +201,17 @@ inline PipelineStatus executeScalarModelInputFused(
                             source_x0 * 3 + source_channel;
                         const int offset01 =
                             source_x1 * 3 + source_channel;
-                        const float top =
-                            static_cast<float>(source_row0[offset00]) +
-                            (static_cast<float>(source_row0[offset01]) -
-                             static_cast<float>(source_row0[offset00])) *
-                                weight_x;
-                        const float bottom =
-                            static_cast<float>(source_row1[offset00]) +
-                            (static_cast<float>(source_row1[offset01]) -
-                             static_cast<float>(source_row1[offset00])) *
-                                weight_x;
+                        const float top = linearInterpolateU8DerivedF32(
+                            static_cast<float>(source_row0[offset00]),
+                            static_cast<float>(source_row0[offset01]),
+                            weight_x);
+                        const float bottom = linearInterpolateU8DerivedF32(
+                            static_cast<float>(source_row1[offset00]),
+                            static_cast<float>(source_row1[offset01]),
+                            weight_x);
                         resized_value = saturate_cast<uchar>(
-                            top + (bottom - top) * weight_y);
+                            linearInterpolateU8DerivedF32(
+                                top, bottom, weight_y));
                     }
                 }
 

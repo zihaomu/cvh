@@ -5,8 +5,12 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
+import json
 import math
+import os
 import random
+import re
 import statistics
 from collections import defaultdict
 from pathlib import Path
@@ -15,6 +19,54 @@ from typing import Dict, Iterable, List, Sequence, Tuple
 
 RowKey = Tuple[str, str, str]
 PredicateKey = Tuple[str, str]
+
+
+FORMAL_IMPLEMENTATIONS = {
+    "cvh_staged",
+    "cvh_fused_scalar",
+    "cvh_fused_auto",
+    "opencv_explicit",
+}
+
+FORMAL_CASE_FIELDS = (
+    "input_format",
+    "input_shape",
+    "output_shape",
+    "output_type",
+    "layout",
+    "geometry",
+    "interpolation",
+)
+
+FORMAL_SESSION_INVARIANT_FIELDS = (
+    "ring_frames",
+    "algorithm_path",
+    "checksum",
+    "candidate_kernel",
+    "actual_kernel",
+    "candidate_route",
+    "actual_route",
+    "observed_isa",
+    "fallback_reason",
+    "semantic_stages",
+    "execution_groups",
+    "full_frame_intermediates",
+    "allocations_per_run",
+    "prepared_table_bytes",
+    "workspace_bytes",
+    "explicit_temporary_bytes",
+    "allocation_mode",
+)
+
+SCHEMA_V4_RECIPE_FIELDS = (
+    "numeric_contract",
+    "oracle_contract",
+    "oracle_checksum",
+    "oracle_match",
+    "recipe_id",
+    "recipe_contract_version",
+    "recipe_fingerprint",
+)
 
 
 def parse_args() -> argparse.Namespace:
@@ -26,6 +78,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--bootstrap-samples", type=int, default=10000)
     parser.add_argument("--seed", type=int, default=20260818)
     parser.add_argument("--label", default="stable performance proof")
+    parser.add_argument(
+        "--allow-incomplete-metadata",
+        action="store_true",
+        help="allow historical diagnostic CSVs without complete companion metadata",
+    )
     return parser.parse_args()
 
 
@@ -61,14 +118,74 @@ def bootstrap_geomean_ci(
     return percentile(estimates, 0.025), percentile(estimates, 0.975)
 
 
+def recompute_row_timing(row: dict) -> None:
+    try:
+        repeats = int(row.get("repeats", "0"))
+    except ValueError as error:
+        raise ValueError("invalid repeats in benchmark row") from error
+    if repeats <= 0:
+        raise ValueError("benchmark row requires positive repeats")
+    tokens = row.get("samples_ms", "").split(";")
+    if len(tokens) != repeats:
+        raise ValueError(
+            f"samples_ms count does not match repeats: {len(tokens)} != {repeats}"
+        )
+    try:
+        samples = [float(token) for token in tokens]
+    except ValueError as error:
+        raise ValueError("samples_ms contains a non-numeric value") from error
+    if not all(math.isfinite(value) and value > 0.0 for value in samples):
+        raise ValueError("samples_ms must contain finite positive values")
+    ordered = sorted(samples)
+    mean = sum(samples) / len(samples)
+    variance = sum((value - mean) ** 2 for value in samples) / len(samples)
+    recomputed = {
+        "min_ms": ordered[0],
+        "p50_ms": percentile(ordered, 0.50),
+        "p90_ms": percentile(ordered, 0.90),
+        "p95_ms": percentile(ordered, 0.95),
+        "max_ms": ordered[-1],
+        "cv": math.sqrt(variance) / mean,
+    }
+    summary_abs_tolerance = (
+        2e-6 if row.get("schema_version") == "4" else 1e-5
+    )
+    for field, value in recomputed.items():
+        try:
+            reported = float(row.get(field, "nan"))
+        except ValueError as error:
+            raise ValueError(f"invalid reported timing field {field}") from error
+        if not math.isfinite(reported) or not math.isclose(
+            reported, value, rel_tol=5e-6, abs_tol=summary_abs_tolerance
+        ):
+            raise ValueError(
+                f"reported {field} does not match samples_ms: {reported} != {value}"
+            )
+    row["_timing_p50_ms"] = recomputed["p50_ms"]
+    row["_timing_cv"] = recomputed["cv"]
+
+
 def read_sessions(paths: Iterable[Path]) -> Tuple[Dict[RowKey, List[dict]], List[int]]:
     rows: Dict[RowKey, List[dict]] = defaultdict(list)
     sessions = []
+    selected_schema = None
     for path in paths:
         with path.open(newline="", encoding="utf-8") as handle:
             file_rows = list(csv.DictReader(handle))
         if not file_rows:
             raise ValueError(f"empty session CSV: {path}")
+        schema_values = {row.get("schema_version", "") for row in file_rows}
+        if len(schema_values) != 1:
+            raise ValueError(f"mixed schema versions in {path}: {schema_values}")
+        schema = next(iter(schema_values))
+        if schema not in {"2", "3", "4"}:
+            raise ValueError(f"unsupported pipeline proof schema in {path}: {schema}")
+        if selected_schema is None:
+            selected_schema = schema
+        elif selected_schema != schema:
+            raise ValueError(
+                f"mixed input schema versions: {selected_schema} and {schema}"
+            )
         session_values = {int(row["session"]) for row in file_rows}
         if len(session_values) != 1:
             raise ValueError(f"mixed session ids in {path}: {session_values}")
@@ -84,6 +201,7 @@ def read_sessions(paths: Iterable[Path]) -> Tuple[Dict[RowKey, List[dict]], List
                 )
             row = dict(row)
             row["_path"] = str(path)
+            recompute_row_timing(row)
             rows[(row["case_id"], row["cache_mode"], row["implementation"])].append(row)
     sessions.sort()
     if len(sessions) < 3:
@@ -95,8 +213,297 @@ def read_sessions(paths: Iterable[Path]) -> Tuple[Dict[RowKey, List[dict]], List
     return rows, sessions
 
 
+def session_value(grouped: Sequence[dict], field: str) -> str:
+    values = {
+        row.get(field, "not_reported") or "not_reported"
+        for row in grouped
+    }
+    if len(values) == 1:
+        return next(iter(values))
+    return "mixed:" + "|".join(sorted(values))
+
+
+def validate_formal_session_invariants(
+    rows: Dict[RowKey, List[dict]], sessions: Sequence[int]
+) -> Dict[RowKey, Dict[str, str]]:
+    expected_sessions = list(sessions)
+    required_case_ids = {f"PF{index}" for index in range(1, 7)}
+    for case_id in required_case_ids:
+        for cache_mode in ("hot", "streaming"):
+            observed_implementations = {
+                implementation
+                for observed_case, observed_cache, implementation in rows
+                if observed_case == case_id and observed_cache == cache_mode
+            }
+            if observed_implementations != FORMAL_IMPLEMENTATIONS:
+                raise ValueError(
+                    "formal family report requires the exact implementation set for "
+                    f"{case_id}/{cache_mode}; observed "
+                    f"{sorted(observed_implementations)}"
+                )
+
+    for case_id in required_case_ids:
+        case_rows = [
+            row
+            for key, grouped in rows.items()
+            if key[0] == case_id
+            for row in grouped
+        ]
+        for field in FORMAL_CASE_FIELDS:
+            values = {row.get(field, "") for row in case_rows}
+            if "" in values:
+                raise ValueError(
+                    f"missing formal case field {field} for {case_id}"
+                )
+            if len(values) != 1:
+                raise ValueError(
+                    f"mixed formal case field {field} for {case_id}: "
+                    f"{sorted(values)}"
+                )
+
+    schemas = {
+        row.get("schema_version", "")
+        for grouped in rows.values()
+        for row in grouped
+    }
+    if len(schemas) != 1:
+        raise ValueError(f"mixed formal schemas: {sorted(schemas)}")
+    schema = next(iter(schemas))
+    invariant_fields = FORMAL_SESSION_INVARIANT_FIELDS
+    if schema == "4":
+        invariant_fields += SCHEMA_V4_RECIPE_FIELDS
+
+    invariants: Dict[RowKey, Dict[str, str]] = {}
+    for key, grouped in sorted(rows.items()):
+        grouped_sessions = sorted(int(row["session"]) for row in grouped)
+        if grouped_sessions != expected_sessions:
+            raise ValueError(
+                f"formal session membership mismatch for {key}: "
+                f"{grouped_sessions} != {expected_sessions}"
+            )
+        current: Dict[str, str] = {}
+        for field in invariant_fields:
+            values = {row.get(field, "") for row in grouped}
+            if "" in values:
+                raise ValueError(
+                    f"missing formal session field {field} for {key}"
+                )
+            if len(values) != 1:
+                raise ValueError(
+                    f"mixed formal session field {field} for {key}: "
+                    f"{sorted(values)}"
+                )
+            current[field] = next(iter(values))
+        if schema == "4":
+            implementation = key[2]
+            if current["numeric_contract"] not in {
+                "pipeline-normalize-exact-divide",
+                "pipeline-normalize-prepared-reciprocal",
+            }:
+                raise ValueError(
+                    f"invalid numeric contract for {key}: "
+                    f"{current['numeric_contract']}"
+                )
+            if current["oracle_contract"] != current["numeric_contract"]:
+                raise ValueError(f"oracle/numeric contract mismatch for {key}")
+            if current["oracle_checksum"] != current["checksum"]:
+                raise ValueError(f"oracle checksum mismatch for {key}")
+            expected_oracle_match = (
+                "normalize-bitwise" if implementation == "opencv_explicit" else "bitwise"
+            )
+            if current["oracle_match"] != expected_oracle_match:
+                raise ValueError(
+                    f"unexpected oracle match for {key}: {current['oracle_match']}"
+                )
+            if implementation in {"cvh_fused_scalar", "cvh_fused_auto"}:
+                if current["recipe_id"] in {"", "not_reported"}:
+                    raise ValueError(f"missing Recipe id for {key}")
+                if int(current["recipe_contract_version"]) <= 0:
+                    raise ValueError(f"invalid Recipe contract version for {key}")
+                if int(current["recipe_fingerprint"]) <= 0:
+                    raise ValueError(f"invalid Recipe fingerprint for {key}")
+            elif any(
+                current[field] != expected
+                for field, expected in (
+                    ("recipe_id", "not_reported"),
+                    ("recipe_contract_version", "0"),
+                    ("recipe_fingerprint", "0"),
+                )
+            ):
+                raise ValueError(
+                    f"non-Recipe implementation reports Recipe identity for {key}"
+                )
+        invariants[key] = current
+    return invariants
+
+
+def metadata_path_for(csv_path: Path) -> Path:
+    if csv_path.suffix == ".csv":
+        return csv_path.with_suffix(".meta.json")
+    return Path(str(csv_path) + ".meta.json")
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return "sha256:" + digest.hexdigest()
+
+
+def display_path(value: str) -> str:
+    path = Path(value)
+    if not path.is_absolute():
+        return value
+    return os.path.relpath(path, Path.cwd())
+
+
+def read_metadata(paths: Sequence[Path], allow_incomplete: bool) -> List[dict]:
+    required_fields = (
+        "metadata_schema_version",
+        "mode",
+        "suite",
+        "profile",
+        "output_csv",
+        "cvh_commit",
+        "cvh_dirty",
+        "cvh_source_state",
+        "opencv_commit",
+        "opencv_dirty",
+        "opencv_version",
+        "opencv_source",
+        "opencv_source_state",
+        "opencv_build_dir",
+        "opencv_build_state",
+        "manifest_state",
+        "binary_state",
+        "cmake_build_type",
+        "cmake_options",
+        "command",
+        "cpu_model",
+        "warmup",
+        "iters",
+        "repeats",
+        "threads",
+        "session",
+        "ring_mib",
+        "compiler_id",
+        "compiler_version",
+        "target_arch",
+        "target_os",
+        "build_config",
+    )
+    metadata = []
+    for csv_path in paths:
+        meta_path = metadata_path_for(csv_path)
+        if not meta_path.is_file():
+            if allow_incomplete:
+                continue
+            raise ValueError(f"missing companion metadata: {meta_path}")
+        try:
+            with meta_path.open(encoding="utf-8") as handle:
+                current = json.load(handle)
+        except (OSError, json.JSONDecodeError) as error:
+            raise ValueError(f"invalid companion metadata {meta_path}: {error}") from error
+        if not isinstance(current, dict):
+            raise ValueError(f"metadata root must be an object: {meta_path}")
+        if "output_csv" in current and str(current["output_csv"]).lower() != "unknown":
+            declared = Path(str(current["output_csv"]))
+            if declared.resolve() != csv_path.resolve():
+                raise ValueError(
+                    f"metadata output_csv mismatch in {meta_path}: "
+                    f"{declared} != {csv_path}"
+                )
+        if "mode" in current and current["mode"] != "opencv_compare":
+            raise ValueError(f"unexpected metadata mode in {meta_path}: {current['mode']}")
+        if "suite" in current and current["suite"] != "pipeline":
+            raise ValueError(f"unexpected metadata suite in {meta_path}: {current['suite']}")
+        if allow_incomplete:
+            metadata.append(current)
+            continue
+        incomplete = [
+            field
+            for field in required_fields
+            if field not in current
+            or current[field] is None
+            or str(current[field]).strip() == ""
+            or str(current[field]).strip().lower() == "unknown"
+        ]
+        if incomplete:
+            raise ValueError(
+                f"incomplete companion metadata {meta_path}: {', '.join(incomplete)}"
+            )
+        if current["metadata_schema_version"] != 2:
+            raise ValueError(
+                f"unsupported metadata schema in {meta_path}: "
+                f"{current['metadata_schema_version']}"
+            )
+        if current["profile"] != "stable:both":
+            raise ValueError(
+                f"formal family report requires metadata profile stable:both, got "
+                f"{current['profile']} in {meta_path}"
+            )
+        if str(csv_path) not in current["command"]:
+            raise ValueError(
+                f"metadata command does not name its CSV in {meta_path}"
+            )
+        for field in ("cvh_commit", "opencv_commit"):
+            if re.fullmatch(r"[0-9a-fA-F]{40}", str(current[field])) is None:
+                raise ValueError(f"invalid full Git hash for {field} in {meta_path}")
+        for field in (
+            "cvh_source_state",
+            "opencv_source_state",
+            "opencv_build_state",
+            "manifest_state",
+            "binary_state",
+        ):
+            if re.fullmatch(r"sha256:[0-9a-f]{64}", str(current[field])) is None:
+                raise ValueError(f"invalid SHA-256 state for {field} in {meta_path}")
+        for field in ("cvh_dirty", "opencv_dirty"):
+            if re.fullmatch(r"(?:true|false)(?::\S+)?", str(current[field])) is None:
+                raise ValueError(f"invalid dirty declaration for {field} in {meta_path}")
+        metadata.append(current)
+
+    identity_fields = (
+        "cvh_commit",
+        "cvh_dirty",
+        "cvh_source_state",
+        "opencv_commit",
+        "opencv_dirty",
+        "opencv_version",
+        "opencv_source",
+        "opencv_source_state",
+        "opencv_build_dir",
+        "opencv_build_state",
+        "manifest_state",
+        "binary_state",
+        "cmake_build_type",
+        "cmake_options",
+        "cpu_model",
+        "compiler_id",
+        "compiler_version",
+        "target_arch",
+        "target_os",
+        "build_config",
+    )
+    for field in identity_fields:
+        values = {
+            str(current[field])
+            for current in metadata
+            if field in current
+            and str(current[field]).strip() != ""
+            and str(current[field]).strip().lower() != "unknown"
+        }
+        if len(values) != 1:
+            if len(values) > 1:
+                raise ValueError(f"mixed metadata {field} values: {sorted(values)}")
+            if not allow_incomplete:
+                raise ValueError(f"missing consistent metadata field: {field}")
+    return [] if allow_incomplete else metadata
+
+
 def stable(row: dict, cv_limit: float) -> bool:
-    return float(row["cv"]) <= cv_limit
+    return float(row["_timing_cv"]) <= cv_limit
 
 
 def format_speedup(value: float) -> str:
@@ -106,11 +513,14 @@ def format_speedup(value: float) -> str:
 def write_aggregate_csv(
     path: Path,
     aggregate_rows: Sequence[dict],
+    schema: str,
 ) -> None:
     if path.exists():
         raise FileExistsError(f"refusing to overwrite {path}")
     path.parent.mkdir(parents=True, exist_ok=True)
     fieldnames = [
+        "evidence_class",
+        "metadata_gate",
         "case_id",
         "cache_mode",
         "session_count",
@@ -122,12 +532,22 @@ def write_aggregate_csv(
         "ci95_high",
         "min_speedup",
         "max_speedup",
+        "candidate_kernel",
+        "actual_kernel",
         "candidate_route",
         "actual_route",
         "observed_isa",
         "predicate_gate",
         "reason",
     ]
+    if schema == "4":
+        insert_at = fieldnames.index("candidate_kernel")
+        fieldnames[insert_at:insert_at] = [
+            "numeric_contract",
+            "recipe_id",
+            "recipe_contract_version",
+            "recipe_fingerprint",
+        ]
     with path.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(
             handle,
@@ -135,12 +555,160 @@ def write_aggregate_csv(
             lineterminator="\n",
         )
         writer.writeheader()
-        writer.writerows(aggregate_rows)
+        for row in aggregate_rows:
+            writer.writerow({field: row[field] for field in fieldnames})
 
 
 def main() -> int:
     args = parse_args()
+    aggregate_metadata_path = metadata_path_for(args.output_csv)
+    if args.output_csv.exists():
+        raise FileExistsError(f"refusing to overwrite {args.output_csv}")
+    if args.output_md.exists():
+        raise FileExistsError(f"refusing to overwrite {args.output_md}")
+    if aggregate_metadata_path.exists():
+        raise FileExistsError(f"refusing to overwrite {aggregate_metadata_path}")
     rows, sessions = read_sessions(args.inputs)
+    metadata = read_metadata(args.inputs, args.allow_incomplete_metadata)
+    evidence_class = "diagnostic" if args.allow_incomplete_metadata else "formal"
+    metadata_gate = "skipped" if args.allow_incomplete_metadata else "pass"
+    input_digests = {str(path): sha256_file(path) for path in args.inputs}
+    flat_rows = [row for grouped in rows.values() for row in grouped]
+    schema = flat_rows[0]["schema_version"]
+    required_case_ids = {f"PF{index}" for index in range(1, 7)}
+    observed_case_ids = {case_id for case_id, _, _ in rows}
+    if observed_case_ids != required_case_ids:
+        raise ValueError(
+            "pipeline family report requires exactly PF1-PF6; "
+            f"observed {sorted(observed_case_ids)}"
+        )
+    observed_cache_modes = {cache_mode for _, cache_mode, _ in rows}
+    if observed_cache_modes != {"hot", "streaming"}:
+        raise ValueError(
+            "pipeline family report requires hot and streaming cache modes; "
+            f"observed {sorted(observed_cache_modes)}"
+        )
+
+    def single_setting(field: str) -> str:
+        values = {row.get(field, "") for row in flat_rows}
+        if len(values) != 1:
+            raise ValueError(f"mixed {field} values: {sorted(values)}")
+        return next(iter(values))
+
+    warmup = single_setting("warmup")
+    iters = single_setting("iters")
+    repeats = single_setting("repeats")
+    threads = single_setting("threads")
+    profile = single_setting("profile")
+    if threads != "1":
+        raise ValueError(f"pipeline family report requires threads=1, got {threads}")
+    if schema in {"3", "4"}:
+        build_config = single_setting("build_config")
+        ring_mib = single_setting("ring_mib")
+        if build_config.lower() != "release":
+            raise ValueError(
+                "pipeline family report requires a Release build, got "
+                f"{build_config}"
+            )
+    else:
+        build_config = "release (schema v2 frozen method)"
+        ring_mib = "64"
+    if not args.allow_incomplete_metadata:
+        if schema not in {"3", "4"}:
+            raise ValueError(
+                "formal family report requires pipeline proof schema v3 or v4"
+            )
+        if profile != "stable":
+            raise ValueError(
+                f"formal family report requires profile=stable, got {profile}"
+            )
+        sampling = {
+            "warmup": (int(warmup), 20),
+            "iters": (int(iters), 50),
+            "repeats": (int(repeats), 15),
+            "ring_mib": (int(ring_mib), 64),
+        }
+        for field, (actual, minimum) in sampling.items():
+            if actual < minimum:
+                raise ValueError(
+                    f"formal family report requires {field}>={minimum}, got {actual}"
+                )
+        if not math.isclose(args.cv_limit, 0.03, rel_tol=0.0, abs_tol=1e-12):
+            raise ValueError(
+                f"formal family report requires cv-limit=0.03, got {args.cv_limit}"
+            )
+        if args.bootstrap_samples < 10000:
+            raise ValueError(
+                "formal family report requires at least 10000 bootstrap samples"
+            )
+        if single_setting("mode") != "opencv_compare":
+            raise ValueError("formal family report requires mode=opencv_compare")
+        if single_setting("suite") != "pipeline":
+            raise ValueError("formal family report requires suite=pipeline")
+        formal_invariants = validate_formal_session_invariants(rows, sessions)
+        if schema == "4":
+            metadata_contracts = {
+                str(current.get("numeric_contract", "unknown"))
+                for current in metadata
+            }
+            if len(metadata_contracts) != 1 or "unknown" in metadata_contracts:
+                raise ValueError(
+                    "formal schema-v4 evidence requires one complete "
+                    "numeric_contract in companion metadata"
+                )
+            csv_contracts = {
+                identity["numeric_contract"]
+                for identity in formal_invariants.values()
+            }
+            if metadata_contracts != csv_contracts:
+                raise ValueError(
+                    "metadata/CSV numeric_contract mismatch: "
+                    f"{sorted(metadata_contracts)} != {sorted(csv_contracts)}"
+                )
+    else:
+        formal_invariants = {}
+    for csv_path, current in zip(args.inputs, metadata):
+        for field, csv_value in (
+            ("warmup", warmup),
+            ("iters", iters),
+            ("repeats", repeats),
+            ("threads", threads),
+        ):
+            if str(current[field]) != csv_value:
+                raise ValueError(
+                    f"metadata/CSV {field} mismatch for {current['output_csv']}: "
+                    f"{current[field]} != {csv_value}"
+                )
+        csv_sessions = {
+            int(row["session"])
+            for row in flat_rows
+            if row["_path"] == str(csv_path)
+        }
+        expected_session = next(iter(csv_sessions))
+        if int(current["session"]) != expected_session:
+            raise ValueError(
+                f"metadata/CSV session mismatch for {csv_path}: "
+                f"{current['session']} != {expected_session}"
+            )
+        if str(current["ring_mib"]) != ring_mib:
+            raise ValueError(
+                f"metadata/CSV ring_mib mismatch for {csv_path}: "
+                f"{current['ring_mib']} != {ring_mib}"
+            )
+        if current["implementation"] != (
+            "cvh_staged,cvh_fused_scalar,cvh_fused_auto,opencv_explicit"
+        ):
+            raise ValueError(
+                f"unexpected implementation set in metadata for {csv_path}"
+            )
+        if current["runtime"] != "single_thread":
+            raise ValueError(f"unexpected metadata runtime for {csv_path}")
+        if current["cmake_build_type"].lower() != "release" or \
+                current["build_config"].lower() != "release":
+            raise ValueError(
+                "formal family report requires Release metadata for "
+                f"{current['output_csv']}"
+            )
     predicate_keys = sorted(
         {
             (case_id, cache_mode)
@@ -162,8 +730,47 @@ def main() -> int:
             if not stable(row, args.cv_limit):
                 unstable_rows.append(row)
 
-        speedups = [float(row["speedup_vs_opencv"]) for row in auto_rows]
-        l2_speedups = [float(row["speedup_vs_staged"]) for row in auto_rows]
+        speedups = []
+        l2_speedups = []
+        for auto, opencv, staged in zip(auto_rows, opencv_rows, staged_rows):
+            if not (
+                auto["session"] == opencv["session"] == staged["session"]
+            ):
+                raise ValueError(
+                    f"session pairing mismatch for {case_id}/{cache_mode}"
+                )
+            speedup = float(opencv["_timing_p50_ms"]) / float(
+                auto["_timing_p50_ms"]
+            )
+            l2_speedup = float(staged["_timing_p50_ms"]) / float(
+                auto["_timing_p50_ms"]
+            )
+            for field, reported, recomputed in (
+                ("speedup_vs_opencv", auto.get("speedup_vs_opencv", "nan"), speedup),
+                ("speedup_vs_staged", auto.get("speedup_vs_staged", "nan"), l2_speedup),
+            ):
+                try:
+                    reported_value = float(reported)
+                except ValueError as error:
+                    raise ValueError(
+                        f"invalid {field} for {case_id}/{cache_mode}"
+                    ) from error
+                if not math.isfinite(reported_value) or not math.isclose(
+                    reported_value,
+                    recomputed,
+                    rel_tol=5e-6,
+                    abs_tol=2e-6 if schema == "4" else 5e-5,
+                ):
+                    raise ValueError(
+                        f"reported {field} does not match paired samples for "
+                        f"{case_id}/{cache_mode}: {reported_value} != {recomputed}"
+                    )
+            speedups.append(
+                speedup if schema == "4" else float(auto["speedup_vs_opencv"])
+            )
+            l2_speedups.append(
+                l2_speedup if schema == "4" else float(auto["speedup_vs_staged"])
+            )
         stable_session_count = sum(
             stable(auto, args.cv_limit) and stable(opencv, args.cv_limit)
             for auto, opencv in zip(auto_rows, opencv_rows)
@@ -191,9 +798,19 @@ def main() -> int:
             "reasons": reasons,
             "auto_rows": auto_rows,
         }
-        first = auto_rows[0]
+        row_key = (case_id, cache_mode, "cvh_fused_auto")
+        identity = formal_invariants.get(row_key)
+        if identity is None:
+            identity = {
+                field: session_value(auto_rows, field)
+                for field in FORMAL_SESSION_INVARIANT_FIELDS
+            }
+            for field in SCHEMA_V4_RECIPE_FIELDS:
+                identity[field] = session_value(auto_rows, field)
         aggregate_rows.append(
             {
+                "evidence_class": evidence_class,
+                "metadata_gate": metadata_gate,
                 "case_id": case_id,
                 "cache_mode": cache_mode,
                 "session_count": len(sessions),
@@ -207,9 +824,21 @@ def main() -> int:
                 "ci95_high": f"{ci_high:.6f}",
                 "min_speedup": f"{min(speedups):.6f}",
                 "max_speedup": f"{max(speedups):.6f}",
-                "candidate_route": first["candidate_route"],
-                "actual_route": first["actual_route"],
-                "observed_isa": first["observed_isa"],
+                "numeric_contract": identity.get(
+                    "numeric_contract", "not_reported"
+                ),
+                "recipe_id": identity.get("recipe_id", "not_reported"),
+                "recipe_contract_version": identity.get(
+                    "recipe_contract_version", "not_reported"
+                ),
+                "recipe_fingerprint": identity.get(
+                    "recipe_fingerprint", "not_reported"
+                ),
+                "candidate_kernel": identity["candidate_kernel"],
+                "actual_kernel": identity["actual_kernel"],
+                "candidate_route": identity["candidate_route"],
+                "actual_route": identity["actual_route"],
+                "observed_isa": identity["observed_isa"],
                 "predicate_gate": "pass" if gate else "fail",
                 "reason": "pass" if gate else "; ".join(reasons),
             }
@@ -225,11 +854,6 @@ def main() -> int:
             row["reason"] = (
                 suffix if row["reason"] == "pass" else row["reason"] + "; " + suffix
             )
-
-    write_aggregate_csv(args.output_csv, aggregate_rows)
-    if args.output_md.exists():
-        raise FileExistsError(f"refusing to overwrite {args.output_md}")
-    args.output_md.parent.mkdir(parents=True, exist_ok=True)
 
     family_rows = []
     for cache_mode in ("hot", "streaming"):
@@ -273,6 +897,9 @@ def main() -> int:
             )
         )
 
+    write_aggregate_csv(args.output_csv, aggregate_rows, schema)
+    args.output_md.parent.mkdir(parents=True, exist_ok=True)
+
     fused_rows = [
         row
         for key in predicate_keys
@@ -292,16 +919,24 @@ def main() -> int:
     ]
 
     with args.output_md.open("w", encoding="utf-8") as output:
-        output.write(f"# cvh Pipeline Apple M5 {args.label}\n\n")
+        output.write(f"# cvh Pipeline {args.label}\n\n")
+        output.write(
+            f"Evidence class: **{evidence_class}**; metadata gate: "
+            f"**{metadata_gate}**.\n\n"
+        )
         output.write(
             "Status: device-bound evidence; no PF1-PF6 family or L4 claim is authorized.\n\n"
         )
         output.write("## Method\n\n")
         output.write(
             f"- Sessions: {', '.join(str(value) for value in sessions)}; "
-            "single-thread Release; warmup 20; 50 frames/sample; 15 samples.\n"
+            f"threads {threads}; {build_config}; warmup {warmup}; "
+            f"{iters} frames/sample; {repeats} samples.\n"
         )
-        output.write("- Cache modes: hot and a 64 MiB input/output ring streaming mode.\n")
+        output.write(
+            "- Cache modes: hot and a "
+            f"{ring_mib} MiB input/output ring streaming mode.\n"
+        )
         output.write(
             "- Each CSV passed the independent scalar-oracle validation before timing.\n"
         )
@@ -310,16 +945,67 @@ def main() -> int:
             f"{len(unstable_rows)} of {len(predicate_keys) * len(sessions) * 4} "
             "implementation rows exceeded it.\n"
         )
+        if metadata:
+            source = metadata[0]
+            output.write(
+                "- Metadata gate: pass; declarations are complete and consistent "
+                "across source, toolchain, OpenCV build and CMake identity.\n"
+            )
+        else:
+            output.write(
+                "- Metadata gate: skipped by --allow-incomplete-metadata; this "
+                "report is diagnostic only.\n"
+            )
         output.write("- Inputs:\n")
         for path in args.inputs:
-            output.write(f"  - `{path}`\n")
+            output.write(f"  - `{path}`; `{input_digests[str(path)]}`\n")
+
+        if metadata:
+            source = metadata[0]
+            opencv_source_display = display_path(source["opencv_source"])
+            opencv_build_display = display_path(source["opencv_build_dir"])
+            cmake_display = source["cmake_options"].replace(
+                source["opencv_build_dir"], opencv_build_display
+            ).replace(source["opencv_source"], opencv_source_display)
+            output.write("\n## Source and build identity\n\n")
+            output.write(
+                f"- cvh: `{source['cvh_commit']}`; dirty=`{source['cvh_dirty']}`; "
+                f"source state `{source['cvh_source_state']}`.\n"
+            )
+            output.write(
+                f"- OpenCV: `{source['opencv_commit']}`; "
+                f"dirty=`{source['opencv_dirty']}`; source "
+                f"`{opencv_source_display}` ({source['opencv_source_state']}); "
+                f"build `{opencv_build_display}` "
+                f"({source['opencv_build_state']}); version "
+                f"`{source['opencv_version']}`.\n"
+            )
+            output.write(
+                f"- Host: `{source['cpu_model']}`, `{source['target_os']}/"
+                f"{source['target_arch']}`; compiler `{source['compiler_id']} "
+                f"{source['compiler_version']}`.\n"
+            )
+            output.write(f"- CMake: `{cmake_display}`.\n")
+            output.write(
+                f"- Manifest: `{source['manifest_state']}`; benchmark binary: "
+                f"`{source['binary_state']}`.\n"
+            )
+            output.write("- Commands:\n")
+            for current in metadata:
+                output.write(f"  - `{current['command']}`\n")
+            output.write(
+                "- Markdown paths are repository-relative for portability; exact "
+                "absolute paths remain in the raw session metadata.\n"
+            )
 
         output.write("\n## Predicate results\n\n")
         output.write(
             "| Case | Cache | Session speedups vs OpenCV | Geomean | 95% CI | "
-            "Stable sessions | Route/ISA | Gate |\n"
+            "Stable sessions | Kernel | Route/ISA | Gate |\n"
         )
-        output.write("| --- | --- | --- | ---: | ---: | ---: | --- | --- |\n")
+        output.write(
+            "| --- | --- | --- | ---: | ---: | ---: | --- | --- | --- |\n"
+        )
         for row in aggregate_rows:
             speeds = ", ".join(
                 format_speedup(float(value))
@@ -331,6 +1017,7 @@ def main() -> int:
                 f"[{format_speedup(float(row['ci95_low']))}, "
                 f"{format_speedup(float(row['ci95_high']))}] | "
                 f"{row['stable_sessions']}/{row['session_count']} | "
+                f"{row['actual_kernel']} | "
                 f"{row['actual_route']}/{row['observed_isa']} | "
                 f"{row['predicate_gate']}: {row['reason']} |\n"
             )
@@ -406,6 +1093,36 @@ def main() -> int:
             "- PF6 is near parity in hot mode and slower in streaming mode. "
             "No edge-device claim is permitted without two ARM Linux devices.\n"
         )
+
+    aggregate_metadata = {
+        "metadata_schema_version": 1,
+        "evidence_class": evidence_class,
+        "metadata_gate": metadata_gate,
+        "output_csv": str(args.output_csv),
+        "output_csv_sha256": sha256_file(args.output_csv),
+        "output_md": str(args.output_md),
+        "output_md_sha256": sha256_file(args.output_md),
+        "inputs": [
+            {
+                "csv": str(path),
+                "csv_sha256": input_digests[str(path)],
+                "metadata": str(metadata_path_for(path)),
+                "metadata_sha256": (
+                    sha256_file(metadata_path_for(path))
+                    if metadata_path_for(path).is_file()
+                    else "missing"
+                ),
+            }
+            for path in args.inputs
+        ],
+        "cv_limit": args.cv_limit,
+        "bootstrap_samples": args.bootstrap_samples,
+        "seed": args.seed,
+        "label": args.label,
+    }
+    with aggregate_metadata_path.open("x", encoding="utf-8") as output:
+        json.dump(aggregate_metadata, output, indent=2, sort_keys=True)
+        output.write("\n")
 
     return 0
 

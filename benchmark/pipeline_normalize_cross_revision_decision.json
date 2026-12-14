@@ -1,0 +1,206 @@
+{
+  "schema_version": 1,
+  "decision_id": "pipeline-normalize-prepared-reciprocal-cross-revision-v1",
+  "status": "frozen",
+  "scope": "pipeline_normalize_cross_revision",
+  "benchmark": {
+    "target": "cvh_benchmark_pipeline_compare",
+    "csv_schema_version": 4,
+    "implementation": "cvh_fused_auto",
+    "profile": "stable",
+    "case_ids": [
+      "PF1",
+      "PF2",
+      "PF3",
+      "PF4",
+      "PF5",
+      "PF6"
+    ],
+    "cache_modes": [
+      "hot",
+      "streaming"
+    ],
+    "ring_mib": 64,
+    "warmup": 20,
+    "iters": 50,
+    "repeats": 15,
+    "threads": 1,
+    "sessions": 7,
+    "minimum_sessions": 5,
+    "process_order": [
+      "baseline,candidate",
+      "candidate,baseline",
+      "baseline,candidate",
+      "candidate,baseline",
+      "baseline,candidate",
+      "candidate,baseline",
+      "baseline,candidate"
+    ]
+  },
+  "roles": {
+    "baseline": {
+      "numeric_contract": "pipeline-normalize-exact-divide",
+      "recipe_contract_version": 1
+    },
+    "candidate": {
+      "numeric_contract": "pipeline-normalize-prepared-reciprocal",
+      "recipe_contract_version": 2
+    }
+  },
+  "gates": {
+    "cv_max": 0.03,
+    "bootstrap_samples": 10000,
+    "bootstrap_seed": 20260822,
+    "bootstrap_statistic": "geometric_mean_of_paired_session_p50_ratios",
+    "positive_cases": [
+      "PF1",
+      "PF2",
+      "PF4",
+      "PF5",
+      "PF6"
+    ],
+    "negative_control_cases": [
+      "PF3"
+    ],
+    "benefit_median_speedup_min": 1.1,
+    "benefit_ci95_low_min": 1.05,
+    "retention_speedup_min": 0.98,
+    "candidate_p95_speedup_min": 0.98,
+    "p95_statistic": "median_of_paired_session_ratios",
+    "require_role_checksum_stability": true,
+    "require_cross_role_checksum_difference": true,
+    "require_recipe_fingerprint_difference": true
+  },
+  "attempt_policy": {
+    "maximum_attempts": 7,
+    "maximum_retries": 0,
+    "preserve_all_attempts": true,
+    "failure_action": "stop_campaign",
+    "forbid_replacement_for": [
+      "cv_failure",
+      "performance_failure",
+      "correctness_failure",
+      "identity_failure"
+    ]
+  },
+  "formal_experiment_registry": {
+    "schema_version": 1,
+    "required": true,
+    "exact_slots": 2,
+    "require_pre_measurement_publication": true,
+    "require_source_pair": true,
+    "required_slot_fields": [
+      "campaign_id",
+      "device_id",
+      "device_class",
+      "physical_device_fingerprint",
+      "device_class_fingerprint",
+      "device_probe_sha256",
+      "device_probe",
+      "expected_output_path_token"
+    ]
+  },
+  "device_policy": {
+    "formal_target_os": "linux",
+    "formal_target_arches": [
+      "aarch64",
+      "arm64"
+    ],
+    "minimum_distinct_devices": 2,
+    "minimum_distinct_device_classes": 2,
+    "each_device_must_pass": true,
+    "cross_device_averaging": false,
+    "require_physical_device_fingerprint": true,
+    "require_device_class_fingerprint": true,
+    "apple_macos_evidence": "diagnostic_only",
+    "record_governor": true,
+    "record_affinity": true
+  },
+  "source_policy": {
+    "require_clean_git_revisions": true,
+    "require_full_commit_ids": true,
+    "require_distinct_commits": true,
+    "require_identical_harness": true,
+    "require_baseline_ancestor": true,
+    "require_candidate_diff_binding": true,
+    "require_release_build": true,
+    "require_distinct_build_directories": true,
+    "build_parallelism": 2,
+    "candidate_product_prefix": "include/cvh/",
+    "candidate_product_changed_paths": [
+      "include/cvh/pipeline/detail/ir.hpp",
+      "include/cvh/pipeline/detail/neon_model_input_fused.hpp",
+      "include/cvh/pipeline/detail/normalize_arithmetic.hpp",
+      "include/cvh/pipeline/detail/planner.hpp",
+      "include/cvh/pipeline/detail/scalar_model_input_fused.hpp",
+      "include/cvh/pipeline/detail/scalar_quantized_model_input_fused.hpp",
+      "include/cvh/pipeline/detail/scalar_stage_executor.hpp",
+      "include/cvh/pipeline/detail/scalar_yuv_model_input_fused.hpp",
+      "include/cvh/pipeline/detail/scalar_yuv_quantized_model_input_fused.hpp",
+      "include/cvh/pipeline/pipeline.h",
+      "include/cvh/recipes/model_input.h"
+    ],
+    "candidate_non_product_prefixes": [
+      "benchmark/results/",
+      "doc/",
+      "test/"
+    ],
+    "candidate_non_product_paths": [
+      "benchmark/readme.md"
+    ]
+  },
+  "external_gates": {
+    "candidate_assembly": {
+      "required": true,
+      "pass_validation_state": "blocked_until_n3_independent_auditor",
+      "required_scopes": [
+        "scalar-stage-u8",
+        "scalar-stage-f32",
+        "packed-f32-scalar",
+        "packed-quantized-scalar",
+        "yuv420-f32-scalar",
+        "yuv420-quantized-scalar",
+        "neon-nearest-vector",
+        "neon-linear-exact2-nchw-vector",
+        "neon-linear-exact2-nhwc-vector",
+        "neon-linear-exact3-vector",
+        "neon-scalar-tail",
+        "neon-letterbox-padding"
+      ],
+      "normalize_hot_path_fdiv": 0,
+      "normalize_hot_path_frecpe": 0,
+      "normalize_hot_path_frecps": 0
+    },
+    "model_quality": {
+      "required": true,
+      "pass_validation_state": "blocked_until_prefrozen_evaluator",
+      "policy": "frozen_model_task_thresholds"
+    },
+    "opencv_equivalent_baseline": {
+      "required_for_public_pipeline_claim": true,
+      "pass_validation_state": "raw_samples_recomputed",
+      "policy": "pipeline-performance-proof-plan",
+      "minimum_sessions": 3,
+      "cv_max": 0.03,
+      "family_geomean_speedup_min": 1.2,
+      "main_case_non_regression_min": 0.95,
+      "required_cache_modes": [
+        "hot",
+        "streaming"
+      ]
+    }
+  },
+  "harness_files": [
+    "CMakeLists.txt",
+    "benchmark/common/benchmark_common.h",
+    "benchmark/common/benchmark_csv.h",
+    "benchmark/common/benchmark_metadata.h",
+    "benchmark/pipeline_compare_backend.h",
+    "benchmark/pipeline_compare_header_benchmark.cpp",
+    "benchmark/pipeline_compare_opencv_backend.cpp",
+    "benchmark/pipeline_model_input_cases.csv",
+    "benchmark/pipeline_normalize_cross_revision_decision.json",
+    "scripts/pipeline_normalize_cross_revision.py",
+    "scripts/report_pipeline_proof.py"
+  ]
+}

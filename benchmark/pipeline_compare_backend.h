@@ -34,6 +34,12 @@ enum class Interpolation
     Linear,
 };
 
+enum class NormalizeArithmetic
+{
+    ExactDivide,
+    PreparedReciprocal,
+};
+
 struct CaseSpec
 {
     std::string id;
@@ -57,6 +63,8 @@ class OpenCvPipelineRunner
 public:
     virtual ~OpenCvPipelineRunner() = default;
     virtual void run(std::size_t frame_index) = 0;
+    virtual std::vector<float> normalizationReference(
+        std::size_t frame_index) const = 0;
     virtual std::size_t explicitTemporaryBytes() const = 0;
     virtual int explicitFullFrameIntermediates() const = 0;
     virtual const char* algorithmPath() const = 0;
@@ -68,7 +76,8 @@ std::unique_ptr<OpenCvPipelineRunner> makeOpenCvPipelineRunner(
     const CaseSpec& spec,
     const std::vector<const std::uint8_t*>& inputs,
     std::size_t input_row_stride,
-    const std::vector<float*>& outputs);
+    const std::vector<float*>& outputs,
+    NormalizeArithmetic normalize_arithmetic);
 
 const char* openCvPipelineVersion();
 

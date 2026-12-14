@@ -2,6 +2,7 @@
 #define CVH_PIPELINE_DETAIL_SCALAR_YUV_MODEL_INPUT_FUSED_HPP
 
 #include "ir.hpp"
+#include "linear_interpolation.hpp"
 #include "../../core/mat.h"
 #include "../../core/saturate.h"
 #include "../views.h"
@@ -46,13 +47,15 @@ inline float sampleYuvChromaPlane(const ConstImageView& source,
         static_cast<std::size_t>(y0) * source.planes[1].row_stride;
     const uchar* row1 = source.planes[1].data +
         static_cast<std::size_t>(y1) * source.planes[1].row_stride;
-    const float top = static_cast<float>(row0[x0 * 2 + uv_component]) +
-        (static_cast<float>(row0[x1 * 2 + uv_component]) -
-         static_cast<float>(row0[x0 * 2 + uv_component])) * wx;
-    const float bottom = static_cast<float>(row1[x0 * 2 + uv_component]) +
-        (static_cast<float>(row1[x1 * 2 + uv_component]) -
-         static_cast<float>(row1[x0 * 2 + uv_component])) * wx;
-    return top + (bottom - top) * wy;
+    const float top = linearInterpolateU8DerivedF32(
+        static_cast<float>(row0[x0 * 2 + uv_component]),
+        static_cast<float>(row0[x1 * 2 + uv_component]),
+        wx);
+    const float bottom = linearInterpolateU8DerivedF32(
+        static_cast<float>(row1[x0 * 2 + uv_component]),
+        static_cast<float>(row1[x1 * 2 + uv_component]),
+        wx);
+    return linearInterpolateU8DerivedF32(top, bottom, wy);
 }
 
 inline std::array<uchar, 3> convertYuvPixelToRgb(
@@ -213,24 +216,21 @@ inline PipelineStatus executeScalarYuvModelInputFused(
                         pixel00, output_color, channel);
                     if (!nearest)
                     {
-                        const float top =
+                        const float top = linearInterpolateU8DerivedF32(
                             static_cast<float>(yuvOutputChannel(
-                                pixel00, output_color, channel)) +
-                            (static_cast<float>(yuvOutputChannel(
-                                 pixel01, output_color, channel)) -
-                             static_cast<float>(yuvOutputChannel(
-                                 pixel00, output_color, channel))) *
-                                weight_x;
-                        const float bottom =
+                                pixel00, output_color, channel)),
                             static_cast<float>(yuvOutputChannel(
-                                pixel10, output_color, channel)) +
-                            (static_cast<float>(yuvOutputChannel(
-                                 pixel11, output_color, channel)) -
-                             static_cast<float>(yuvOutputChannel(
-                                 pixel10, output_color, channel))) *
-                                weight_x;
+                                pixel01, output_color, channel)),
+                            weight_x);
+                        const float bottom = linearInterpolateU8DerivedF32(
+                            static_cast<float>(yuvOutputChannel(
+                                pixel10, output_color, channel)),
+                            static_cast<float>(yuvOutputChannel(
+                                pixel11, output_color, channel)),
+                            weight_x);
                         resized = saturate_cast<uchar>(
-                            top + (bottom - top) * weight_y);
+                            linearInterpolateU8DerivedF32(
+                                top, bottom, weight_y));
                     }
                 }
                 const int parameter =

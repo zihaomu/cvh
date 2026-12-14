@@ -82,6 +82,8 @@ struct PipelineInfo
     const char* recipe_id = nullptr;
     std::uint32_t recipe_contract_version = 0;
     std::uint64_t recipe_fingerprint = 0;
+    std::size_t prepared_table_bytes = 0;
+    const char* candidate_kernel = nullptr;
 };
 
 struct PipelineRunInfo
@@ -91,6 +93,7 @@ struct PipelineRunInfo
     int thread_count = 1;
     bool used_fallback = false;
     const char* fallback_reason = nullptr;
+    const char* actual_kernel = nullptr;
 };
 
 }  // namespace cvh

@@ -102,6 +102,112 @@ inline bool isPackedF32NeonCandidate(const PipelinePlanImpl& plan)
 #endif
 }
 
+inline bool isPackedF32LinearX3NeonCandidate(
+    const PipelinePlanImpl& plan)
+{
+#if CVH_DETAIL_HAVE_NEON_KERNEL
+    if (!isPackedF32ModelInputFusion(plan) ||
+        plan.output.tensor.layout != Layout::NCHW)
+    {
+        return false;
+    }
+    const std::size_t geometry_index =
+        plan.stages.size() == 4 ? 1 : 0;
+    const PipelinePlannedStage& geometry =
+        plan.stages[geometry_index];
+    const int vector_output_pixels =
+        geometry.linear.vector_output_pixels;
+    if (geometry.operation.kind != PipelineOperationKind::Resize ||
+        geometry.operation.resize.interpolation != INTER_LINEAR ||
+        geometry.linear.kind != PipelineLinearBlockKind::C3Exact3x ||
+        vector_output_pixels < 16 || vector_output_pixels % 16 != 0)
+    {
+        return false;
+    }
+    const std::size_t expected_blocks =
+        static_cast<std::size_t>(vector_output_pixels / 16) * 3;
+    const std::size_t source_row_bytes =
+        static_cast<std::size_t>(geometry.input.image.width) * 3;
+    constexpr std::size_t kLoadBytes = 48;
+    if (geometry.linear.blocks.size() != expected_blocks ||
+        source_row_bytes < kLoadBytes)
+    {
+        return false;
+    }
+    for (std::size_t block_index = 0;
+         block_index < expected_blocks;
+         ++block_index)
+    {
+        const PipelineLinearBlockDescriptor& block =
+            geometry.linear.blocks[block_index];
+        const std::size_t tile_index = block_index / 3;
+        const std::size_t part = block_index % 3;
+        if (block.output_element_base != tile_index * 48 + part * 16 ||
+            block.valid_elements != kPipelineLinearBlockLanes ||
+            block.load_vector_count != 3 ||
+            block.source_byte_base > source_row_bytes - kLoadBytes)
+        {
+            return false;
+        }
+        for (std::uint8_t table_index : block.left_indices)
+        {
+            if (table_index >= kLoadBytes)
+            {
+                return false;
+            }
+        }
+    }
+    return true;
+#else
+    (void)plan;
+    return false;
+#endif
+}
+
+inline bool isPackedF32LinearX2NeonCandidate(
+    const PipelinePlanImpl& plan)
+{
+#if CVH_DETAIL_HAVE_NEON_KERNEL
+    if (!isPackedF32ModelInputFusion(plan) ||
+        (plan.output.tensor.layout != Layout::NCHW &&
+         plan.output.tensor.layout != Layout::NHWC))
+    {
+        return false;
+    }
+    const std::size_t geometry_index =
+        plan.stages.size() == 4 ? 1 : 0;
+    const PipelinePlannedStage& geometry =
+        plan.stages[geometry_index];
+    const int output_width = geometry.output.image.width;
+    const int vector_output_pixels =
+        geometry.linear.vector_output_pixels;
+    if (geometry.operation.kind != PipelineOperationKind::Resize ||
+        geometry.operation.resize.interpolation != INTER_LINEAR ||
+        geometry.linear.kind != PipelineLinearBlockKind::C3Exact2x ||
+        static_cast<std::int64_t>(geometry.input.image.width) !=
+            static_cast<std::int64_t>(output_width) * 2 ||
+        vector_output_pixels < 16 || vector_output_pixels % 16 != 0 ||
+        vector_output_pixels != output_width / 16 * 16 ||
+        geometry.linear.blocks.size() !=
+            static_cast<std::size_t>(vector_output_pixels / 16) * 3 ||
+        geometry.wx.size() != static_cast<std::size_t>(output_width))
+    {
+        return false;
+    }
+    for (float weight_x : geometry.wx)
+    {
+        if (weight_x != 0.5f)
+        {
+            return false;
+        }
+    }
+    return true;
+#else
+    (void)plan;
+    return false;
+#endif
+}
+
 inline bool isYuvF32ModelInputFusion(const PipelinePlanImpl& plan)
 {
     if (plan.stages.size() != 4 ||

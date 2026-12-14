@@ -447,6 +447,216 @@ inline void prepareResizeTables(PipelinePlannedStage& stage)
     }
 }
 
+inline bool allLinearWeightsEqual(const PipelinePlannedStage& stage,
+                                  float expected)
+{
+    return std::all_of(
+        stage.wx.begin(),
+        stage.wx.end(),
+        [expected](float value) { return value == expected; });
+}
+
+inline PipelineLinearBlockKind classifyLinearBlockKind(
+    const PipelinePlannedStage& stage)
+{
+    const ImageDescriptor& source = stage.input.image;
+    const int target_width = stage.output.image.width;
+    if (static_cast<std::int64_t>(source.width) ==
+            static_cast<std::int64_t>(target_width) * 3 &&
+        allLinearWeightsEqual(stage, 0.0f))
+    {
+        return PipelineLinearBlockKind::C3Exact3x;
+    }
+    if (static_cast<std::int64_t>(source.width) ==
+            static_cast<std::int64_t>(target_width) * 2 &&
+        allLinearWeightsEqual(stage, 0.5f))
+    {
+        return PipelineLinearBlockKind::C3Exact2x;
+    }
+    return PipelineLinearBlockKind::C3General;
+}
+
+inline bool prepareLinearElementBlock(
+    const PipelinePlannedStage& stage,
+    std::size_t output_element_base,
+    bool left_only,
+    PipelineLinearBlockDescriptor& block)
+{
+    constexpr std::size_t kChannels = 3;
+    constexpr std::size_t kVectorBytes = 16;
+    const std::size_t source_row_bytes = checkedMultiply(
+        static_cast<std::size_t>(stage.input.image.width), kChannels);
+    std::array<std::size_t, kPipelineLinearBlockLanes> left_offsets{};
+    std::array<std::size_t, kPipelineLinearBlockLanes> right_offsets{};
+    std::size_t minimum_offset = source_row_bytes;
+    std::size_t maximum_offset = 0;
+
+    for (std::size_t lane = 0;
+         lane < kPipelineLinearBlockLanes;
+         ++lane)
+    {
+        const std::size_t output_element = output_element_base + lane;
+        const std::size_t output_x = output_element / kChannels;
+        const std::size_t channel = output_element % kChannels;
+        if (output_x >= stage.x0.size() || output_x >= stage.x1.size() ||
+            output_x >= stage.wx.size())
+        {
+            return false;
+        }
+        const std::size_t source_x0 = static_cast<std::size_t>(
+            stage.x0[output_x]);
+        const std::size_t source_x1 = static_cast<std::size_t>(
+            stage.x1[output_x]);
+        const std::size_t left = checkedAdd(
+            checkedMultiply(source_x0, kChannels), channel);
+        const std::size_t right = left_only
+            ? left
+            : checkedAdd(
+                  checkedMultiply(source_x1, kChannels), channel);
+        if (left >= source_row_bytes || right >= source_row_bytes)
+        {
+            return false;
+        }
+        left_offsets[lane] = left;
+        right_offsets[lane] = right;
+        block.x_weights[lane] = stage.wx[output_x];
+        minimum_offset = std::min(minimum_offset, std::min(left, right));
+        maximum_offset = std::max(maximum_offset, std::max(left, right));
+    }
+
+    const std::size_t span = maximum_offset - minimum_offset + 1;
+    const std::size_t load_vector_count =
+        (span + kVectorBytes - 1) / kVectorBytes;
+    if (load_vector_count == 0 || load_vector_count > 4)
+    {
+        return false;
+    }
+    const std::size_t load_bytes =
+        load_vector_count * kVectorBytes;
+    if (source_row_bytes < load_bytes)
+    {
+        return false;
+    }
+    std::size_t source_byte_base = minimum_offset;
+    if (source_byte_base > source_row_bytes - load_bytes)
+    {
+        source_byte_base = source_row_bytes - load_bytes;
+    }
+    if (minimum_offset < source_byte_base ||
+        maximum_offset - source_byte_base >= load_bytes)
+    {
+        return false;
+    }
+
+    block.output_element_base = output_element_base;
+    block.source_byte_base = source_byte_base;
+    block.valid_elements = static_cast<std::uint8_t>(
+        kPipelineLinearBlockLanes);
+    block.load_vector_count = static_cast<std::uint8_t>(
+        load_vector_count);
+    for (std::size_t lane = 0;
+         lane < kPipelineLinearBlockLanes;
+         ++lane)
+    {
+        block.left_indices[lane] = static_cast<std::uint8_t>(
+            left_offsets[lane] - source_byte_base);
+        block.right_indices[lane] = static_cast<std::uint8_t>(
+            right_offsets[lane] - source_byte_base);
+    }
+    return true;
+}
+
+inline void prepareLinearBlockPlan(PipelinePlannedStage& stage)
+{
+    stage.linear = PipelineLinearGeometryPlan{};
+    if (stage.operation.kind != PipelineOperationKind::Resize ||
+        stage.operation.resize.interpolation != INTER_LINEAR ||
+        stage.input.kind != PipelineDataKind::Image ||
+        stage.output.kind != PipelineDataKind::Image ||
+        stage.input.image.data_type != PipelineDataType::U8 ||
+        pipelineColorChannels(stage.input.image.color) != 3 ||
+        pipelineColorChannels(stage.output.image.color) != 3)
+    {
+        return;
+    }
+
+    stage.linear.kind = classifyLinearBlockKind(stage);
+    const int target_width = stage.output.image.width;
+    const bool left_only =
+        stage.linear.kind == PipelineLinearBlockKind::C3Exact3x;
+    for (int output_x = 0;
+         output_x + 16 <= target_width;
+         output_x += 16)
+    {
+        std::array<PipelineLinearBlockDescriptor, 3> tile{};
+        bool valid = true;
+        for (std::size_t part = 0; part < tile.size(); ++part)
+        {
+            const std::size_t output_element_base =
+                static_cast<std::size_t>(output_x) * 3 + part * 16;
+            if (!prepareLinearElementBlock(
+                    stage,
+                    output_element_base,
+                    left_only,
+                    tile[part]))
+            {
+                valid = false;
+                break;
+            }
+        }
+        if (!valid)
+        {
+            break;
+        }
+        stage.linear.blocks.insert(
+            stage.linear.blocks.end(), tile.begin(), tile.end());
+        stage.linear.vector_output_pixels = output_x + 16;
+    }
+}
+
+inline void preparePackedF32LinearBlocks(PipelinePlanImpl& plan)
+{
+    if (!isPackedF32ModelInputFusion(plan))
+    {
+        return;
+    }
+    const std::size_t geometry_index =
+        plan.stages.size() == 4 ? 1 : 0;
+    prepareLinearBlockPlan(plan.stages[geometry_index]);
+}
+
+inline std::size_t preparedTableBytes(const PipelinePlanImpl& plan)
+{
+    std::size_t bytes = 0;
+    for (const PipelinePlannedStage& stage : plan.stages)
+    {
+        bytes = checkedAdd(
+            bytes,
+            checkedMultiply(stage.x0.size(), sizeof(stage.x0[0])));
+        bytes = checkedAdd(
+            bytes,
+            checkedMultiply(stage.x1.size(), sizeof(stage.x1[0])));
+        bytes = checkedAdd(
+            bytes,
+            checkedMultiply(stage.y0.size(), sizeof(stage.y0[0])));
+        bytes = checkedAdd(
+            bytes,
+            checkedMultiply(stage.y1.size(), sizeof(stage.y1[0])));
+        bytes = checkedAdd(
+            bytes,
+            checkedMultiply(stage.wx.size(), sizeof(stage.wx[0])));
+        bytes = checkedAdd(
+            bytes,
+            checkedMultiply(stage.wy.size(), sizeof(stage.wy[0])));
+        bytes = checkedAdd(
+            bytes,
+            checkedMultiply(
+                stage.linear.blocks.size(),
+                sizeof(PipelineLinearBlockDescriptor)));
+    }
+    return bytes;
+}
+
 inline std::shared_ptr<PipelinePlanImpl> buildPipelinePlan(
     const PipelineDataDescriptor& input,
     bool has_output_constraint,
@@ -700,8 +910,9 @@ inline std::shared_ptr<PipelinePlanImpl> buildPipelinePlan(
                  channel < operation.normalize.count;
                  ++channel)
             {
-                if (operation.normalize.stddev[
-                        static_cast<std::size_t>(channel)] == 0.0f)
+                const float stddev = operation.normalize.stddev[
+                    static_cast<std::size_t>(channel)];
+                if (stddev == 0.0f)
                 {
                     CV_Error_(
                         Error::StsDivByZero,
@@ -853,6 +1064,7 @@ inline std::shared_ptr<PipelinePlanImpl> buildPipelinePlan(
 
     if (isPackedF32ModelInputFusion(*plan))
     {
+        preparePackedF32LinearBlocks(*plan);
         PipelineExecutionGroup group;
         group.kind = PipelineExecutionGroupKind::ModelInputFused;
         group.semantic_begin = 0;
@@ -860,11 +1072,39 @@ inline std::shared_ptr<PipelinePlanImpl> buildPipelinePlan(
         group.input = plan->input;
         group.output = plan->output;
         group.execution_class = PipelineExecutionClass::FusedTiled;
-        group.candidate_route =
-            isPackedF32NeonCandidate(*plan) &&
-                cpu::neon_runtime_available()
-            ? PipelineRoute::Neon
-            : PipelineRoute::Scalar;
+        if (cpu::neon_runtime_available() &&
+            isPackedF32LinearX3NeonCandidate(*plan))
+        {
+            group.candidate_route = PipelineRoute::Neon;
+            group.model_input_kernel =
+                PipelineModelInputKernelKind::LinearX3NchwNeonTbl3;
+        }
+        else if (cpu::neon_runtime_available() &&
+                 isPackedF32LinearX2NeonCandidate(*plan))
+        {
+            group.candidate_route = PipelineRoute::Neon;
+            group.model_input_kernel =
+                plan->output.tensor.layout == Layout::NCHW
+                ? PipelineModelInputKernelKind::
+                      LinearX2NchwNeonLd3Uaddlp
+                : PipelineModelInputKernelKind::
+                      LinearX2NhwcNeonLd3Uaddlp;
+        }
+        else if (cpu::neon_runtime_available() &&
+                 isPackedF32NeonCandidate(*plan))
+        {
+            group.candidate_route = PipelineRoute::Neon;
+            group.model_input_kernel =
+                PipelineModelInputKernelKind::NearestX2NchwNeon;
+        }
+        else
+        {
+            group.candidate_route = PipelineRoute::Scalar;
+            group.model_input_kernel =
+                PipelineModelInputKernelKind::Scalar;
+        }
+        group.candidate_kernel = pipelineModelInputKernelName(
+            group.model_input_kernel);
         plan->execution_groups.push_back(std::move(group));
     }
     else if (isYuvF32ModelInputFusion(*plan))
@@ -877,6 +1117,7 @@ inline std::shared_ptr<PipelinePlanImpl> buildPipelinePlan(
         group.output = plan->output;
         group.execution_class = PipelineExecutionClass::FusedTiled;
         group.candidate_route = PipelineRoute::Scalar;
+        group.candidate_kernel = "yuv420-f32-scalar";
         plan->execution_groups.push_back(std::move(group));
     }
     else if (isPackedQuantizedModelInputFusion(*plan))
@@ -889,6 +1130,7 @@ inline std::shared_ptr<PipelinePlanImpl> buildPipelinePlan(
         group.output = plan->output;
         group.execution_class = PipelineExecutionClass::FusedTiled;
         group.candidate_route = PipelineRoute::Scalar;
+        group.candidate_kernel = "packed-quantized-scalar";
         plan->execution_groups.push_back(std::move(group));
     }
     else if (isYuvQuantizedModelInputFusion(*plan))
@@ -902,6 +1144,7 @@ inline std::shared_ptr<PipelinePlanImpl> buildPipelinePlan(
         group.output = plan->output;
         group.execution_class = PipelineExecutionClass::FusedTiled;
         group.candidate_route = PipelineRoute::Scalar;
+        group.candidate_kernel = "yuv420-quantized-scalar";
         plan->execution_groups.push_back(std::move(group));
     }
     else if (yuv420_input)
@@ -918,6 +1161,7 @@ inline std::shared_ptr<PipelinePlanImpl> buildPipelinePlan(
         group.output = plan->output;
         group.execution_class = PipelineExecutionClass::Direct;
         group.candidate_route = PipelineRoute::Scalar;
+        group.candidate_kernel = "copy-scalar";
         plan->execution_groups.push_back(std::move(group));
     }
     else
@@ -934,6 +1178,7 @@ inline std::shared_ptr<PipelinePlanImpl> buildPipelinePlan(
             group.output = stage.output;
             group.execution_class = PipelineExecutionClass::Direct;
             group.candidate_route = PipelineRoute::Scalar;
+            group.candidate_kernel = "staged-scalar";
             plan->execution_groups.push_back(std::move(group));
         }
     }
@@ -959,6 +1204,7 @@ inline std::shared_ptr<PipelinePlanImpl> buildPipelinePlan(
         static_cast<int>(plan->execution_groups.size());
     plan->info.full_frame_intermediates = workspace_slot;
     plan->info.allocations_per_run = 0;
+    plan->info.prepared_table_bytes = preparedTableBytes(*plan);
     plan->info.workspace_bytes = workspace_bytes;
     plan->info.workspace_alignment = kWorkspaceAlignment;
     plan->info.execution_class =
@@ -967,6 +1213,10 @@ inline std::shared_ptr<PipelinePlanImpl> buildPipelinePlan(
             : PipelineExecutionClass::Staged;
     plan->info.candidate_route =
         plan->execution_groups.front().candidate_route;
+    plan->info.candidate_kernel =
+        plan->execution_groups.size() == 1
+        ? plan->execution_groups.front().candidate_kernel
+        : "staged-scalar";
 
     if (require_no_full_frame_intermediate &&
         plan->info.full_frame_intermediates != 0)

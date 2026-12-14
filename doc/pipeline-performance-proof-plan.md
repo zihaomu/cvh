@@ -1,8 +1,10 @@
 # cvh Pipeline 性能优势证明计划
 
 状态：E0–E4 已完成；E5 尚未开始（L3 家族门禁未通过，且需要真实 ARM Linux 设备）。
+这些完成结果属于当前 Exact Normalize 基线；reciprocal 单一合同迁移的 N0/N6 证据尚未
+完成，不能复用 E3/E4 结果宣称新合同通过。
 
-更新时间：2026-08-18
+更新时间：2026-08-22
 
 基线提交：`448f545 feat: complete pipeline P1 model input fusion`
 
@@ -10,6 +12,11 @@
 由 [pipeline-p1-implementation-plan.md](pipeline-p1-implementation-plan.md) 维护。
 本文只回答一个问题：**在数值语义、线程数、输入输出和内存复用方式公平的前提下，
 cvh Pipeline 是否比逐算子方案和 OpenCV 等价预处理链更快、更省中间内存？**
+
+已批准但尚未 Supported 的 Normalize 迁移由
+[pipeline-normalize-reciprocal-contract-plan.md](pipeline-normalize-reciprocal-contract-plan.md)
+维护。本文原 E0--E5 记录不被改写；第 13 节追加该迁移所需的等价 OpenCV baseline、
+跨 revision A/B 和旧双模式实验失败边界。
 
 ## 0. 当前事实和证据缺口
 
@@ -103,6 +110,12 @@ OpenCV 的候选必须先通过数值合同，才有资格进入 `opencv_best_va
 `blobFromImage` 无法表达逐通道 stddev 或当前 letterbox/quantize 合同时，不得把它
 伪装为等价 baseline；反过来，能精确表达某个 case 时必须纳入，避免只挑较慢的
 OpenCV 写法。
+
+E0--E4 的 `opencv_explicit` 与 `opencv_best_valid` 对齐的是当时的 Exact Normalize
+合同。reciprocal 迁移后的 L3 不能直接沿用这些延迟或 checksum；compare backend 必须先
+按第 13.2 节实现相同 prepared reciprocal 舍入点，再从通过新独立 oracle 的候选中选择
+`opencv_best_valid`。OpenCV Core/Imgproc 产品 API 自身仍保持 Exact，这里只约束实验链的
+等价表达。
 
 NV12/NV21、letterbox 和 quantize 若找不到数值等价的 OpenCV 组合，只关闭 L1/L2，
 不得生成 L3 speedup。报告应明确写 `not_comparable` 及原因，而不是使用不等价输出。
@@ -311,7 +324,7 @@ OpenCV 在这里是实验对手，不是产品运行时依赖。
 | E1 | 建立 machine-readable case manifest 和 OpenCV Pipeline compare target | 已完成 | 2026-08-18：新增 PF1–PF6 manifest、独立 OpenCV backend 和 `cvh_benchmark_pipeline_compare`；复用 Release compare cache 编译通过，quick/hot smoke 完成 |
 | E2 | 关闭正确性和公平性合同 | 已完成 | 2026-08-18：PF1–PF6 hot/streaming 全部通过独立 oracle；CTest smoke、header-only/install 门禁和产品/compare 二进制依赖检查通过 |
 | E3 | Apple M5 hot/streaming stable 探索 | 已完成 | 2026-08-18：3 个正式 session、CSV/metadata/aggregate/report 已生成；L1 通过，L3 PF1–PF6 家族门禁失败，CV 超标行原样保留 |
-| E4 | 针对失败 hot path 优化并回归 | 已完成 | `linear-gather-normalize-neon-v1` 失败并回退；`normalize-u8-lut-v1` 通过全部本地门禁并保留；PF5 hot 关闭单 predicate L3，PF1–PF6 家族仍失败 |
+| E4 | 针对失败 hot path 优化并回归 | 已完成 | `linear-gather-normalize-neon-v1` 与 general-v1 失败并回退；LUT、exact-2×/3× 通过本地门禁并保留；2026-08-20 只有 PF5 hot 关闭设备绑定 predicate，PF1–PF6 家族和全部 Linear predicate 仍失败 |
 | E5 | 两类 ARM Linux 边缘设备复测 | 未开始 | 当前 M5 的 L3 家族门禁已失败，不提前投入 L4 复测；开始 E5 仍需两类真实 ARM Linux 设备 |
 
 E1–E5 开始后，本文成为实时状态所有者；每批开始、完成、回退或阻塞时立即更新状态、
@@ -449,6 +462,24 @@ CVH_BENCHMARK_CPU_MODEL='Apple M5 (10 cores, MacBook Air Mac17,3)' \
 - compare runner 和 aggregate reporter 均拒绝覆盖已有 CSV/metadata/report；现有输出上的
   overwrite smoke 已按预期失败，后续修正必须使用新文件名。
 
+2026-08-20，E4 Linear follow-up 最终结果：
+
+- 权威输入为 `linear-exact-kernels-v3-session-{1,2,3}`，严格 metadata gate 验证
+  cvh/OpenCV commit+dirty、source fingerprint、Apple M5、编译器、OpenCV source/build、
+  manifest、compare binary、CMake options、完整命令和 CSV 参数跨 session 一致；每份
+  raw CSV 与 aggregate/report 都有 SHA-256 绑定；
+- [最终 aggregate CSV](../benchmark/results/opencv/pipeline/stable/2026-08-20-apple-m5-linear-exact-kernels-v5-aggregate.csv)
+  与 [最终报告](../benchmark/results/opencv/pipeline/stable/2026-08-20-apple-m5-linear-exact-kernels-v5-report.md)
+  显示：PF1/PF2/PF4 Linear 对 OpenCV hot 为 `0.807×/0.908×/0.883×`，没有 predicate
+  达到 `1.20×`；PF1–PF6 家族 hot/streaming 为 `0.903×/0.896×`，家族 L3 继续失败；
+- PF5 Nearest 在同一证据中 hot `2.698×`（CI lower `2.686×`）且 3/3 stable，继续允许
+  绑定 Apple M5、该 shape/布局/插值/hot cache 的单 predicate 话术；streaming 虽为
+  `2.683×`，但只有 2/3 stable，不能发布。两者都不得外推到 Linear、PF1–PF6 家族或
+  边缘设备；
+- exact-2×/3× 相对既有 fused scalar 明显更快且通过产品正确性门禁，作为内部优化保留；
+  general-v1 因 PF3 仅为 OpenCV 的 `0.45–0.48×` 已回退。由于家族门槛仍失败，E5
+  ARM Linux 公开话术复测继续不启动。
+
 ## 11. 构建配置和产物
 
 复用或建立具有稳定身份的配置：
@@ -486,3 +517,84 @@ dirty 状态、compiler、CPU、OS、build type、线程、cache mode、采样�
 
 第一份实验的目标不是得到好看的数字，而是判断优势究竟来自 fusion、NEON、layout
 direct-store 还是 cache/memory traffic，并找出 cvh 仍落后的准确 predicate。
+
+## 13. Normalize reciprocal 单一合同迁移附录
+
+本节只冻结
+[Pipeline Normalize Reciprocal 单一数值合同计划](pipeline-normalize-reciprocal-contract-plan.md)
+的性能证据接口，不改变 E0--E5 的历史状态。迁移在 N1--N5 关闭前仍不是 Supported；
+以下 cross-revision A/B 也不是供用户选择的 Exact/Fast 产品模式。
+
+### 13.1 旧双模式实验是失败证据
+
+2026-08-21 的
+[Fast Normalize v2 Reciprocal 实验](pipeline-fast-normalize-reciprocal-experiment-plan.md)
+在同一 binary 内比较 Exact/Fast 两个公开候选。R4a 的 strict reporter 因 PF1-hot、
+PF1-streaming、PF2-hot、PF5-streaming 和 PF6-streaming 等行超过 `CV <= 3%` 门禁而拒绝
+生成 formal aggregate；diagnostic 中只有 PF5-hot 达到 `1.10x` median / `1.05x` CI
+内部 benefit gate。R5 已删除公开 mode、Recipe v2 和 reciprocal 产品路径。
+
+该结果永久保留为“候选未通过并已回退”，不能因为后续改成单一合同而重标为通过，也
+不能用“去掉 runtime mode branch”推断性能会自动改善；旧实验测到的 reciprocal 热循环
+与迁移目标相同，新的产品决定仍需独立、可重建的跨 revision 证据。
+
+### 13.2 等价 OpenCV baseline
+
+迁移后的 OpenCV compare 候选必须在计时外为每个 active channel 准备：
+
+~~~text
+inv_stddev[c] = round_f32(1.0f / stddev[c])
+~~~
+
+其逐元素 Normalize 必须保持：
+
+~~~text
+centered = round_f32(value - mean[c])
+output   = round_f32(centered * inv_stddev[c])
+~~~
+
+不得用逐元素 Exact divide、affine/FMA 重排或 approximate reciprocal 与 cvh candidate
+比较。颜色、U8 resize 舍入、layout/store、letterbox 和 Exact Quantize 仍完整计时；所有
+OpenCV 候选先对独立 reciprocal oracle 通过数值门禁，最快合法实现才成为新的
+`opencv_best_valid`。OpenCV Core/Imgproc 的公开 `divide`/`normalize` 仍按自身 Exact 合同
+验证，compare-only 等价链不会进入 `cvh::headers` 或产品依赖。
+
+旧 Exact OpenCV CSV、metadata 和 report 继续作为历史 baseline，不覆盖、不与新合同结果
+混合聚合，也不用于计算 reciprocal candidate 的公开 speedup。
+
+### 13.3 跨 revision A/B
+
+本次合同迁移不能保留同一产品 binary 的 mode 开关。正式 A/B 固定为两个可追溯身份：
+
+1. 从干净 commit 建立的 Exact baseline worktree/build/binary；
+2. 使用相同 harness、manifest、toolchain 和 CMake 身份建立的 reciprocal candidate
+   worktree/build/binary。
+
+benchmark harness 与 case manifest 在 baseline 冻结前完成，两个 revision 的 harness
+源码/hash 必须相同；candidate commit 只改变 reciprocal 产品合同、相应测试和文档，不能
+顺手修改采样器或 case。分别记录 full commit/source state、binary SHA-256、compiler/
+flags、CMake cache identity、CPU/OS、OpenCV source/build、输入/checksum、Recipe contract/
+fingerprint、kernel/route/observed ISA 和 Exact 热路径 `FDIV` 基线。dirty fingerprint 只
+能用于开发诊断，不能替代正式 commit。
+
+L2 中“同一 binary”继续适用于同一数值合同内的 staged/fused 对比；本节两个 binary 只
+用于归因合同迁移。双方都在计时前 prepare，复用等价 output/ring，并分别以自己的独立
+oracle 验证输出。session 使用 AB/BA 交替的独立进程顺序，不在一个 binary 中恢复 mode、
+宏或环境变量切换语义。
+
+### 13.4 预冻结决策清单和门槛
+
+正式 candidate 测量前必须生成机器可读 decision manifest，至少冻结：
+
+- 设备、PF/PQ/PY case、hot/至少 64 MiB streaming、线程/governor/affinity；
+- baseline/candidate revision 与 binary identity、harness/manifest hash；
+- 至少 5 个正式 session，默认 7 个，以及最大重试次数和全部 raw attempt 保留规则；
+- `CV <= 3%`、median、paired bootstrap 95% CI、p95 candidate 相对 Exact 不回退超过 2%；
+- checksum/ULP/量化差异、模型质量、自动 pass/fail 和停止条件。
+
+Normalize 算术收益仍使用旧实验冻结的 `1.10x` median / `1.05x` CI 下界，不因产品方向
+改变而降低；Pipeline 对等价 OpenCV 的单 predicate 与家族结论继续使用本文
+`1.20x` median / `1.10x` CI 下界、PF1--PF6 和 non-regression 规则。Apple M5 只形成
+开发机诊断/兼容证据；“边缘设备优势”仍要求至少两类真实 ARM Linux 设备分别通过同一
+预冻结门槛，不能跨设备平均。任一正式门槛失败时保留结果并让 N6 保持未完成，不能删除
+慢 case、扩大 tolerance、选择性重跑或把指令级 `FDIV=0` 包装成时间优势。

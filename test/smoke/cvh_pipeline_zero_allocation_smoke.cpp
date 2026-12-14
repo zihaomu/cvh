@@ -164,7 +164,7 @@ void operator delete[](void* pointer,
 
 int main()
 {
-    cvh::Mat input({9, 13}, CV_8UC3);
+    cvh::Mat input({17, 48}, CV_8UC3);
     for (int y = 0; y < input.size[0]; ++y)
     {
         for (int x = 0; x < input.size[1]; ++x)
@@ -179,15 +179,22 @@ int main()
 
     const cvh::PipelinePlan plan =
         cvh::pipe(
-            cvh::imageDesc(13, 9, cvh::PixelFormat::BGR8),
-            cvh::tensorDesc<float>({1, 3, 5, 7}, cvh::Layout::NCHW))
+            cvh::imageDesc(48, 17, cvh::PixelFormat::BGR8),
+            cvh::tensorDesc<float>({1, 3, 13, 16}, cvh::Layout::NCHW))
             .color(cvh::Color::RGB)
-            .resize(7, 5, cvh::Interpolation::Linear)
+            .resize(16, 13, cvh::Interpolation::Linear)
             .normalize({1.0f, 2.0f, 3.0f}, {2.0f, 3.0f, 4.0f})
             .layout(cvh::Layout::NCHW)
             .prepare();
+    const std::size_t coordinate_table_bytes =
+        static_cast<std::size_t>(12 * (16 + 13));
+    if (plan.info().prepared_table_bytes <= coordinate_table_bytes)
+    {
+        std::cerr << "exact-3x Linear descriptor was not prepared\n";
+        return 1;
+    }
     cvh::PipelineWorkspace workspace(plan);
-    cvh::Mat output({1, 3, 5, 7}, CV_32FC1);
+    cvh::Mat output({1, 3, 13, 16}, CV_32FC1);
     cvh::PipelineRunInfo run_info;
     const cvh::ConstImageView input_view = cvh::bgr(
         input.data,
@@ -201,8 +208,8 @@ int main()
         output.total() * output.elemSize(),
         1,
         3,
-        5,
-        7);
+        13,
+        16);
 
     const cvh::PipelineStatus warmup =
         plan.tryRun(input, output, workspace.view(), &run_info);

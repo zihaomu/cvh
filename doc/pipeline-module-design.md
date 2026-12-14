@@ -1,7 +1,8 @@
 # cvh Pipeline 模块设计与支持合同
 
 状态：Supported；承诺范围限于本文 P0 ordered Pipeline 和 P1 v1 支持矩阵，后续路线
-仍为 Proposed。
+仍为 Proposed。已批准的 Pipeline Normalize reciprocal 单一合同迁移当前处于 N0，尚未
+成为 Supported 行为。
 
 本文冻结 Pipeline 的产品边界、首选 API、执行语义、优化合同和分阶段落地方案。
 示例用于指导实现；只有对应 header、测试、安装消费和性能门禁全部完成后，相关
@@ -9,10 +10,13 @@
 
 ## 0. 实施状态
 
-更新时间：2026-08-10
+更新时间：2026-08-22
 
 总状态：**P0 和 P1 已完成，P1 v1 已通过 Supported 审计**。P1 的逐批状态和证据由
 [pipeline-p1-implementation-plan.md](pipeline-p1-implementation-plan.md) 维护。
+Normalize 后续合同迁移由
+[pipeline-normalize-reciprocal-contract-plan.md](pipeline-normalize-reciprocal-contract-plan.md)
+单独维护；在其 N1--N5 关闭前，本文所有 Supported 结果仍指当前 Exact Normalize。
 
 | 批次 | 范围 | 状态 | 完成证据 |
 | --- | --- | --- | --- |
@@ -22,12 +26,15 @@
 | P0.3 | scalar reference、staged workspace、一次性/prepared `run` | 已完成 | 2026-08-07：数值/ROI/prepared-one-shot/并发测试通过；allocator hook 实测 prepared `tryRun()` 为 0 次堆分配 |
 | P0.4 | public header、单元/随机链、ODR、install consumer 门禁 | 已完成 | 2026-08-07：64 条确定性随机合法链、public-header、ODR、install consumer、ASan+UBSan、优化开/关和完整 25 项 CTest 通过 |
 | P1 | 模型输入融合、ARM NEON、`modelInput` Recipe | 已完成 | 2026-08-10：packed/YUV scalar direct-store、letterbox、per-tensor U8/S8、Recipe、borrowed/零分配、窄 NEON 和完整发布门禁通过；最终 stable audit 覆盖 NV12/NV21 与所有代表 predicate |
+| Normalize N0--N7 | Pipeline Normalize 迁移为 prepared reciprocal 单一合同 | N0 进行中，尚未 Supported | 目标合同与门禁见独立计划；当前产品实现、P1 golden 和既有 dated 性能证据仍为 Exact，不用目标合同改写历史 |
 
 当前实现接受单输入、单输出的 `cvh::Mat`，prepared 路径也接受 packed 或双 plane
 NV12/NV21 `ConstImageView` 到连续 `TensorView`；packed/YUV F32 scalar fusion、
 letterbox、per-tensor U8/S8 quantize、Recipe v1 和窄 ARM NEON predicates 已形成
 reference 闭环并进入本文件 16.1 节限定的 Supported 支持面。per-channel quantize、
 动态 shape、非连续 tensor、adapter 和后处理等未关闭能力继续明确保持 Proposed。
+上述当前实现的 Normalize 仍逐元素执行 Exact divide；不得把下文已经冻结的迁移目标
+误读为产品代码已经切换。
 
 作为历史验收基线，P0 冻结子集为：
 
@@ -326,6 +333,13 @@ Recipe v1 的 id 表与实际代码一致：
 这些 id 共享 contract version 1，但 fingerprint 仍区分 NV12/NV21、完整 ColorSpec、
 shape、layout、插值、pad、normalize 和 quantize 参数。
 
+已批准但尚未 Supported 的 Normalize 合同迁移不会增加 `ModelInputRecipeV2`、
+`normalize_mode` 或第二套 Recipe 入口。迁移完成后，同一 `ModelInputRecipe` 仍只生成与
+普通 Pipeline 相同的 ordered IR；现有只读 `recipe_contract_version` 审计值会自动更新为
+2，fingerprint 会加入 Normalize arithmetic tag，用于阻止新旧可观察结果被误聚合。
+该整数不是用户选择项，Recipe id 和公开构造 API 保持不变。在迁移计划关闭前，当前
+Supported Recipe 仍是上表记录的 contract version 1 / Exact Normalize。
+
 ## 6. 操作语义
 
 ### 6.1 `normalize`，不使用 `mean().std()`
@@ -337,11 +351,27 @@ shape、layout、插值、pad、normalize 和 quantize 参数。
 .normalize(mean, stddev)
 ~~~
 
-其逐通道语义冻结为：
+当前 Supported P1 v1 的逐通道实现冻结为逐元素 binary32 Exact divide：
 
 ~~~text
-y = (x - mean[c]) / stddev[c]
+centered = round_f32(x - mean[c])
+y        = round_f32(centered / stddev[c])
 ~~~
+
+已批准的单一合同迁移目标为：
+
+~~~text
+prepare: inv_stddev[c] = round_f32(1.0f / stddev[c])
+run:     centered      = round_f32(x - mean[c])
+         y             = round_f32(centered * inv_stddev[c])
+~~~
+
+该目标不提供 Exact/Fast mode，不根据 CPU、shape、dispatch 或后续 output dtype 切换公式；
+普通 Pipeline 与 `ModelInputRecipe` 必须消费同一 prepared reciprocal。subtract 和 multiply
+保持两个舍入点，不折叠为 affine/FMA，也不使用 approximate reciprocal。其参数域、错误、
+fingerprint 和完整门禁由
+[Pipeline Normalize Reciprocal 单一数值合同计划](pipeline-normalize-reciprocal-contract-plan.md)
+维护；在 N1--N5 关闭前仍不得称为当前 Supported 行为。
 
 `mean()` 和 `std()` 容易被理解为全局归约，会引入完全不同的输入依赖和输出类型，
 所以不用于表达常量归一化。高级用户需要拆分公式时可使用：
@@ -367,6 +397,11 @@ half-away-from-zero 舍入；NaN 映射到 `zero_point`，正负无穷分别饱�
 最大值和最小值，有限大数也必须在转成整数前安全饱和。布局转换发生在量化之后，
 因此 canonical 链为
 `color? -> resize/letterbox -> normalize -> quantize -> layout/store`。
+
+Normalize 单一合同迁移完成后，上述链先得到 prepared-reciprocal Normalize 的 F32 结果，
+Quantize 再继续执行原有 `real / scale` Exact divide。不得把两个步骤合并为一个 reciprocal
+乘数，也不得因为最终是 U8/S8 而把 Normalize 偷换回旧 Exact divide；因此相对 P1 v1 的
+最终量化字节可能变化，必须由迁移计划冻结新的独立 golden。
 
 per-channel 量化没有复用该合同，保持 Proposed；需要时必须增加显式参数、独立
 predicate 和 Recipe 版本，不能让实现按通道数猜测。
@@ -548,12 +583,26 @@ struct PipelineInfo {
     int semantic_stage_count;
     int execution_group_count;
     int full_frame_intermediates;
+    int allocations_per_run;
     std::size_t workspace_bytes;
     std::size_t workspace_alignment;
     PipelineExecutionClass execution_class;
     PipelineRoute candidate_route;
+    const char* recipe_id;
+    std::uint32_t recipe_contract_version;
+    std::uint64_t recipe_fingerprint;
+    std::size_t prepared_table_bytes;
+    const char* candidate_kernel;
 };
 ~~~
+
+`prepared_table_bytes` 只统计 Plan 持有的预计算坐标、权重和内部 block table 的逻辑
+payload，不包含 `PipelinePlan` 固定对象、allocator 元数据或调用者 workspace。它用于
+审计 prepare-time 空间换时间，不能解释为运行时临时内存或物理 DRAM 流量。
+
+`candidate_kernel` 是稳定生命周期的只读名称，用于区分同一 ISA 下的窄 predicate；
+`PipelineRunInfo::actual_kernel` 记录本次执行真正使用的 kernel。两者与
+candidate/actual route 分开，不能用 `neon` 推断命中了哪个算法。
 
 候选 route 不是实际执行证据。每次 `run()` 的真实 dispatch、observed ISA、
 线程数和 fallback 原因写入调用者提供的 `PipelineRunInfo`，不得保存在全局
@@ -825,6 +874,14 @@ status = plan.tryRun(
 validation。若 Recipe 有意采用模型生态中的另一套明确语义，必须用不同名字和
 独立合同，不能伪装成 OpenCV 等价操作。
 
+Pipeline Normalize reciprocal 迁移是这一通则中的显式、已记录例外：它只改变
+`PipelineOperationKind::Normalize`，采用独立 subtract-then-multiply oracle，并通过
+contract metadata、fingerprint 和新 golden 与 P1 Exact 结果隔离；Core/Imgproc divide、
+Core normalize、resize/letterbox/transform 几何除法以及 Quantize 的 `real / scale` 仍以
+既有 Exact/OpenCV-compatible 合同验证。OpenCV 性能 baseline 若要与迁移后的 Pipeline
+比较，也必须在 compare backend 中实现同一 prepared reciprocal 公式，不能拿不同的
+Exact divide 输出制造性能优势；这不会给产品 target 增加 OpenCV 依赖。
+
 优化器的安全定义不是“数学上看起来相同”，而是“在冻结的 dtype、舍入、溢出和
 tolerance 合同下通过差分验证”。
 
@@ -880,7 +937,7 @@ CPU-accessible camera/image buffer
 | packed 输入 | U8 BGR8/RGB8；`cvh::Mat` 或单 plane borrowed view；允许 row padding、ROI 和 unaligned data |
 | YUV 输入 | 偶数宽高 U8 NV12/NV21 双 plane borrowed view；BT.601/709/2020、Limited/Full、Center/Left 均由显式 ColorSpec 决定 |
 | 几何 | 固定正尺寸 Nearest/Linear resize，或本文件冻结 rounding/padding/transform 的单次 letterbox |
-| 数值 | 1 或 3 通道 finite mean/stddev，stddev 非零；可选 per-tensor U8/S8 quantize |
+| 数值 | 当前 Supported P1 v1：1 或 3 通道 finite mean/stddev，stddev 非零，Normalize 逐元素 Exact divide；可选 per-tensor U8/S8 Exact quantize |
 | 输出 | batch=1、3 通道、连续 F32/U8/S8 NCHW/NHWC `cvh::Mat` 或 borrowed tensor view |
 | Recipe 顺序 | `color? -> resize/letterbox -> normalize -> quantize? -> layout/store` |
 | 内存属性 | Recipe 为 1 execution group、0 完整中间图、0-byte workspace；prepared run 0 heap allocation |
@@ -898,6 +955,11 @@ multi-plane `cvh::Mat` staged 表达。
 
 per-channel quantize、batch>1、非连续 tensor 输出、动态 shape、任意 DAG、设备内存
 import、JIT、模型推理、多输出和模型特定 decoder 继续是 Proposed 或后续阶段内容。
+
+上表是历史 P1 v1 Supported 支持面，不因 N0 文档冻结而提前改写。Normalize reciprocal
+迁移完成时，数值行将切换为独立计划冻结的 finite/normal stddev 与 prepared reciprocal
+参数域，并重新关闭 F32/U8/S8 golden、Recipe fingerprint 和发布门禁；公开 API 与 Recipe
+链形保持不变。
 
 ### 16.2 落地顺序
 
@@ -955,6 +1017,11 @@ import、JIT、模型推理、多输出和模型特定 decoder 继续是 Propose
 - 对支持面进行 sibling OpenCV differential validation；
 - 运行 header、ODR、install consumer、ASan/UBSan 和非目标平台编译门禁。
 
+Normalize reciprocal 迁移的差分必须使用独立 reciprocal oracle：普通 Pipeline、Recipe、
+scalar、NEON、tail、padding 和 fallback 逐 bit 对齐同一公式。旧 Exact 输出只作为迁移
+差异记录，不能继续充当新合同的 pass oracle；同时用隔离反例证明 Quantize、Core/Imgproc
+和全部几何除法没有随 Normalize 一起变化。
+
 随机测试解决“用户组合顺序不可枚举”的问题：生成器只产生语法合法的链，顺序
 executor 给出基准结果，任何融合计划都必须与它一致。
 
@@ -1007,3 +1074,5 @@ executor 给出基准结果，任何融合计划都必须与它一致。
    分配合同。
 10. 首个产品闭环只做模型输入初始化，先建立可信 reference，再做 ARM 融合和
     机器人后处理、多输出扩展。
+11. Normalize reciprocal 是单一 API 的合同迁移，不是 Exact/Fast 双模式；迁移计划关闭前
+    当前 Supported 行为仍是 P1 Exact，关闭后 Recipe 仍只是同一 ordered Pipeline 的快捷构造器。

@@ -1,6 +1,7 @@
 #ifndef CVH_PIPELINE_DETAIL_SCALAR_YUV_QUANTIZED_MODEL_INPUT_FUSED_HPP
 #define CVH_PIPELINE_DETAIL_SCALAR_YUV_QUANTIZED_MODEL_INPUT_FUSED_HPP
 
+#include "linear_interpolation.hpp"
 #include "quantize.hpp"
 #include "scalar_yuv_model_input_fused.hpp"
 
@@ -113,24 +114,21 @@ inline PipelineStatus executeScalarYuvQuantizedModelInputFusedTyped(
                         pixel00, output_color, channel);
                     if (!nearest)
                     {
-                        const float top =
+                        const float top = linearInterpolateU8DerivedF32(
                             static_cast<float>(yuvOutputChannel(
-                                pixel00, output_color, channel)) +
-                            (static_cast<float>(yuvOutputChannel(
-                                 pixel01, output_color, channel)) -
-                             static_cast<float>(yuvOutputChannel(
-                                 pixel00, output_color, channel))) *
-                                weight_x;
-                        const float bottom =
+                                pixel00, output_color, channel)),
                             static_cast<float>(yuvOutputChannel(
-                                pixel10, output_color, channel)) +
-                            (static_cast<float>(yuvOutputChannel(
-                                 pixel11, output_color, channel)) -
-                             static_cast<float>(yuvOutputChannel(
-                                 pixel10, output_color, channel))) *
-                                weight_x;
+                                pixel01, output_color, channel)),
+                            weight_x);
+                        const float bottom = linearInterpolateU8DerivedF32(
+                            static_cast<float>(yuvOutputChannel(
+                                pixel10, output_color, channel)),
+                            static_cast<float>(yuvOutputChannel(
+                                pixel11, output_color, channel)),
+                            weight_x);
                         resized_value = saturate_cast<uchar>(
-                            top + (bottom - top) * weight_y);
+                            linearInterpolateU8DerivedF32(
+                                top, bottom, weight_y));
                     }
                 }
                 const int parameter =

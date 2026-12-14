@@ -1,8 +1,11 @@
 # cvh Pipeline P1 模型输入融合实施计划
 
-状态：P1 已完成；P1 v1 已通过 Supported 审计。
+状态：P1 已完成；P1 v1 已通过 Supported 审计。本文保存 2026-08-10 Exact Normalize
+合同的历史验收，不表示后续 reciprocal 迁移已经 Supported。
 
 更新时间：2026-08-10
+
+后续合同迁移记录更新时间：2026-08-22
 
 基线提交：`3857147 feat: implement pipeline P0 runtime`
 
@@ -922,3 +925,33 @@ P1 整体只有在以下条件全部满足后才能标为完成：
 
 P1 完成不等于 Pipeline 的全部路线完成。OpenCV/V4L2/ROS 2 adapter、动态 shape、
 机器人后处理和多输出仍分别属于 P2、P3、P4。
+
+## 17. 后续 Normalize 合同迁移记录（不改写 P1）
+
+2026-08-22 已批准将 Pipeline Normalize 迁移为唯一的 prepared reciprocal multiply
+合同。实时状态、目标参数域、fingerprint、实现批次、跨 revision A/B 和发布门禁由
+[Pipeline Normalize Reciprocal 单一数值合同计划](pipeline-normalize-reciprocal-contract-plan.md)
+维护；本文 2.2、4.2、4.4、14.3--14.8 和 P1 完成定义继续按当时的 Exact divide 实现与
+证据解读，不回写 checksum、fingerprint、性能数字或 Supported 日期。
+
+这次迁移的边界为：
+
+- 公开入口仍是同一个 `.normalize(mean, stddev)` 和同一个 `ModelInputRecipe`；不增加
+  `NormalizeMode`、`ModelInputRecipeV2` 或用户可选 contract version；
+- 目标 Normalize 在 `prepare()` 计算 correctly rounded binary32 reciprocal，在 `run()`
+  固定执行 subtract-then-multiply；普通 Pipeline 与 Recipe 共享 ordered IR 和结果；
+- 现有只读 `recipe_contract_version` 只是自动更新的审计元数据，Recipe id 和构造 API
+  不分裂；新旧结果由该元数据、arithmetic fingerprint tag 和独立 golden 隔离；
+- Quantize 的 `real / scale`、half-away/saturate，以及 resize/letterbox/transform、YUV
+  和 Core/Imgproc 的除法合同保持 Exact；Normalize→Quantize 的最终字节允许按新独立
+  oracle 更新，不能让 Quantize 反向决定 Normalize 公式；
+- 在迁移计划 N1--N5 全部关闭前，当前产品与本文件 P1 v1 仍是 Exact Normalize；只有
+  代码、测试、跨平台和文档一致后，上位设计才能把 reciprocal 标为 Supported。
+
+此前的
+[Fast Normalize v2 双模式实验](pipeline-fast-normalize-reciprocal-experiment-plan.md)
+不能充当本次迁移的通过证据。该实验 R4a 的正式 reporter 因多个 case/cache 的
+`CV > 3%` 拒绝生成 formal aggregate，诊断结果只有 PF5-hot 达到内部 benefit gate；
+公开 mode、Recipe v2 和 reciprocal executor 已在 R5 全部回退。新计划采用单一 API 和
+两个可追溯 revision/binary 的迁移验证，但保留旧失败结果与原门槛，不把它重新标记为
+成功。

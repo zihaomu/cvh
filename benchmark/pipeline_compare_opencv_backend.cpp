@@ -24,8 +24,10 @@ public:
         CaseSpec spec,
         const std::vector<const std::uint8_t*>& inputs,
         std::size_t input_row_stride,
-        const std::vector<float*>& outputs)
-        : spec_(std::move(spec))
+        const std::vector<float*>& outputs,
+        NormalizeArithmetic normalize_arithmetic)
+        : spec_(std::move(spec)),
+          normalize_arithmetic_(normalize_arithmetic)
     {
         if (inputs.empty() || inputs.size() != outputs.size())
         {
@@ -59,7 +61,7 @@ public:
         computeGeometry();
         allocateIntermediates();
         prepareOutputs(outputs);
-        prepareNormalizeTransform();
+        prepareNormalizeArithmetic();
     }
 
     void run(std::size_t frame_index) override
@@ -94,33 +96,102 @@ public:
             geometry_output = &letterboxed_;
         }
 
-        if (spec_.output_layout == OutputLayout::NCHW)
+        cv::split(*geometry_output, split_u8_);
+        for (int target_channel = 0; target_channel < 3; ++target_channel)
         {
-            cv::split(*geometry_output, split_u8_);
-            for (int target_channel = 0; target_channel < 3;
-                 ++target_channel)
+            const int source_channel = spec_.input_format == InputFormat::BGR8
+                ? 2 - target_channel
+                : target_channel;
+            cv::Mat& output_plane = spec_.output_layout == OutputLayout::NCHW
+                ? nchw_outputs_[index][static_cast<std::size_t>(target_channel)]
+                : normalized_planes_[static_cast<std::size_t>(target_channel)];
+            split_u8_[static_cast<std::size_t>(source_channel)].convertTo(
+                output_plane, CV_32F);
+            cv::subtract(
+                output_plane,
+                cv::Scalar(
+                    spec_.mean[static_cast<std::size_t>(target_channel)]),
+                output_plane);
+            if (normalize_arithmetic_ == NormalizeArithmetic::ExactDivide)
             {
-                const int source_channel =
-                    spec_.input_format == InputFormat::BGR8
-                    ? 2 - target_channel
-                    : target_channel;
-                const float inverse = 1.0f /
-                    spec_.stddev[static_cast<std::size_t>(target_channel)];
-                split_u8_[static_cast<std::size_t>(source_channel)].convertTo(
-                    nchw_outputs_[index]
-                        [static_cast<std::size_t>(target_channel)],
-                    CV_32F,
-                    inverse,
-                    -spec_.mean[static_cast<std::size_t>(target_channel)] *
-                        inverse);
+                cv::divide(
+                    output_plane,
+                    cv::Scalar(
+                        spec_.stddev[static_cast<std::size_t>(target_channel)]),
+                    output_plane);
+            }
+            else
+            {
+                cv::multiply(
+                    output_plane,
+                    cv::Scalar(
+                        inv_stddev_[static_cast<std::size_t>(target_channel)]),
+                    output_plane);
             }
         }
-        else
+        if (spec_.output_layout == OutputLayout::NHWC)
         {
-            geometry_output->convertTo(converted_, CV_32FC3);
-            cv::transform(
-                converted_, nhwc_outputs_[index], normalize_transform_);
+            cv::merge(normalized_planes_, nhwc_outputs_[index]);
         }
+        last_frame_index_ = index;
+        has_run_ = true;
+    }
+
+    std::vector<float> normalizationReference(
+        std::size_t frame_index) const override
+    {
+        const std::size_t index = frame_index % input_frames_.size();
+        if (!has_run_ || index != last_frame_index_)
+        {
+            throw std::logic_error(
+                "OpenCV normalization reference requires the matching frame "
+                "to have been run immediately beforehand");
+        }
+        const cv::Mat& geometry_output = spec_.geometry == Geometry::Letterbox
+            ? letterboxed_
+            : resized_content_;
+        const std::size_t plane_values =
+            static_cast<std::size_t>(spec_.output_width) *
+            static_cast<std::size_t>(spec_.output_height);
+        std::vector<float> reference(plane_values * 3);
+        for (int y = 0; y < spec_.output_height; ++y)
+        {
+            const cv::Vec3b* row = geometry_output.ptr<cv::Vec3b>(y);
+            for (int x = 0; x < spec_.output_width; ++x)
+            {
+                for (int target_channel = 0; target_channel < 3;
+                     ++target_channel)
+                {
+                    const int source_channel =
+                        spec_.input_format == InputFormat::BGR8
+                        ? 2 - target_channel
+                        : target_channel;
+                    const float centered =
+                        static_cast<float>(row[x][source_channel]) -
+                        spec_.mean[static_cast<std::size_t>(target_channel)];
+                    const float normalized = normalize_arithmetic_ ==
+                            NormalizeArithmetic::ExactDivide
+                        ? centered /
+                              spec_.stddev[static_cast<std::size_t>(
+                                  target_channel)]
+                        : centered *
+                              inv_stddev_[static_cast<std::size_t>(
+                                  target_channel)];
+                    const std::size_t output_index =
+                        spec_.output_layout == OutputLayout::NCHW
+                        ? static_cast<std::size_t>(target_channel) *
+                                plane_values +
+                            static_cast<std::size_t>(y) * spec_.output_width +
+                            x
+                        : (static_cast<std::size_t>(y) * spec_.output_width +
+                           x) *
+                                3 +
+                            target_channel;
+                    reference[output_index] = normalized;
+                }
+            }
+        }
+        return reference;
     }
 
     std::size_t explicitTemporaryBytes() const override
@@ -180,32 +251,40 @@ private:
         }
         full_frame_intermediates_ =
             1 + (spec_.geometry == Geometry::Letterbox ? 1 : 0);
-        if (spec_.output_layout == OutputLayout::NCHW)
+        split_u8_.resize(3);
+        for (cv::Mat& plane : split_u8_)
         {
-            split_u8_.resize(3);
-            for (cv::Mat& plane : split_u8_)
+            plane.create(
+                spec_.output_height, spec_.output_width, CV_8UC1);
+        }
+        ++full_frame_intermediates_;
+        if (spec_.output_layout == OutputLayout::NHWC)
+        {
+            normalized_planes_.resize(3);
+            for (cv::Mat& plane : normalized_planes_)
             {
                 plane.create(
-                    spec_.output_height, spec_.output_width, CV_8UC1);
+                    spec_.output_height, spec_.output_width, CV_32FC1);
             }
             ++full_frame_intermediates_;
-            algorithm_path_ = spec_.geometry == Geometry::Letterbox
-                ? "resize_copyMakeBorder_split_u8_convert_normalize_planes"
-                : "resize_split_u8_convert_normalize_planes";
         }
-        else
-        {
-            converted_.create(
-                spec_.output_height, spec_.output_width, CV_32FC3);
-            ++full_frame_intermediates_;
-            algorithm_path_ = spec_.geometry == Geometry::Letterbox
-                ? "resize_copyMakeBorder_convert_transform_rgb_normalize"
-                : "resize_convert_transform_rgb_normalize";
-        }
+        algorithm_path_ = spec_.geometry == Geometry::Letterbox
+            ? "resize_copyMakeBorder_split_convert_subtract_"
+            : "resize_split_convert_subtract_";
+        algorithm_path_ += spec_.output_layout == OutputLayout::NCHW
+            ? "planes"
+            : "merge_nhwc";
+        algorithm_path_ +=
+            normalize_arithmetic_ == NormalizeArithmetic::ExactDivide
+            ? "|normalize=exact-divide"
+            : "|normalize=prepared-reciprocal";
         temporary_bytes_ =
-            matBytes(resized_content_) + matBytes(letterboxed_) +
-            matBytes(converted_);
+            matBytes(resized_content_) + matBytes(letterboxed_);
         for (const cv::Mat& plane : split_u8_)
+        {
+            temporary_bytes_ += matBytes(plane);
+        }
+        for (const cv::Mat& plane : normalized_planes_)
         {
             temporary_bytes_ += matBytes(plane);
         }
@@ -258,22 +337,12 @@ private:
         }
     }
 
-    void prepareNormalizeTransform()
+    void prepareNormalizeArithmetic()
     {
-        normalize_transform_ = cv::Mat::zeros(3, 4, CV_32F);
         for (int target_channel = 0; target_channel < 3; ++target_channel)
         {
-            const int source_channel =
-                spec_.input_format == InputFormat::BGR8
-                ? 2 - target_channel
-                : target_channel;
-            const float inverse = 1.0f /
+            inv_stddev_[static_cast<std::size_t>(target_channel)] = 1.0f /
                 spec_.stddev[static_cast<std::size_t>(target_channel)];
-            normalize_transform_.at<float>(
-                target_channel, source_channel) = inverse;
-            normalize_transform_.at<float>(target_channel, 3) =
-                -spec_.mean[static_cast<std::size_t>(target_channel)] *
-                inverse;
         }
     }
 
@@ -281,11 +350,13 @@ private:
     std::vector<cv::Mat> input_frames_;
     cv::Mat resized_content_;
     cv::Mat letterboxed_;
-    cv::Mat converted_;
     std::vector<cv::Mat> split_u8_;
-    cv::Mat normalize_transform_;
+    std::vector<cv::Mat> normalized_planes_;
     std::vector<cv::Mat> nhwc_outputs_;
     std::vector<std::vector<cv::Mat>> nchw_outputs_;
+    NormalizeArithmetic normalize_arithmetic_ =
+        NormalizeArithmetic::ExactDivide;
+    std::array<float, 3> inv_stddev_{};
     int content_width_ = 0;
     int content_height_ = 0;
     int pad_left_ = 0;
@@ -295,6 +366,8 @@ private:
     std::size_t temporary_bytes_ = 0;
     int full_frame_intermediates_ = 0;
     std::string algorithm_path_;
+    std::size_t last_frame_index_ = 0;
+    bool has_run_ = false;
 };
 
 }  // namespace
@@ -309,11 +382,16 @@ std::unique_ptr<OpenCvPipelineRunner> makeOpenCvPipelineRunner(
     const CaseSpec& spec,
     const std::vector<const std::uint8_t*>& inputs,
     std::size_t input_row_stride,
-    const std::vector<float*>& outputs)
+    const std::vector<float*>& outputs,
+    NormalizeArithmetic normalize_arithmetic)
 {
     return std::unique_ptr<OpenCvPipelineRunner>(
         new ExplicitOpenCvPipelineRunner(
-            spec, inputs, input_row_stride, outputs));
+            spec,
+            inputs,
+            input_row_stride,
+            outputs,
+            normalize_arithmetic));
 }
 
 const char* openCvPipelineVersion()

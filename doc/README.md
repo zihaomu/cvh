@@ -26,6 +26,30 @@ binary dependency of the normal cvh package.
   frozen hypotheses, fair staged/OpenCV baselines, hot/streaming case matrix,
   statistical gates, and target-device evidence required before claiming a
   Pipeline performance advantage.
+- [pipeline-linear-kernel-optimization-plan.md](pipeline-linear-kernel-optimization-plan.md):
+  completed PF1-PF4 Linear-kernel research, prepared-block/ARM-NEON
+  implementation, exact Recipe v1 constraints, performance gates, general-path
+  rollback, and final support decision.
+- [pipeline-fast-normalize-reciprocal-experiment-plan.md](pipeline-fast-normalize-reciprocal-experiment-plan.md):
+  completed and rejected Fast Normalize v2 reciprocal experiment; records the
+  numeric risks, failed stability/performance gates, rollback, and continued
+  Exact-v1 product contract.
+- [pipeline-normalize-reciprocal-contract-plan.md](pipeline-normalize-reciprocal-contract-plan.md):
+  active single-contract migration plan: Core/Imgproc, Quantize, and geometry
+  keep Exact division while Pipeline Normalize uses one prepared-reciprocal
+  semantic without a public mode or separate ModelInputRecipe version.
+- [Pipeline Fast Normalize v2 diagnostic evidence](../benchmark/results/internal/pipeline/stable/2026-08-21-apple-m5-normalize-fast-v2-ab-v4-diagnostic-report.md):
+  non-formal Apple M5 A/B evidence preserved for the rejected candidate; only
+  PF5-hot passed the local benefit predicate and Fast v2 was not retained.
+- [Pipeline Linear exact-kernel final evidence](../benchmark/results/opencv/pipeline/stable/2026-08-20-apple-m5-linear-exact-kernels-v5-report.md):
+  metadata-validated Apple M5 PF1-PF6 report; exact Linear kernels improve the
+  prior scalar path but do not pass the OpenCV predicate or family gates.
+- [Pipeline Linear evidence index](../benchmark/results/opencv/pipeline/stable/2026-08-20-apple-m5-linear-exact-kernels-evidence-index.md):
+  authoritative v3 raw sessions/v5 aggregate mapping and the preserved
+  diagnostic/superseded artifact record.
+- [Pipeline Linear general-v1 rollback](../benchmark/results/opencv/pipeline/stable/2026-08-20-apple-m5-linear-general-v1-rollback.md):
+  PF3 measurements, assembly stop-loss analysis, and the reason the general
+  product dispatch was removed.
 - [Pipeline P1 Supported audit](../benchmark/results/internal/pipeline/stable/2026-08-10-p1-supported-audit.md):
   final representative packed, letterbox, U8/S8, NV12/NV21, scalar and
   observed-NEON Release evidence for the P1 support decision.
@@ -68,6 +92,15 @@ binary dependency of the normal cvh package.
 - [cvh-v0.1-release-readiness-and-next-stage-plan.md](cvh-v0.1-release-readiness-and-next-stage-plan.md):
   P7.2 onboarding, P7.3 platforms, P7.4 performance baseline, and `0.1.0`
   release gates.
+- [P8 correctness and release plan](cvh-v0.1-p8-correctness-and-release-plan.md)
+  tracks Resize and ROI fixes, differential tests, platform validation,
+  onboarding, and delivery of v0.1.0. It also lists P9 application candidates.
+
+## Project Reviews
+
+- [2026-12-14 · cvh v0.1 project review](cvh-v0.1-project-review-2026-12-14.md)
+  covers release readiness, reproducible Resize and ROI differences against
+  OpenCV, Pipeline performance evidence, and recommended priorities.
 
 ## Ownership Rules
 
@@ -79,6 +112,9 @@ binary dependency of the normal cvh package.
 | GEMM implementation facts | `gemm-optimization.md` |
 | Supported Pipeline API, v1 matrix, and execution contract | `pipeline-module-design.md` |
 | Pipeline P1 implementation status and evidence | `pipeline-p1-implementation-plan.md` |
+| Pipeline PF1-PF4 Linear-kernel optimization status | `pipeline-linear-kernel-optimization-plan.md` |
+| Pipeline Fast Normalize reciprocal experiment status | `pipeline-fast-normalize-reciprocal-experiment-plan.md` |
+| Pipeline Normalize single reciprocal contract rollout | `pipeline-normalize-reciprocal-contract-plan.md` |
 | Supported operation families | API coverage |
 | Tutorial organization and authoring contract | `tutorial/README.md` |
 | Phase 2-P0 acceleration work | Phase 2-P0 operator acceleration plan |
@@ -86,6 +122,7 @@ binary dependency of the normal cvh package.
 | v0.1 U8C3 fixed-point resize closure | v0.1 Resize U8C3 fixed-point NEON acceleration plan |
 | v0.1 Core/Mat native-NEON acceleration | v0.1 Core/Mat native-NEON acceleration plan |
 | Unfinished release work | release-readiness plan |
+| P8 execution batches and evidence | `cvh-v0.1-p8-correctness-and-release-plan.md` |
 | Test status | `test/ci/header_gate_expectations.json` and upstream manifests |
 | Performance numbers | dated benchmark report plus CSV/metadata |
 

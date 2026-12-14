@@ -220,6 +220,20 @@ translation unit，不进入 `cvh::headers`、安装包或默认 configure。它
 实际 dispatch/ISA、完整中间图、显式临时内存和冻结误差。正式性能结论和采样门槛以
 `doc/pipeline-performance-proof-plan.md` 为准。
 
+正式 dated 结果运行前还应设置 `CVH_BENCHMARK_CVH_COMMIT`、
+`CVH_BENCHMARK_CVH_DIRTY`、`CVH_BENCHMARK_CVH_SOURCE_STATE`、
+`CVH_BENCHMARK_OPENCV_COMMIT`、`CVH_BENCHMARK_OPENCV_DIRTY`、
+`CVH_BENCHMARK_OPENCV_SOURCE`、`CVH_BENCHMARK_OPENCV_SOURCE_STATE`、
+`CVH_BENCHMARK_OPENCV_BUILD_DIR`、`CVH_BENCHMARK_OPENCV_BUILD_STATE`、
+`CVH_BENCHMARK_MANIFEST_STATE`、`CVH_BENCHMARK_BINARY_STATE`、
+`CVH_BENCHMARK_NUMERIC_CONTRACT`、`CVH_BENCHMARK_CPU_MODEL`、
+`CVH_BENCHMARK_CMAKE_OPTIONS` 和
+`CVH_BENCHMARK_COMMAND`。五个 source/build/manifest/binary state 值使用
+`sha256:<64 hex>`；runner 会把这些值
+写入同名 metadata。缺失值显示为
+`unknown`，此时 CSV 只能作为诊断证据，不能关闭正式性能门槛。dirty working tree 应
+提供稳定的 source-state fingerprint，避免只记录基线 commit 却无法还原候选源码。
+
 三个 session 完成后，用同一维护脚本聚合，不手工选择样本：
 
 ```bash
@@ -234,7 +248,22 @@ python3 -B scripts/report_pipeline_proof.py \
 
 reporter 要求至少三个不同 session id，遇到任何 correctness failure 会停止；输出包含
 逐 predicate 几何平均、deterministic bootstrap 95% CI、3% CV 稳定性门禁、PF1–PF6
-家族门禁和 L1 结构证据，并拒绝覆盖已有报告。
+家族门禁和 L1 结构证据，并拒绝覆盖已有报告。正式报告还会严格读取每个 CSV 的同名
+metadata，拒绝 `unknown`、source/build identity 跨 session 不一致或 metadata/CSV
+参数不一致；`--allow-incomplete-metadata` 只用于重放历史诊断，使用后生成的报告不会
+关闭正式性能门槛。formal 模式接受历史 schema v3 或当前 schema v4、`stable:both`、Release、
+`warmup>=20`、`iters>=50`、`repeats>=15`、单线程、`ring_mib>=64`、3% CV 和至少
+10,000 次 bootstrap；commit、dirty declaration 与全部 state digest 也会做格式检查。
+aggregate CSV 显式写 `evidence_class`/`metadata_gate`，并生成 companion metadata 来绑定
+输入 CSV/metadata 与输出 CSV/Markdown 的 SHA-256。
+
+source/build state 的生成集合必须随 dated evidence 记录，不能只给一个无定义 hash。
+2026-08-20 Linear 证据采用：cvh state 覆盖排序后的 tracked/untracked CMake、产品头、
+benchmark、script 和 test 源文件（排除 build/results/Markdown）；OpenCV source state
+覆盖排序后的 tracked 与未忽略 untracked 文件；OpenCV build state 覆盖该次
+`CMakeCache.txt`、`libopencv_core.a` 和 `libopencv_imgproc.a`；manifest 与 compare
+executable 直接做 SHA-256。具体 digest、命令与 raw/final 关系由同日 evidence index
+维护。
 
 ## Suites
 
@@ -300,6 +329,109 @@ Pipeline 的内部回归 target 是 `cvh_benchmark_pipeline_header`；与 OpenCV
 对比时使用 `cvh_benchmark_pipeline_compare`。后者默认不构建，且只在
 `CVH_ENABLE_OPENCV_COMPARE=ON` 时引入 OpenCV。PF1–PF6 的参数由
 `pipeline_model_input_cases.csv` 冻结，不能在看到结果后修改主矩阵。
+
+专项迭代可以重复传入 `--case ID`，只运行当前 profile 已包含的 manifest case；未知 ID
+或被 profile 排除的 ID 会直接失败，不能静默得到空结果。Pipeline compare schema v3 在
+v2 基础上增加 `build_config`、`ring_mib`、candidate/actual kernel 和
+`prepared_table_bytes`；schema v4 再增加 `numeric_contract`、`oracle_contract`、
+`oracle_checksum`、`oracle_match`、`recipe_id`、`recipe_contract_version` 和
+`recipe_fingerprint`。非 Recipe staged/OpenCV 行固定写
+`not_reported/0`，Recipe fused 行写实际只读身份，不能从平台或 kernel 名推断数值合同。
+最后一项 table 指标统计 Plan 持有的 prepare-time table 逻辑 payload。
+`scripts/report_pipeline_proof.py` 分别接受完整的 v2、v3 或 v4 session 集，但拒绝把不同 schema
+混在同一 aggregate 中，并且只为完整、恰好包含 PF1–PF6 的 session 生成家族报告。
+`--case` 输出是候选诊断证据，不能直接生成或关闭 PF1–PF6 家族门槛。
+
+Pipeline Normalize 单一 reciprocal 合同使用独立的跨 revision 证据流，不在产品 binary
+恢复 Exact/Fast mode。决策参数由
+`pipeline_normalize_cross_revision_decision.json` 预先冻结；同一个维护脚本提供 producer、
+orchestrator 和 reporter：
+
+```bash
+python3 -B scripts/pipeline_normalize_cross_revision.py self-test
+
+# 分别在两台尚未开始测量的 ARM Linux 设备生成硬件绑定 probe。
+python3 -B scripts/pipeline_normalize_cross_revision.py probe-device \
+  --device-id edge-a-serial --device-class rk3588 \
+  --output /path/to/registry/edge-a.probe.json
+
+# 汇总两份 probe，冻结恰好两个 campaign 及其输出目录；在首次测量前发布命令打印的 SHA-256。
+python3 -B scripts/pipeline_normalize_cross_revision.py create-registry \
+  --experiment-id normalize-reciprocal-edge-v1 \
+  --baseline-source /path/to/exact-worktree \
+  --candidate-source /path/to/reciprocal-worktree \
+  --device-probe /path/to/registry/edge-a.probe.json \
+  --slot-campaign-id edge-a \
+  --slot-output-dir /path/to/evidence/edge-a \
+  --device-probe /path/to/registry/edge-b.probe.json \
+  --slot-campaign-id edge-b \
+  --slot-output-dir /path/to/evidence/edge-b \
+  --output /path/to/registry/formal-registry.json
+
+python3 -B scripts/pipeline_normalize_cross_revision.py orchestrate \
+  --campaign-id edge-a \
+  --registry /path/to/registry/formal-registry.json \
+  --registry-slot edge-a \
+  --baseline-source /path/to/exact-worktree \
+  --baseline-build /path/to/build-perf-baseline \
+  --candidate-source /path/to/reciprocal-worktree \
+  --candidate-build /path/to/build-perf-candidate \
+  --opencv-source /path/to/opencv \
+  --device-id edge-a-serial \
+  --device-class cortex-a-class \
+  --output-dir /path/to/evidence/edge-a
+```
+
+正式 campaign 强制预发布 registry、两个 clean full commit、与各 source worktree 对应的
+独立 Release build、完整 compiler/flags/toolchain identity、字节一致的 harness 和 manifest，
+并执行 7 个 session、固定 7 个 attempt、零重试的交替 AB/BA 顺序。registry 同时冻结
+baseline 是 candidate 祖先的 Git lineage、完整 candidate diff/hash 和 Normalize product
+changed-path allowlist。registry 使用 DMI/device-tree/SoC serial 等硬件根生成 physical
+fingerprint，`/etc/machine-id` 只作辅助记录；class fingerprint 不包含 logical CPU count，
+也不依赖用户填写的 device label；
+两台相同物理设备或相同设备类别不能靠改名满足双设备门槛。任何失败都停止 campaign；
+已有 CSV、metadata、stdout/stderr、attempt 或报告一律拒绝覆盖。Apple macOS 或 dirty
+source 只能显式加 `--diagnostic`，不能升级为边缘设备证据。
+
+正式输出目录必须是测量进程独占、其父目录不被不受信任进程并发改名或替换的本地目录。
+compare runner 在该目录内用随机名独占创建临时文件，拒绝跟随 symlink，完成
+flush/fsync 后以 hard-link no-replace 发布，并在发布前后校验文件 identity；metadata 先
+发布，CSV 最后作为主完成标记。该合同防止已有文件、悬空 symlink 和普通并发重跑造成
+覆盖，但不把一个由外部不受信任进程共同写入的目录当作安全证据存储。
+
+`report` 必须同时传入同一 `--registry` 和其中恰好两个 `--campaign-dir`；缺一个 slot、
+替换 campaign、混入 standalone producer 或断开任一 attempt/evidence hash chain都会拒绝，
+且报告阶段会重新读取原始 CSV/metadata，而不信任 evidence JSON 中的缓存汇总。结果逐设备
+独立判定，不跨设备平均。至少两类 ARM64 Linux 设备分别通过后，性能门才可能为 pass；
+candidate assembly、冻结模型/数据集质量和等价 reciprocal OpenCV 仍需各自的
+machine-readable evidence。任一文件缺失时，最终 release decision 固定为 `blocked`，
+不会把性能结果误记为完整产品通过。工具能证明给定预注册集合内部没有择优替换；registry
+SHA 必须在首次测量前发布或进入不可改归档，才能防止事后另建 registry 挑选结果。
+
+同一 schema-v4 runner 从 fused Recipe 的只读 contract version 决定独立 oracle 和 OpenCV
+等价链：旧合同显式执行 subtract→divide，新合同在准备期计算 inverse 后执行
+subtract→multiply。选择同时进入每行 `algorithm_path` 和 companion metadata；candidate
+不能继续依赖 Exact oracle 的宽容差通过正确性检查，OpenCV 也不能使用会改变舍入点的
+affine `convertTo/transform` 代替这两种公式。
+
+schema v4 的 `oracle_contract`、`oracle_checksum` 和 `oracle_match` 是正式数值门禁。三个
+cvh 实现必须把完整输出逐 bit 匹配 contract-selected 独立 scalar oracle，并写
+`oracle_match=bitwise`；OpenCV 仍用既有容差验证 resize/letterbox 几何差异，但会从其实际
+生成的 U8 geometry buffer 独立执行同一 Normalize 公式，要求最终 F32 输出逐 bit 匹配并
+写 `oracle_match=normalize-bitwise`。两类行都必须满足 `checksum == oracle_checksum`。
+因此 1-ULP 的 Exact/reciprocal 混用不会再被 `1e-5` 容差吞掉；tail、padding、YUV 和
+quantized 产品路径的完整覆盖继续由 Normalize 合同计划 N3/N4 的逐 bit 单测关闭，不能
+用 PF1--PF6（仅 packed F32）的 benchmark 代替。
+
+外部门禁使用 schema-v2 evidence envelope，并绑定 decision、candidate commit/source、
+harness、manifest、实际文件路径与完整 SHA-256。等价 OpenCV gate 会从每个 raw schema-v4
+`samples_ms` 重算 p50/CV/session ratio、aggregate 与家族门槛，不信任 CSV 自报的 speedup。
+assembly 和 model-quality 在 N0 暂时 fail-closed：前者要等 N3 的 binary-derived opcode
+auditor，后者要等 model/dataset/threshold/evaluator 在运行前冻结；在此之前即使提交
+`status=pass` 也会被拒绝，最终 release 只能保持 `blocked`。启用这两项 validator 时必须把
+同一 harness-only 更新回灌到 Exact measurement baseline，不能拿当前 blocked harness 与
+candidate 直接比较。只有声明字符串或未绑定 report hash 永远不能把 release decision
+变成 pass。
 
 ## Common CSV Schema
 
