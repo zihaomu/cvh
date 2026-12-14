@@ -25,10 +25,11 @@ TEST(FilterUpstreamTest, Imgproc_Blur_borderTypes)
     Mat dst_isolated;
     blur(src_roi, dst_isolated, Size(3, 3), Point(-1, -1), BORDER_REPLICATE | BORDER_ISOLATED);
 
-    EXPECT_EQ(max_abs_diff_u8(dst, dst_isolated), 0);
+    const Mat whole = box_filter_reference_u8(parent, Size(3, 3), Point(-1, -1), true, BORDER_REPLICATE);
+    EXPECT_EQ(max_abs_diff_u8(dst, whole(Range(2, 8), Range(3, 10))), 0);
 
     const Mat ref = box_filter_reference_u8(src_roi, Size(3, 3), Point(-1, -1), true, BORDER_REPLICATE);
-    EXPECT_EQ(max_abs_diff_u8(dst, ref), 0);
+    EXPECT_EQ(max_abs_diff_u8(dst_isolated, ref), 0);
 }
 
 TEST(FilterUpstreamTest, Imgproc_GaussianBlur_borderTypes)
@@ -52,11 +53,14 @@ TEST(FilterUpstreamTest, Imgproc_GaussianBlur_borderTypes)
 
     Mat dst_isolated;
     GaussianBlur(src_roi, dst_isolated, Size(5, 5), 0.0, 0.0, BORDER_REPLICATE | BORDER_ISOLATED);
-    EXPECT_EQ(max_abs_diff_u8(dst, dst_isolated), 0);
+    const Mat whole = gaussian_blur_reference_u8(parent, Size(5, 5), 0, 0, BORDER_REPLICATE);
+    EXPECT_EQ(max_abs_diff_u8(dst, whole(Range(2, 9), Range(1, 10))), 0);
+    const Mat isolated = gaussian_blur_reference_u8(src_roi, Size(5, 5), 0, 0, BORDER_REPLICATE);
+    EXPECT_EQ(max_abs_diff_u8(dst_isolated, isolated), 0);
 
     Mat dst_default;
     GaussianBlur(src_roi, dst_default, Size(5, 5), 0.0, 0.0, BORDER_DEFAULT);
-    const Mat ref_default = gaussian_blur_reference_u8(src_roi, Size(5, 5), 0.0, 0.0, BORDER_DEFAULT);
+    const Mat ref_default = gaussian_blur_reference_u8(parent, Size(5, 5), 0.0, 0.0, BORDER_DEFAULT)(Range(2, 9), Range(1, 10));
     EXPECT_LE(max_abs_diff_u8(dst_default, ref_default), 1);
 }
 

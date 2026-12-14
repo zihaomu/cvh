@@ -23,7 +23,7 @@ TEST(BoxFilterTest, boxfilter_non_contiguous_roi_custom_anchor_and_normalize_off
     Mat actual;
     boxFilter(roi, actual, -1, ksize, anchor, false, BORDER_REFLECT_101);
 
-    const Mat expected = box_filter_reference_u8(roi, ksize, anchor, false, BORDER_REFLECT_101);
+    const Mat expected = box_filter_reference_u8(parent, ksize, anchor, false, BORDER_REFLECT_101)(Range(1, 8), Range(2, 12));
     EXPECT_EQ(max_abs_diff_u8(actual, expected), 0);
 }
 
@@ -68,7 +68,7 @@ TEST(BoxFilterTest, supports_cv32f_boxfilter_roi_and_inplace)
 
     Mat actual;
     boxFilter(roi, actual, -1, Size(5, 3), Point(1, 0), true, BORDER_REFLECT_101);
-    const Mat expected = box_filter_reference_f32(roi, Size(5, 3), Point(1, 0), true, BORDER_REFLECT_101);
+    const Mat expected = box_filter_reference_f32(base, Size(5, 3), Point(1, 0), true, BORDER_REFLECT_101)(Range(1, 8), Range(2, 11));
     EXPECT_LE(max_abs_diff_f32(actual, expected), 1e-5f);
 
     Mat in_place = roi.clone();

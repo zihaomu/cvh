@@ -117,7 +117,8 @@ inline void resize_linear_u8c1_downsample2_opencv_intrin_impl(const Mat& src, Ma
 #endif
 
 template <typename T>
-inline void resize_fallback_impl_typed(const Mat& src, Mat& dst, int interpolation)
+inline void resize_fallback_impl_typed(const Mat& src, Mat& dst, int interpolation,
+                                       double fx = 0, double fy = 0)
 {
     const int src_rows = src.size[0];
     const int src_cols = src.size[1];
@@ -169,12 +170,16 @@ inline void resize_fallback_impl_typed(const Mat& src, Mat& dst, int interpolati
     {
         for (int y = 0; y < dst_rows; ++y)
         {
-            const int sy = std::min(src_rows - 1, (y * src_rows) / dst_rows);
+            const int sy = std::min(src_rows - 1, fy > 0
+                ? static_cast<int>(y * (1.0 / fy))
+                : static_cast<int>((static_cast<int64_t>(y) * src_rows) / dst_rows));
             const T* src_row = reinterpret_cast<const T*>(src_data + static_cast<size_t>(sy) * src_step);
             T* dst_row = reinterpret_cast<T*>(dst_data + static_cast<size_t>(y) * dst_step);
             for (int x = 0; x < dst_cols; ++x)
             {
-                const int sx = std::min(src_cols - 1, (x * src_cols) / dst_cols);
+                const int sx = std::min(src_cols - 1, fx > 0
+                ? static_cast<int>(x * (1.0 / fx))
+                : static_cast<int>((static_cast<int64_t>(x) * src_cols) / dst_cols));
                 const T* src_px = src_row + static_cast<size_t>(sx) * channels;
                 T* dst_px = dst_row + static_cast<size_t>(x) * channels;
                 for (int c = 0; c < channels; ++c)
@@ -186,15 +191,17 @@ inline void resize_fallback_impl_typed(const Mat& src, Mat& dst, int interpolati
         return;
     }
 
-    const float scale_x = static_cast<float>(src_cols) / static_cast<float>(dst_cols);
-    const float scale_y = static_cast<float>(src_rows) / static_cast<float>(dst_rows);
+    const float scale_x = fx > 0 ? static_cast<float>(1.0 / fx)
+                                 : static_cast<float>(src_cols) / dst_cols;
+    const float scale_y = fy > 0 ? static_cast<float>(1.0 / fy)
+                                 : static_cast<float>(src_rows) / dst_rows;
 
     for (int y = 0; y < dst_rows; ++y)
     {
         const float fy_src = (static_cast<float>(y) + 0.5f) * scale_y - 0.5f;
         const int y0 = std::clamp(static_cast<int>(std::floor(fy_src)), 0, src_rows - 1);
         const int y1 = std::min(y0 + 1, src_rows - 1);
-        const float wy = fy_src - static_cast<float>(y0);
+        const float wy = std::max(0.0f, fy_src - static_cast<float>(y0));
 
         const T* src_row0 = reinterpret_cast<const T*>(src_data + static_cast<size_t>(y0) * src_step);
         const T* src_row1 = reinterpret_cast<const T*>(src_data + static_cast<size_t>(y1) * src_step);
@@ -205,7 +212,7 @@ inline void resize_fallback_impl_typed(const Mat& src, Mat& dst, int interpolati
             const float fx_src = (static_cast<float>(x) + 0.5f) * scale_x - 0.5f;
             const int x0 = std::clamp(static_cast<int>(std::floor(fx_src)), 0, src_cols - 1);
             const int x1 = std::min(x0 + 1, src_cols - 1);
-            const float wx = fx_src - static_cast<float>(x0);
+            const float wx = std::max(0.0f, fx_src - static_cast<float>(x0));
 
             const T* p00 = src_row0 + static_cast<size_t>(x0) * channels;
             const T* p01 = src_row0 + static_cast<size_t>(x1) * channels;
@@ -231,6 +238,7 @@ inline void resize_fallback(const Mat& src, Mat& dst, Size dsize, double fx, dou
 
     const int src_rows = src.size[0];
     const int src_cols = src.size[1];
+    const bool implicit_size = dsize.width <= 0 || dsize.height <= 0;
     const int dst_cols = detail::resolve_resize_dim(src_cols, dsize.width, fx);
     const int dst_rows = detail::resolve_resize_dim(src_rows, dsize.height, fy);
     CV_Assert(dst_cols > 0 && dst_rows > 0 && "resize: invalid output size");
@@ -249,7 +257,7 @@ inline void resize_fallback(const Mat& src, Mat& dst, Size dsize, double fx, dou
     }
 
 #if CVH_DETAIL_HAVE_OPENCV_UI
-    if (cpu::opencv_ui_allowed() &&
+    if (!implicit_size && cpu::opencv_ui_allowed() &&
         resize_linear_u8c1_downsample2_opencv_intrin_supported(src, dst_rows, dst_cols, interpolation))
     {
         resize_linear_u8c1_downsample2_opencv_intrin_impl(src, dst);
@@ -262,11 +270,11 @@ inline void resize_fallback(const Mat& src, Mat& dst, Size dsize, double fx, dou
 
     if (src_depth == CV_8U)
     {
-        resize_fallback_impl_typed<uchar>(src, dst, interpolation);
+        resize_fallback_impl_typed<uchar>(src, dst, interpolation, implicit_size ? fx : 0, implicit_size ? fy : 0);
         return;
     }
 
-    resize_fallback_impl_typed<float>(src, dst, interpolation);
+    resize_fallback_impl_typed<float>(src, dst, interpolation, implicit_size ? fx : 0, implicit_size ? fy : 0);
 }
 
 }  // namespace detail

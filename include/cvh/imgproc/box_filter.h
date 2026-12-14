@@ -156,6 +156,16 @@ inline void boxFilter(const Mat& src,
                       bool normalize = true,
                       int borderType = BORDER_DEFAULT)
 {
+    if (src.extrInfo && !(borderType & BORDER_ISOLATED) && !src.empty() &&
+        ksize.width > 0 && ksize.height > 0)
+    {
+        const int rx = anchor.x < 0 ? ksize.width / 2 : ksize.width - 1;
+        const int ry = anchor.y < 0 ? ksize.height / 2 : ksize.height - 1;
+        detail::filter_parent_roi(src, dst, rx, ry, [&](const Mat& view, Mat& output) {
+            detail::boxFilter_fast_impl(view, output, ddepth, ksize, anchor, normalize, borderType);
+        });
+        return;
+    }
     detail::boxFilter_fast_impl(src, dst, ddepth, ksize, anchor, normalize, borderType);
 }
 

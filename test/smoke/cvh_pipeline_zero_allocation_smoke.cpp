@@ -6,6 +6,9 @@
 #include <cstdlib>
 #include <iostream>
 #include <new>
+#if defined(_MSC_VER)
+#include <malloc.h>
+#endif
 
 namespace {
 
@@ -18,6 +21,15 @@ void recordAllocation()
     {
         g_allocation_count.fetch_add(1, std::memory_order_relaxed);
     }
+}
+
+void freeAligned(void* pointer) noexcept
+{
+#if defined(_MSC_VER)
+    _aligned_free(pointer);
+#else
+    std::free(pointer);
+#endif
 }
 
 }  // namespace
@@ -43,8 +55,13 @@ void* operator new(std::size_t size, std::align_val_t alignment)
     void* pointer = nullptr;
     const std::size_t alignment_value =
         static_cast<std::size_t>(alignment);
+#if defined(_MSC_VER)
+    pointer = _aligned_malloc(size == 0 ? 1 : size, alignment_value);
+    if (!pointer)
+#else
     if (posix_memalign(
             &pointer, alignment_value, size == 0 ? 1 : size) != 0)
+#endif
     {
         throw std::bad_alloc();
     }
@@ -116,26 +133,26 @@ void operator delete[](void* pointer, std::size_t) noexcept
 
 void operator delete(void* pointer, std::align_val_t) noexcept
 {
-    std::free(pointer);
+    freeAligned(pointer);
 }
 
 void operator delete[](void* pointer, std::align_val_t) noexcept
 {
-    std::free(pointer);
+    freeAligned(pointer);
 }
 
 void operator delete(void* pointer,
                      std::size_t,
                      std::align_val_t) noexcept
 {
-    std::free(pointer);
+    freeAligned(pointer);
 }
 
 void operator delete[](void* pointer,
                        std::size_t,
                        std::align_val_t) noexcept
 {
-    std::free(pointer);
+    freeAligned(pointer);
 }
 
 void operator delete(void* pointer, const std::nothrow_t&) noexcept
@@ -152,14 +169,14 @@ void operator delete(void* pointer,
                      std::align_val_t,
                      const std::nothrow_t&) noexcept
 {
-    std::free(pointer);
+    freeAligned(pointer);
 }
 
 void operator delete[](void* pointer,
                        std::align_val_t,
                        const std::nothrow_t&) noexcept
 {
-    std::free(pointer);
+    freeAligned(pointer);
 }
 
 int main()

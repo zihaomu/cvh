@@ -285,3 +285,19 @@ TEST(ResizeTest, linear_replicates_top_left_edges)
     for (std::size_t i = 0; i < sizeof(expected); ++i)
         EXPECT_EQ(dst.data[i], expected[i]) << i;
 }
+
+TEST(ResizeTest, implicit_scale_preserves_sampling_and_checks_size)
+{
+    Mat src({5, 5}, CV_8UC1), dst;
+    for (int i = 0; i < 25; ++i)
+        src.data[i] = static_cast<uchar>(i);
+    resize(src, dst, Size(), 0.5, 0.5, INTER_NEAREST);
+    ASSERT_EQ(dst.size[0], 2);
+    ASSERT_EQ(dst.size[1], 2);
+    EXPECT_EQ(dst.data[3], 12);
+    resize(src, dst, Size(), 0.7, 0.5, INTER_NEAREST);
+    ASSERT_EQ(dst.size[1], 4);
+    EXPECT_EQ(dst.data[3], 4);
+    EXPECT_THROW(resize(src, dst, Size(), 0.01, 1.0), Exception);
+    EXPECT_THROW(resize(src, dst, Size(), -1.0, 1.0), Exception);
+}

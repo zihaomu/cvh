@@ -799,8 +799,8 @@ std::vector<float> independentReference(
                             spec.input_height - 1);
                         const int x1 = std::min(x0 + 1, spec.input_width - 1);
                         const int y1 = std::min(y0 + 1, spec.input_height - 1);
-                        const float wx = source_x - static_cast<float>(x0);
-                        const float wy = source_y - static_cast<float>(y0);
+                        const float wx = std::max(source_x, 0.0f) - static_cast<float>(x0);
+                        const float wy = std::max(source_y, 0.0f) - static_cast<float>(y0);
                         const auto value = [&](int sx, int sy) {
                             return static_cast<float>(input[
                                 static_cast<std::size_t>(sy) *

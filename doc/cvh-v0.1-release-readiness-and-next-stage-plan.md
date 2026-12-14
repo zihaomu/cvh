@@ -4,8 +4,9 @@ Updated: 2026-08-06
 
 Current baseline: `cbd5076` (`release: align support scope and auto dispatch reporting`)
 
-Current stage: P7.1 is complete. P7.2 user onboarding and release packaging is
-the next product milestone.
+Current stage: P7.2 and P7.3 in progress under the
+[P8 execution plan](cvh-v0.1-p8-correctness-and-release-plan.md).
+The candidate is for branch CI only. Release publication is on hold.
 
 ## 1. Purpose
 

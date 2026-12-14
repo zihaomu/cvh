@@ -428,7 +428,7 @@ inline void prepareResizeTables(PipelinePlannedStage& stage)
         stage.x1[static_cast<std::size_t>(x)] =
             std::min(x0 + 1, source.width - 1);
         stage.wx[static_cast<std::size_t>(x)] =
-            source_x - static_cast<float>(x0);
+            std::max(0.0f, source_x - static_cast<float>(x0));
     }
 
     for (int y = 0; y < target_height; ++y)
@@ -443,7 +443,7 @@ inline void prepareResizeTables(PipelinePlannedStage& stage)
         stage.y1[static_cast<std::size_t>(y)] =
             std::min(y0 + 1, source.height - 1);
         stage.wy[static_cast<std::size_t>(y)] =
-            source_y - static_cast<float>(y0);
+            std::max(0.0f, source_y - static_cast<float>(y0));
     }
 }
 

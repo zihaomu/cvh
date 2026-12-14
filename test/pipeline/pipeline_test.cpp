@@ -245,7 +245,7 @@ std::vector<float> referenceYuvModelInput(
             : std::min(y0 + 1, source.descriptor.height - 1);
         const float weight_y = nearest
             ? 0.0f
-            : mapped_y - static_cast<float>(y0);
+            : std::max(mapped_y, 0.0f) - static_cast<float>(y0);
         for (int x = 0; x < target_width; ++x)
         {
             const float mapped_x =
@@ -264,7 +264,7 @@ std::vector<float> referenceYuvModelInput(
                 : std::min(x0 + 1, source.descriptor.width - 1);
             const float weight_x = nearest
                 ? 0.0f
-                : mapped_x - static_cast<float>(x0);
+                : std::max(mapped_x, 0.0f) - static_cast<float>(x0);
             const std::array<uchar, 3> pixel00 =
                 referenceYuvToRgb(source, x0, y0);
             const std::array<uchar, 3> pixel01 = nearest
@@ -1658,8 +1658,14 @@ TEST(PipelineDispatchTest, linear_exact3_fma_boundary_uses_fused_rounding)
                     static_cast<std::size_t>(channel) *
                         kOutputHeight * kOutputWidth +
                     x;
-                EXPECT_FLOAT_EQ(values[index], 0.0f)
-                    << "channel=" << channel << " x=" << x;
+                // Clamp the first row, then check the 2.5 and 6.5 ties
+                // on the two interior rows including the vector tail.
+                const float expected[] = {2, 3, 5, 7, 7};
+                for (int y = 0; y < kOutputHeight; ++y)
+                {
+                    EXPECT_FLOAT_EQ(values[index + y * kOutputWidth], expected[y])
+                        << "channel=" << channel << " x=" << x << " y=" << y;
+                }
             }
         }
     }
@@ -1842,7 +1848,7 @@ TEST(PipelineDispatchTest,
 }
 
 TEST(PipelineDispatchTest,
-     linear_exact2_negative_weight_saturates_like_scalar)
+     linear_exact2_replicates_extreme_edge_values)
 {
     constexpr int kInputWidth = 32;
     constexpr int kOutputWidth = 16;
@@ -1980,8 +1986,14 @@ TEST(PipelineDispatchTest,
                                   kOutputWidth +
                               x
                         : static_cast<std::size_t>(x) * 3 + channel;
-                    EXPECT_FLOAT_EQ(values[index], 0.0f)
-                        << "channel=" << channel << " x=" << x;
+                    // Clamp the first row, then check the 2.5 and 6.5 ties
+                    // on the two interior rows including the vector tail.
+                    const float expected[] = {2, 3, 5, 7, 7};
+                    for (int y = 0; y < kOutputHeight; ++y)
+                    {
+                        EXPECT_FLOAT_EQ(values[index + y * (layout == cvh::Layout::NCHW ? kOutputWidth : kOutputWidth * 3)], expected[y])
+                            << "channel=" << channel << " x=" << x << " y=" << y;
+                    }
                 }
             }
         }
