@@ -160,8 +160,8 @@ run_suite() {
   local report_md="${RUN_DIR}/${suite}_report.md"
   local summary_json="${RUN_DIR}/${suite}_summary.json"
 
-  cmake --build "${BASELINE_BUILD}" --target "${target}" -j >/dev/null
-  cmake --build "${CURRENT_BUILD}" --target "${target}" -j >/dev/null
+  cmake --build "${BASELINE_BUILD}" --target "${target}" --parallel 2 >/dev/null
+  cmake --build "${CURRENT_BUILD}" --target "${target}" --parallel 2 >/dev/null
 
   local -a args=(--profile "${BENCH_PROFILE}")
   if [[ -n "${WARMUP}" ]]; then args+=(--warmup "${WARMUP}"); fi
@@ -176,9 +176,13 @@ run_suite() {
     --current "${current_csv}" \
     --output-md "${report_md}" \
     --output-json "${summary_json}" \
-    --max-slowdown "${MAX_SLOWDOWN}"
+    --max-slowdown "${MAX_SLOWDOWN}" || {
+      local gate=$?
+      if (( gate > overall_status )); then overall_status=$gate; fi
+    }
 }
 
+overall_status=0
 echo "header_regression: baseline=${BASELINE_REF} (${BASELINE_COMMIT}) current=${CURRENT_LABEL} suite=${SUITE} profile=${BENCH_PROFILE}"
 configure_build "${BASELINE_WORKTREE}" "${BASELINE_BUILD}"
 configure_build "${ROOT_DIR}" "${CURRENT_BUILD}"
@@ -207,3 +211,4 @@ cat > "${RUN_DIR}/meta.json" <<META
 META
 
 echo "header_regression_done: output_dir=${RUN_DIR}"
+exit "$overall_status"

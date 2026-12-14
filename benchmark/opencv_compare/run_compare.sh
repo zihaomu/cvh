@@ -443,7 +443,7 @@ cmake -S "${ROOT_DIR}" -B "${BUILD_DIR}" \
   -DCVH_ENABLE_OPENCV_COMPARE=ON \
   -DOpenCV_DIR="${OPENCV_CONFIG_DIR}"
 
-cmake --build "${BUILD_DIR}" --target cvh_benchmark_opencv_compare -j
+cmake --build "${BUILD_DIR}" --target cvh_benchmark_opencv_compare --parallel 2
 
 TMP_OUTPUT_CSVS=()
 for impl in "${REQUESTED_IMPLS[@]-}"; do

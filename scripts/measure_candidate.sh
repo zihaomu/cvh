@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# Run from a clean checkout with a separately built, pinned OpenCV core/imgproc.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+: "${CVH_OPENCV_DIR:?Set CVH_OPENCV_DIR to the reference checkout}"
+: "${1:?Usage: measure_candidate.sh baseline-commit ignored-output-dir}"
+out="${2:?Supply a new output directory}"
+ref=$(git rev-parse "$1^{commit}")
+build="${CVH_COMPARE_BUILD_DIR:-build-perf-candidate}"
+upstream="$CVH_OPENCV_DIR/build-slim"
+if [[ -n "$(git status --porcelain)" || -e "$out" ]]; then
+    echo 'Use a clean source revision and a new evidence directory.' >&2
+    exit 2
+fi
+mkdir -p "$out"
+export CVH_COMPARE_BUILD_DIR="$build" CVH_COMPARE_SKIP_OPENCV_SETUP=1
+export CVH_COMPARE_BUILD_OPENCV=0 CVH_COMPARE_THREADS=1 OMP_NUM_THREADS=1
+export OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
+export CVH_BENCHMARK_CVH_COMMIT="$(git rev-parse HEAD)"
+export CVH_BENCHMARK_OPENCV_COMMIT="$(git -C "$CVH_OPENCV_DIR" rev-parse HEAD)"
+export CVH_BENCHMARK_CVH_DIRTY=false CVH_BENCHMARK_OPENCV_DIRTY=false
+if [[ -n "$(git -C "$CVH_OPENCV_DIR" status --porcelain)" ]]; then
+    export CVH_BENCHMARK_OPENCV_DIRTY=true
+fi
+export CVH_BENCHMARK_OPENCV_SOURCE=opencv/opencv CVH_BENCHMARK_OPENCV_BUILD_DIR=build-slim
+export CVH_BENCHMARK_CMAKE_OPTIONS='Release CVH_ENABLE_OPTIMIZATION=ON CVH_BUILD_BENCHMARKS=ON CVH_ENABLE_OPENCV_COMPARE=ON CVH_BUILD_TESTS=OFF'
+export CVH_BENCHMARK_NUMERIC_CONTRACT=pipeline-normalize-exact-divide
+if [[ $(uname -s) == Darwin ]]; then
+    cpu=$(sysctl -n machdep.cpu.brand_string)
+else
+    cpu=$(awk -F ': ' '/model name/ {print $2; exit}' /proc/cpuinfo)
+fi
+export CVH_BENCHMARK_CPU_MODEL="$cpu"
+digest() { shasum -a 256 | awk '{print "sha256:"$1}'; }
+export CVH_BENCHMARK_CVH_SOURCE_STATE="$(git ls-files -s | digest)"
+export CVH_BENCHMARK_OPENCV_SOURCE_STATE="$({ git -C "$CVH_OPENCV_DIR" ls-files -s; git -C "$CVH_OPENCV_DIR" diff --binary; } | digest)"
+export CVH_BENCHMARK_OPENCV_BUILD_STATE="$(cat "$upstream"/CMakeCache.txt "$upstream"/lib/libopencv_{core,imgproc}.a | digest)"
+export CVH_BENCHMARK_MANIFEST_STATE="$(digest < benchmark/pipeline_model_input_cases.csv)"
+{
+    echo "baseline=$ref"
+    env | grep '^CVH_BENCHMARK_' | sort
+    uname -srm
+    c++ --version
+    cmake --version
+} > "$out/environment.txt"
+# The internal runner returns 1 for regressions. Preserve the result while
+# continuing through both suites and every diagnostic.
+status=0
+benchmark/internal/run_header_regression.sh --baseline-ref "$ref" --suite all \
+    --profile stable --warmup 2 --iters 20 --repeats 5 \
+    --keep-worktree --output-dir "$out/internal" || status=$?
+if (( status > 1 )); then exit "$status"; fi
+test -s "$out"/internal/*/meta.json
+echo "internal gate=$status" >> "$out/environment.txt"
+for mode in auto ui scalar; do
+    CVH_COMPARE_OUTPUT_MD="$out/$mode.en.md" CVH_COMPARE_OUTPUT_META="$out/$mode.meta.json" \
+        benchmark/opencv_compare/run_compare.sh --profile full --impls "$mode" \
+            --warmup 2 --iters 10 --repeats 5 --output "$out/$mode.csv"
+done
+cmake --build "$build" --target cvh_benchmark_pipeline_compare --parallel 2
+bin="$build/cvh_benchmark_pipeline_compare"
+export CVH_BENCHMARK_BINARY_STATE="$(digest < "$bin")"
+for n in 1 2 3; do
+    command=("$bin" --profile stable --cache-mode both --warmup 20 --iters 50
+             --repeats 15 --threads 1 --session "$n" --ring-mib 64 --output "$out/pipeline-$n.csv")
+    CVH_BENCHMARK_COMMAND="${command[*]}" "${command[@]}"
+done
+python3 scripts/report_pipeline_proof.py "$out"/pipeline-{1,2,3}.csv \
+    --output-csv "$out/pipeline-aggregate.csv" --output-md "$out/pipeline.en.md"

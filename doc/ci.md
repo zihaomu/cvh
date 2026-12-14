@@ -1,6 +1,6 @@
 # Continuous Integration
 
-Updated: 2026-08-06
+Updated 2026-12-14
 
 ## 1. Scope
 
@@ -127,11 +127,25 @@ Only the stable required correctness check should block normal merges. The
 OpenCV comparison and scheduled x86 workflow are additional evidence and must
 not leave pull requests waiting for an event that does not run on every commit.
 
-## 6. Platform Gaps
+## 6. Platform coverage
 
-The current required workflow runs on Ubuntu. Continuous macOS ARM64 and
-Windows MSVC gates remain P7.3 release-readiness work. Local Apple ARM or
-cross-compilation results do not replace those hosted gates.
+The main workflow runs GCC on Ubuntu, Clang with C++20 on Ubuntu,
+AppleClang on macOS 15 ARM64, and MSVC on Windows x64. The latter three
+build an installed CMake consumer and the optional GUI preview, then run
+the headless examples. GCC checks installation, direct inclusion and a
+commit-pinned FetchContent checkout. CTest XML is retained per platform.
+CMake reports when the x86 smoke target is compile-only. Inspect the runtime
+dispatch assertions before attributing execution to an ISA.
+
+The same workflow runs the existing x86-64-v3 sanitizer script and builds
+the pinned upstream core and imgproc for separate optimized and scalar
+differential runs. Only the comparison targets link those libraries.
+
+For candidate evidence dispatch CI Compare On Demand with
+`release_candidate=true`. The dedicated runner records both internal suites,
+all three comparison modes and three independent Pipeline sessions. Inspect
+the internal gate summaries and stability classification even on a successful
+measurement job.
 
 ## 7. Maintenance Rules
 

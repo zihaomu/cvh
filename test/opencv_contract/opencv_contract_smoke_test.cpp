@@ -419,6 +419,47 @@ TEST(OpenCVContractSmoke_TEST, roi_parent_and_isolated_filters)
     }
 }
 
+TEST(OpenCVContractSmoke_TEST, gaussian_half_integer_rounding)
+{
+    using cvh_test_opencv_contract::RoiFilter;
+    Mat parent({5, 5}, CV_8UC1);
+    parent = 0;
+    parent.data[12] = 2;
+    for (int border : {int(BORDER_REPLICATE), BORDER_REPLICATE | BORDER_ISOLATED})
+    {
+        Mat dst;
+        GaussianBlur(parent(Range(1, 4), Range(1, 4)), dst, Size(3, 3), 0, 0, border);
+        EXPECT_TRUE(validate_roi_filter(RoiFilter::GaussianTie, 1, 1, border, dst.data, dst.total()))
+            << "border=" << border << " center=" << int(dst.data[4]);
+    }
+}
+
+TEST(OpenCVContractSmoke_TEST, padded_morphology_and_yuv)
+{
+    using cvh_test_opencv_contract::PaddedOp;
+    for (auto mode : {cpu::DispatchMode::Auto, cpu::DispatchMode::ScalarOnly,
+                      cpu::DispatchMode::OpenCVUIOnly, cpu::DispatchMode::NeonOnly,
+                      cpu::DispatchMode::Avx2Only})
+    for (auto op : {PaddedOp::Erode, PaddedOp::Dilate, PaddedOp::Nv12, PaddedOp::Nv21})
+    {
+        cvh::test::DispatchModeGuard guard(mode);
+        const bool yuv = op == PaddedOp::Nv12 || op == PaddedOp::Nv21;
+        Mat storage({yuv ? 12 : 9, 40}, CV_8UC1), dst;
+        for (size_t i = 0; i < storage.total(); ++i)
+            storage.data[i] = static_cast<uchar>(i * 37 + 11);
+        const Mat src = storage.colRange(1, yuv ? 35 : 36);
+        cpu::reset_last_dispatch_tag();
+        if (yuv)
+            cvtColor(src, dst, op == PaddedOp::Nv12 ? COLOR_YUV2BGR_NV12 : COLOR_YUV2BGR_NV21);
+        else if (op == PaddedOp::Erode)
+            erode(src, dst, Mat(), Point(-1, -1), 1, BORDER_REPLICATE | BORDER_ISOLATED);
+        else
+            dilate(src, dst, Mat(), Point(-1, -1), 1, BORDER_REPLICATE | BORDER_ISOLATED);
+        EXPECT_TRUE(validate_padded_image(op, dst.data, dst.total() * dst.elemSize()))
+            << "op=" << int(op) << " mode=" << int(mode) << " dispatch=" << int(cpu::last_dispatch_tag());
+    }
+}
+
 TEST(OpenCVContractSmoke_TEST, imgproc_resize_linear_u8_matches_upstream)
 {
     constexpr int src_rows = 7;

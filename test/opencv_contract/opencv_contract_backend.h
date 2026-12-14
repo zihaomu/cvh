@@ -383,7 +383,9 @@ bool validate_imgproc_geometry_sampling(
     const void* actual_data,
     std::size_t actual_bytes);
 
-enum class RoiFilter { Pad, Box, Gaussian };
+enum class RoiFilter { Pad, Box, Gaussian, GaussianTie };
+enum class PaddedOp { Erode, Dilate, Nv12, Nv21 };
+bool validate_padded_image(PaddedOp op, const void* actual, std::size_t bytes);
 
 bool validate_roi_filter(RoiFilter op, int top, int left, int border,
                          const void* actual, std::size_t bytes);

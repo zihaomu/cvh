@@ -20,12 +20,14 @@ int max_abs_diff_u8(const Mat& a, const Mat& b)
         return 255;
     }
 
-    const size_t count = a.total() * static_cast<size_t>(a.channels());
+    const size_t count = static_cast<size_t>(a.size[1]) * a.channels();
     int max_diff = 0;
-    for (size_t i = 0; i < count; ++i)
+    for (int y = 0; y < a.size[0]; ++y)
     {
-        const int diff = std::abs(static_cast<int>(a.data[i]) - static_cast<int>(b.data[i]));
-        max_diff = std::max(max_diff, diff);
+        const auto* pa = reinterpret_cast<const uchar*>(a.data + y * a.step(0));
+        const auto* pb = reinterpret_cast<const uchar*>(b.data + y * b.step(0));
+        for (size_t i = 0; i < count; ++i)
+            max_diff = std::max(max_diff, std::abs(pa[i] - pb[i]));
     }
     return max_diff;
 }
@@ -37,14 +39,14 @@ float max_abs_diff_f32(const Mat& a, const Mat& b)
         return 1e9f;
     }
     CV_Assert(a.depth() == CV_32F);
-    const size_t count = a.total() * static_cast<size_t>(a.channels());
-    const float* pa = reinterpret_cast<const float*>(a.data);
-    const float* pb = reinterpret_cast<const float*>(b.data);
-    float max_diff = 0.0f;
-    for (size_t i = 0; i < count; ++i)
+    const size_t count = static_cast<size_t>(a.size[1]) * a.channels();
+    float max_diff = 0;
+    for (int y = 0; y < a.size[0]; ++y)
     {
-        const float diff = std::fabs(pa[i] - pb[i]);
-        max_diff = std::max(max_diff, diff);
+        const auto* pa = reinterpret_cast<const float*>(a.data + y * a.step(0));
+        const auto* pb = reinterpret_cast<const float*>(b.data + y * b.step(0));
+        for (size_t i = 0; i < count; ++i)
+            max_diff = std::max(max_diff, std::abs(pa[i] - pb[i]));
     }
     return max_diff;
 }

@@ -1402,12 +1402,34 @@ bool validate_imgproc_pyramid_color_u8(ImgprocPyramidColorOpId op,
         expected, actual_data, actual_bytes, tolerance);
 }
 
+bool validate_padded_image(PaddedOp op, const void* actual, std::size_t bytes)
+{
+    const bool yuv = op == PaddedOp::Nv12 || op == PaddedOp::Nv21;
+    cv::Mat storage(yuv ? 12 : 9, 40, CV_8UC1);
+    for (int i = 0; i < storage.rows * storage.cols; ++i)
+        storage.data[i] = static_cast<unsigned char>(i * 37 + 11);
+    const cv::Mat src = storage.colRange(1, yuv ? 35 : 36);
+    cv::Mat expected;
+    if (yuv)
+        cv::cvtColor(src, expected, op == PaddedOp::Nv12 ? cv::COLOR_YUV2BGR_NV12 : cv::COLOR_YUV2BGR_NV21);
+    else if (op == PaddedOp::Erode)
+        cv::erode(src, expected, cv::Mat(), cv::Point(-1, -1), 1, cv::BORDER_REPLICATE | cv::BORDER_ISOLATED);
+    else
+        cv::dilate(src, expected, cv::Mat(), cv::Point(-1, -1), 1, cv::BORDER_REPLICATE | cv::BORDER_ISOLATED);
+    return matches_bytes(expected, actual, bytes, 0);
+}
+
 bool validate_roi_filter(RoiFilter op, int top, int left, int border,
                          const void* actual, std::size_t bytes)
 {
     cv::Mat parent(5, 5, CV_8UC1);
     for (int i = 0; i < 25; ++i)
         parent.data[i] = static_cast<unsigned char>(i);
+    if (op == RoiFilter::GaussianTie)
+    {
+        parent.setTo(0);
+        parent.data[12] = 2;
+    }
     const cv::Mat roi = parent(cv::Rect(left, top, 3, 3));
     cv::Mat expected;
     if (op == RoiFilter::Pad)

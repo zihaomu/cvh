@@ -28,6 +28,19 @@ jobs:
           CVH_CI_PARALLEL: "2"
         run: ./scripts/ci_headers_all.sh
 
+      - name: Check direct include and pinned FetchContent from an external directory
+        run: |
+          cp -R examples "$RUNNER_TEMP/consumer"
+          for mode in direct fetch; do
+            arg="-DCVH_SOURCE=$PWD"
+            if [[ $mode == fetch ]]; then
+              arg="-DCVH_REVISION=$GITHUB_SHA"
+              export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="url.file://$PWD.insteadOf" GIT_CONFIG_VALUE_0=https://github.com/zihaomu/cvh.git
+            fi
+            cmake -S "$RUNNER_TEMP/consumer" -B "build-$mode" "$arg" -DCMAKE_BUILD_TYPE=Release -DCVH_ENABLE_OPTIMIZATION=OFF
+            cmake --build "build-$mode" --parallel 2
+            ctest --test-dir "build-$mode" --no-tests=error --output-on-failure
+          done
       - name: Upload machine-readable test reports
         if: always()
         uses: actions/upload-artifact@v7
@@ -37,7 +50,7 @@ jobs:
           if-no-files-found: warn
 
   platforms:
-    name: ${{ matrix.toolchain }} C++${{ matrix.standard }}
+    name: ${{ matrix.os }} ${{ matrix.toolchain }} C++${{ matrix.standard }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 65
     strategy:
@@ -59,11 +72,17 @@ jobs:
         run: ctest --test-dir build-platform -C Release --no-tests=error --output-on-failure --output-junit ctest.xml
       - name: Install public interface
         run: cmake --install build-platform --config Release --prefix "${{ runner.temp }}/cvh-install"
+      - name: Configure installed examples
+        run: cmake -S examples -B build-consumer -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_STANDARD=${{ matrix.standard }} -DCVH_EXAMPLE_GUI=ON "-DCMAKE_PREFIX_PATH=${{ runner.temp }}/cvh-install"
+      - run: cmake --build build-consumer --config Release --parallel 2
+      - run: ctest --test-dir build-consumer -C Release --no-tests=error --output-on-failure --output-junit examples.xml
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: platform-${{ matrix.os }}-${{ matrix.standard }}
-          path: build-platform/ctest.xml
+          path: |
+            build-platform/ctest.xml
+            build-consumer/examples.xml
 
   x86:
     name: GCC x86-64-v3 and sanitizers
@@ -81,7 +100,7 @@ jobs:
   contract:
     name: Upstream differential and scalar smoke
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 75
     env:
       OPENCV_COMMIT: d48bf69f65444a13f8a34b8982b083c1b78fa0e8
     steps:
