@@ -383,6 +383,14 @@ bool validate_imgproc_geometry_sampling(
     const void* actual_data,
     std::size_t actual_bytes);
 
+enum class RoiFilter { Pad, Box, Gaussian };
+
+bool validate_roi_filter(RoiFilter op, int top, int left, int border,
+                         const void* actual, std::size_t bytes);
+
+bool validate_resize_scale(double fx, double fy, int method, int rows, int cols,
+                           const void* actual, std::size_t bytes);
+
 bool validate_imgproc_resize_linear_u8(int src_rows,
                                        int src_cols,
                                        int dst_rows,

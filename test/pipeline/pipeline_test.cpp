@@ -3929,3 +3929,16 @@ TEST(PipelineBorrowedViewTest, immutable_plan_runs_concurrently_with_separate_wo
         EXPECT_FLOAT_EQ(first_output[index], second_output[index]);
     }
 }
+
+TEST(PipelineResizeTest, linear_replicates_top_left_edges)
+{
+    cvh::Mat src({2, 2}, CV_8UC1), dst;
+    src = 180;
+    src.data[0] = 100;
+    cvh::pipe(src, dst).resize(4, 4).run();
+    const uchar expected[] = {100,120,160,180, 120,135,165,180,
+                              160,165,175,180, 180,180,180,180};
+    ASSERT_EQ(dst.total(), sizeof(expected));
+    for (std::size_t i = 0; i < sizeof(expected); ++i)
+        EXPECT_EQ(dst.data[i], expected[i]) << i;
+}

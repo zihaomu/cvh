@@ -272,3 +272,16 @@ TEST(ResizeTest, cv32f_non_contiguous_roi_matches_reference)
     ASSERT_EQ(actual.size[1], expected.size[1]);
     EXPECT_LE(max_abs_diff_f32(actual, expected), 1e-5f);
 }
+
+TEST(ResizeTest, linear_replicates_top_left_edges)
+{
+    cvh::Mat src({2, 2}, CV_8UC1), dst;
+    src = 180;
+    src.data[0] = 100;
+    cvh::resize(src, dst, cvh::Size(4, 4), 0, 0, cvh::INTER_LINEAR);
+    const uchar expected[] = {100,120,160,180, 120,135,165,180,
+                              160,165,175,180, 180,180,180,180};
+    ASSERT_EQ(dst.total(), sizeof(expected));
+    for (std::size_t i = 0; i < sizeof(expected); ++i)
+        EXPECT_EQ(dst.data[i], expected[i]) << i;
+}

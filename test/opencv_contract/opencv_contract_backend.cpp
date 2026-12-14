@@ -1402,6 +1402,40 @@ bool validate_imgproc_pyramid_color_u8(ImgprocPyramidColorOpId op,
         expected, actual_data, actual_bytes, tolerance);
 }
 
+bool validate_roi_filter(RoiFilter op, int top, int left, int border,
+                         const void* actual, std::size_t bytes)
+{
+    cv::Mat parent(5, 5, CV_8UC1);
+    for (int i = 0; i < 25; ++i)
+        parent.data[i] = static_cast<unsigned char>(i);
+    const cv::Mat roi = parent(cv::Rect(left, top, 3, 3));
+    cv::Mat expected;
+    if (op == RoiFilter::Pad)
+        cv::copyMakeBorder(roi, expected, 1, 1, 1, 1, border);
+    else if (op == RoiFilter::Box)
+        cv::boxFilter(roi, expected, -1, cv::Size(3, 3), cv::Point(-1, -1), true, border);
+    else
+        cv::GaussianBlur(roi, expected, cv::Size(3, 3), 0, 0, border);
+    return matches_bytes(expected, actual, bytes, 0);
+}
+
+bool validate_resize_scale(double fx, double fy, int method, int rows, int cols,
+                           const void* actual, std::size_t bytes)
+{
+    cv::Mat src(5, 5, CV_8UC1), expected;
+    fill_u8(src, 123u);
+    try
+    {
+        cv::resize(src, expected, cv::Size(), fx, fy, method);
+    }
+    catch (const cv::Exception&)
+    {
+        return actual == nullptr;
+    }
+    return expected.rows == rows && expected.cols == cols &&
+           matches_bytes(expected, actual, bytes, method == cv::INTER_LINEAR ? 1 : 0);
+}
+
 bool validate_imgproc_resize_linear_u8(int src_rows,
                                        int src_cols,
                                        int dst_rows,
