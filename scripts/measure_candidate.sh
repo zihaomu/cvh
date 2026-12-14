@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 : "${CVH_OPENCV_DIR:?Set CVH_OPENCV_DIR to the reference checkout}"
-: "${1:?Usage: measure_candidate.sh baseline-commit ignored-output-dir}"
+: "${1:?Usage: measure_candidate.sh baseline-commit ignored-output-dir [--pipeline-only]}"
 out="${2:?Supply a new output directory}"
 ref=$(git rev-parse "$1^{commit}")
 build="${CVH_COMPARE_BUILD_DIR:-build-perf-candidate}"
@@ -43,41 +43,50 @@ export CVH_BENCHMARK_MANIFEST_STATE="$(digest < benchmark/pipeline_model_input_c
     c++ --version
     cmake --version
 } > "$out/environment.txt"
-# The internal runner returns 1 for regressions. Preserve the result while
-# continuing through both suites and every diagnostic.
-status=0
-benchmark/internal/run_header_regression.sh --baseline-ref "$ref" --suite all \
-    --profile stable --warmup 2 --iters 20 --repeats 5 \
-    --keep-worktree --output-dir "$out/internal" || status=$?
-if (( status > 1 )); then exit "$status"; fi
-test -s "$out"/internal/*/meta.json
-echo "internal gate=$status" >> "$out/environment.txt"
-# Reuse the two Release binaries. Alternate execution order and retain the
-# original gate for each pair, including noisy runs and changed checksums.
-internal=("$out"/internal/*)
-for session in 2 3; do
-    order=(current baseline)
-    if [[ $session == 3 ]]; then order=(baseline current); fi
-    for suite in core_mat imgproc; do
-        prefix="$internal/${suite}_s$session"
-        for side in "${order[@]}"; do
-            "$internal/build-$side/cvh_benchmark_${suite}_header" --profile stable \
-                --warmup 2 --iters 20 --repeats 5 --output "${prefix}_$side.csv" >/dev/null
+if [[ "${3:-}" == --pipeline-only ]]; then
+    cmake -S . -B "$build" -DCMAKE_BUILD_TYPE=Release -DCVH_ENABLE_OPTIMIZATION=ON \
+        -DCVH_BUILD_BENCHMARKS=ON -DCVH_BUILD_TESTS=OFF -DCVH_ENABLE_OPENCV_COMPARE=ON \
+        -DOpenCV_DIR="$upstream"
+elif [[ -z "${3:-}" ]]; then
+    # The internal runner returns 1 for regressions. Preserve the result while
+    # continuing through both suites and every diagnostic.
+    status=0
+    benchmark/internal/run_header_regression.sh --baseline-ref "$ref" --suite all \
+        --profile stable --warmup 2 --iters 20 --repeats 5 \
+        --keep-worktree --output-dir "$out/internal" || status=$?
+    if (( status > 1 )); then exit "$status"; fi
+    test -s "$out"/internal/*/meta.json
+    echo "internal gate=$status" >> "$out/environment.txt"
+    # Reuse the two Release binaries. Alternate execution order and retain the
+    # original gate for each pair, including noisy runs and changed checksums.
+    internal=("$out"/internal/*)
+    for session in 2 3; do
+        order=(current baseline)
+        if [[ $session == 3 ]]; then order=(baseline current); fi
+        for suite in core_mat imgproc; do
+            prefix="$internal/${suite}_s$session"
+            for side in "${order[@]}"; do
+                "$internal/build-$side/cvh_benchmark_${suite}_header" --profile stable \
+                    --warmup 2 --iters 20 --repeats 5 --output "${prefix}_$side.csv" >/dev/null
+            done
+            status=0
+            python3 benchmark/common/benchmark_report.py internal --suite "$suite" \
+                --baseline "${prefix}_baseline.csv" --current "${prefix}_current.csv" \
+                --output-md "${prefix}_report.md" --output-json "${prefix}_summary.json" \
+                --max-slowdown 0.08 || status=$?
+            if (( status > 1 )); then exit "$status"; fi
+            echo "$suite session $session gate=$status" >> "$out/environment.txt"
         done
-        status=0
-        python3 benchmark/common/benchmark_report.py internal --suite "$suite" \
-            --baseline "${prefix}_baseline.csv" --current "${prefix}_current.csv" \
-            --output-md "${prefix}_report.md" --output-json "${prefix}_summary.json" \
-            --max-slowdown 0.08 || status=$?
-        if (( status > 1 )); then exit "$status"; fi
-        echo "$suite session $session gate=$status" >> "$out/environment.txt"
     done
-done
-for mode in auto ui scalar; do
-    CVH_COMPARE_OUTPUT_MD="$out/$mode.en.md" CVH_COMPARE_OUTPUT_META="$out/$mode.meta.json" \
-        benchmark/opencv_compare/run_compare.sh --profile full --impls "$mode" \
-            --warmup 2 --iters 10 --repeats 5 --output "$out/$mode.csv"
-done
+    for mode in auto ui scalar; do
+        CVH_COMPARE_OUTPUT_MD="$out/$mode.en.md" CVH_COMPARE_OUTPUT_META="$out/$mode.meta.json" \
+            benchmark/opencv_compare/run_compare.sh --profile full --impls "$mode" \
+                --warmup 2 --iters 10 --repeats 5 --output "$out/$mode.csv"
+    done
+else
+    echo "Unknown measurement option $3" >&2
+    exit 2
+fi
 cmake --build "$build" --target cvh_benchmark_pipeline_compare --parallel 2
 bin="$build/cvh_benchmark_pipeline_compare"
 export CVH_BENCHMARK_BINARY_STATE="$(digest < "$bin")"

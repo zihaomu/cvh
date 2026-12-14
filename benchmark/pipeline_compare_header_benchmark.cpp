@@ -937,7 +937,9 @@ Summary summarize(const std::vector<double>& samples)
 std::string samplesString(const std::vector<double>& samples)
 {
     std::ostringstream output;
-    output << std::fixed << std::setprecision(6);
+    // Paired speedups are recomputed from the exported samples. Preserve
+    // the full double value even for sub-millisecond medians.
+    output << std::setprecision(std::numeric_limits<double>::max_digits10);
     for (std::size_t index = 0; index < samples.size(); ++index)
     {
         if (index != 0)
@@ -1071,7 +1073,7 @@ void writeCsvRow(std::ostream& output,
     const double speedup_vs_opencv = result.summary.p50_ms > 0.0
         ? opencv_p50 / result.summary.p50_ms
         : 0.0;
-    output << std::fixed << std::setprecision(6)
+    output << std::defaultfloat << std::setprecision(std::numeric_limits<double>::max_digits10)
            << "4,opencv_compare,pipeline," << spec.id << ','
            << args.profile << ',' << cvh_bench::common::build_config() << ','
            << args.session << ',' << cache_mode << ',' << args.ring_mib << ','
