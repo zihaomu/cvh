@@ -10,6 +10,11 @@
   rounding in selected C1 and C4 cases.
 - On x86, floating-point min and max match the reference choices for NaNs
   and signed zeros in vector blocks and their scalar tails.
+- Core U8 normalization uses nearest-even rounding and orders MinMax endpoints
+  consistently with the upstream reference. Larger inputs reuse a local lookup
+  table. Prepared Pipeline normalization is unchanged.
+- F32 nearest resizing reuses its source columns and preserves the sampled
+  float bits. Reshape builds the final layout while sharing the allocation.
 - Long x86 FP32 NN matrix products use bounded partial sums to reduce cancellation error.
 - Two-dimensional Mat views retain their root extent. Padding, box filtering,
   Gaussian blur and derivative sampling can read the parent. Pass

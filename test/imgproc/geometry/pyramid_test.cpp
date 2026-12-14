@@ -1,5 +1,19 @@
 #include "test/imgproc/support/pyramid_color_test_utils.hpp"
 
+TEST(PyramidTest, downsample_indices_match_border_mapping_for_tiny_and_odd_inputs)
+{
+    for (const int size : {1, 2, 3, 4, 5, 7, 8, 17, 640})
+    for (const int border : {BORDER_WRAP, BORDER_REFLECT, BORDER_REPLICATE, BORDER_REFLECT_101})
+    {
+        const int output = (size + 1) / 2;
+        const auto indices = pyramid_detail::make_downsample_indices(size, size, output, output, border);
+        EXPECT_EQ(indices.x, indices.y);
+        for (int i = 0; i < output; ++i)
+        for (int j = 0; j < 5; ++j)
+            EXPECT_EQ(indices.x[5 * i + j], borderInterpolate(2 * i + j - 2, size, border));
+    }
+}
+
 TEST(PyramidTest, pyramid_sizes_constants_and_build_contract)
 {
     Mat constant({7, 9}, CV_8UC3);

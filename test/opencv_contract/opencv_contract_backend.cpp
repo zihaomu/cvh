@@ -696,6 +696,19 @@ bool validate_core_reduce_arg(CoreDepthId depth,
     return matches_bytes(expected, actual_data, actual_bytes, 0);
 }
 
+bool validate_normalize_u8(int rows, int cols, int channels, void* src, std::size_t step,
+                           void* mask, std::size_t mask_step, int mode, double alpha, double beta,
+                           const void* actual, std::size_t bytes)
+{
+    const cv::Mat input(rows, cols, CV_MAKETYPE(CV_8U, channels), src, step);
+    cv::Mat selection;
+    if (mask)
+        selection = cv::Mat(rows, cols, CV_8UC1, mask, mask_step);
+    cv::Mat expected(rows, cols, input.type(), cv::Scalar::all(73));
+    cv::normalize(input, expected, alpha, beta, mode, -1, selection);
+    return matches_bytes(expected, actual, bytes, 0);
+}
+
 bool validate_core_normalize_l2_f64(CoreDepthId depth,
                                     int rows,
                                     int cols,
@@ -1439,6 +1452,17 @@ bool validate_roi_filter(RoiFilter op, int top, int left, int border,
     else
         cv::GaussianBlur(roi, expected, cv::Size(3, 3), 0, 0, border);
     return matches_bytes(expected, actual, bytes, 0);
+}
+
+bool validate_nearest_f32(int rows, int cols, int channels, void* src, std::size_t step,
+                          int width, int height, double fx, double fy, int method,
+                          int out_rows, int out_cols, const void* actual, std::size_t bytes)
+{
+    cv::Mat input(rows, cols, CV_MAKETYPE(CV_32F, channels), src, step);
+    cv::Mat expected;
+    cv::resize(input, expected, cv::Size(width, height), fx, fy, method);
+    return expected.rows == out_rows && expected.cols == out_cols &&
+           matches_bytes(expected, actual, bytes, 0);
 }
 
 bool validate_resize_scale(double fx, double fy, int method, int rows, int cols,

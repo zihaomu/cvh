@@ -370,6 +370,31 @@ TEST(OpenCVContractSmoke_TEST, resize_linear_u8_shape_matrix)
     }
 }
 
+TEST(OpenCVContractSmoke_TEST, nearest_f32_preserves_padded_samples_and_implicit_scales)
+{
+    const cvh::test::DispatchModeGuard guard;
+    for (const int cn : {1, 2, 3, 4})
+    {
+        const int type = CV_MAKETYPE(CV_32F, cn);
+        Mat storage({13, 23}, type);
+        Mat src = storage.colRange(1, 20);
+        fill_f32(src, 0x93e841u);
+        for (auto mode : {cpu::DispatchMode::ScalarOnly, cpu::DispatchMode::Auto})
+        for (int method : {INTER_NEAREST, INTER_NEAREST_EXACT})
+        for (Size size : {Size(1, 1), Size(27, 9), Size(14, 10), Size()})
+        {
+            SCOPED_TRACE(::testing::Message() << "C" << cn << " method=" << method
+                         << " width=" << size.width << " dispatch=" << static_cast<int>(mode));
+            cpu::set_dispatch_mode(mode);
+            Mat dst;
+            resize(src, dst, size, 0.7, 1.3, method);
+            EXPECT_TRUE(cvh_test_opencv_contract::validate_nearest_f32(
+                13, 19, cn, src.data, src.step(0), size.width, size.height, 0.7, 1.3, method,
+                dst.size[0], dst.size[1], dst.data, dst.total() * dst.elemSize()));
+        }
+    }
+}
+
 TEST(OpenCVContractSmoke_TEST, resize_implicit_dimensions)
 {
     Mat src({5, 5}, CV_8UC1);
@@ -504,6 +529,7 @@ TEST(OpenCVContractSmoke_TEST,
     const std::vector<Case> cases = {
         {4, 4, 3, 3, false, 0x00000001u},
         {64, 96, 48, 72, false, 0x12345678u},
+        {13, 36, 9, 27, true, 0x76543210u},
         {479, 641, 359, 480, true, 0x9e3779b9u},
         {480, 640, 360, 480, false, 0x4e454f4eu},
     };
@@ -930,6 +956,48 @@ TEST(OpenCVContractSmoke_TEST, core_reduction_summaries_match_upstream)
         EXPECT_TRUE(
             cvh_test_opencv_contract::validate_core_reduction_summary(
                 depth, rows, cols, channels, seed, true, actual));
+    }
+}
+
+TEST(OpenCVContractSmoke_TEST, normalize_u8_matches_upstream_on_padded_rows_and_ties)
+{
+    const cvh::test::DispatchModeGuard guard;
+    for (const int cn : {1, 3, 4})
+    for (const int cols : {7, 257})
+    {
+        constexpr int rows = 5;
+        const int type = CV_MAKETYPE(CV_8U, cn);
+        Mat storage({rows, cols + 3}, type), mask_storage({rows, cols + 5}, CV_8UC1);
+        Mat src = storage.colRange(1, cols + 1);
+        Mat mask = mask_storage.colRange(1, cols + 1);
+        fill_u8(src, 0xe17d91u);
+        fill_mask(mask);
+        src.data[0] = 255;
+        src.data[1] = 1;
+        for (auto dispatch : {cpu::DispatchMode::Auto, cpu::DispatchMode::ScalarOnly,
+                              cpu::DispatchMode::OpenCVUIOnly})
+        for (const int mode : {NORM_INF, NORM_L1, NORM_L2, NORM_MINMAX})
+        for (const bool masked : {false, true})
+        {
+            if (mode == NORM_MINMAX && masked && cn != 1)
+                continue;  // OpenCV only supports masked extrema for one channel.
+            SCOPED_TRACE(::testing::Message() << "C" << cn << " width=" << cols << " mode=" << mode
+                         << " masked=" << masked << " dispatch=" << static_cast<int>(dispatch));
+            cpu::set_dispatch_mode(dispatch);
+            Mat output({rows, cols + 2}, type);
+            output.setTo(Scalar::all(73));
+            Mat dst = output.colRange(1, cols + 1);
+            const double alpha = mode == NORM_INF ? 127.5 : mode == NORM_L1 ? 32000. :
+                                 mode == NORM_L2 ? 3000. : 246.;
+            const double beta = mode == NORM_MINMAX ? -8. : 0.;
+            normalize(src, dst, alpha, beta, mode, -1, masked ? mask : Mat());
+            const Mat packed = dst.clone();
+            EXPECT_TRUE(cvh_test_opencv_contract::validate_normalize_u8(
+                rows, cols, cn, src.data, src.step(0), masked ? mask.data : nullptr, mask.step(0),
+                mode, alpha, beta, packed.data, packed.total() * packed.elemSize()));
+            EXPECT_EQ(output.data[0], 73);
+            EXPECT_EQ(output.data[output.step(0) - 1], 73);
+        }
     }
 }
 

@@ -217,6 +217,12 @@ Acceptance criteria:
 - [x] Scalar, UI, NEON, and AVX2 forced-path tests cover accepted GEMM dispatch.
 - [ ] Important Core and Imgproc anchors have no unexplained regression.
 
+### Performance follow-up
+
+The [P8 execution plan](cvh-v0.1-p8-correctness-and-release-plan.md) tracks
+the U8 normalize, resize and Mat follow-up. Keep the original benchmark
+threshold and upstream tolerances while investigating the regressions.
+
 ### Preflight decision
 
 Keep the candidate unpublished. `VERSION.txt`, the generated package,

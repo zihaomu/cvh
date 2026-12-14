@@ -287,25 +287,49 @@ inline void resize_linear_scalar_reference(
     };
     const auto horizontal = axis(src_cols, dst_cols);
     const auto vertical = axis(src_rows, dst_rows);
+    // A 4-to-3 grid repeats the same three fractions (1/6, 1/2, 5/6).
+    // Verify the actual Q11 taps before specializing, since rounding or a
+    // cropped width may invalidate the pattern.
+    constexpr int weights[] = {341, 1024, 1707};
+    bool periodic = src_cols % 4 == 0 && dst_cols == src_cols / 4 * 3;
+    for (int x = 0; periodic && x < dst_cols; ++x)
+    {
+        const Tap& h = horizontal[x];
+        periodic = h.first == x + x / 3 && h.second == h.first + 1 &&
+                   h.weight == weights[x % 3];
+    }
     dst.create(std::vector<int>{dst_rows, dst_cols}, CV_8UC3);
     parallel_for_index_if(should_parallelize_resize(dst_rows, dst_cols, 3), dst_rows, [&](int y) {
         const Tap& v = vertical[y];
         const auto* top = src.data + v.first * src.step(0);
         const auto* bottom = src.data + v.second * src.step(0);
         auto* output = dst.data + y * dst.step(0);
-        for (int x = 0; x < dst_cols; ++x)
-        {
-            const Tap& h = horizontal[x];
+        const auto pixel = [&](int x, int first, int second, int weight) {
             for (int c = 0; c < 3; ++c)
             {
                 const auto row = [&](const uchar* data) {
-                    return (data[3 * h.first + c] * (2048 - h.weight) +
-                            data[3 * h.second + c] * h.weight) >> 4;
+                    return (data[3 * first + c] * (2048 - weight) +
+                            data[3 * second + c] * weight) >> 4;
                 };
                 const int a = (row(top) * (2048 - v.weight)) >> 16;
                 const int b = (row(bottom) * v.weight) >> 16;
                 output[3 * x + c] = static_cast<uchar>((a + b + 2) >> 2);
             }
+        };
+        if (periodic)
+        {
+            for (int x = 0, sx = 0; x < dst_cols; x += 3, sx += 4)
+            {
+                pixel(x, sx, sx + 1, weights[0]);
+                pixel(x + 1, sx + 1, sx + 2, weights[1]);
+                pixel(x + 2, sx + 2, sx + 3, weights[2]);
+            }
+            return;
+        }
+        for (int x = 0; x < dst_cols; ++x)
+        {
+            const Tap& h = horizontal[x];
+            pixel(x, h.first, h.second, h.weight);
         }
     });
 #else

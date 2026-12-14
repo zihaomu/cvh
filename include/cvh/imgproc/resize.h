@@ -8,6 +8,7 @@
 #include "../core/simd/opencv_ui.h"
 #endif
 
+#include <cstring>
 #include <type_traits>
 #include <vector>
 
@@ -131,61 +132,46 @@ inline void resize_fallback_impl_typed(const Mat& src, Mat& dst, int interpolati
     const uchar* src_data = src.data;
     uchar* dst_data = dst.data;
 
-    if (interpolation == INTER_NEAREST_EXACT)
+    if (interpolation == INTER_NEAREST || interpolation == INTER_NEAREST_EXACT)
     {
-        const int64_t ifx = ((static_cast<int64_t>(src_cols) << 16) + dst_cols / 2) / dst_cols;
-        const int64_t ifx0 = ifx / 2 - (src_cols % 2);
-        const int64_t ify = ((static_cast<int64_t>(src_rows) << 16) + dst_rows / 2) / dst_rows;
-        const int64_t ify0 = ify / 2 - (src_rows % 2);
-
-        std::vector<int> x_ofs(static_cast<size_t>(dst_cols), 0);
+        // Build the column map once. Preserve the supplied ratio when implicit
+        // dimension rounding would change it, and keep Exact's fixed-point grid.
+        const auto axis = [interpolation](int input, int output, double scale) {
+            const int64_t step = ((static_cast<int64_t>(input) << 16) + output / 2) / output;
+            const int64_t offset = step / 2 - input % 2;
+            const double inverse = scale > 0 ? 1.0 / scale : 0.0;
+            return [=](int pos) {
+                if (interpolation == INTER_NEAREST_EXACT)
+                    return std::clamp(static_cast<int>((step * pos + offset) >> 16), 0, input - 1);
+                if (inverse > 0)
+                    return std::min(input - 1, static_cast<int>(pos * inverse));
+                return static_cast<int>(static_cast<int64_t>(pos) * input / output);
+            };
+        };
+        const auto source_x = axis(src_cols, dst_cols, fx);
+        const auto source_y = axis(src_rows, dst_rows, fy);
+        const size_t pixel_bytes = sizeof(T) * channels;
+        std::vector<size_t> offsets(static_cast<size_t>(dst_cols));
         for (int x = 0; x < dst_cols; ++x)
-        {
-            const int sx = static_cast<int>((ifx * x + ifx0) >> 16);
-            x_ofs[static_cast<size_t>(x)] = std::clamp(sx, 0, src_cols - 1);
-        }
+            offsets[x] = static_cast<size_t>(source_x(x)) * pixel_bytes;
 
+        // Constant copy sizes avoid a runtime channel loop per pixel. Byte
+        // copies also preserve NaN payloads and work with unaligned storage.
         for (int y = 0; y < dst_rows; ++y)
         {
-            const int sy = static_cast<int>((ify * y + ify0) >> 16);
-            const int clamped_sy = std::clamp(sy, 0, src_rows - 1);
-
-            const T* src_row = reinterpret_cast<const T*>(src_data + static_cast<size_t>(clamped_sy) * src_step);
-            T* dst_row = reinterpret_cast<T*>(dst_data + static_cast<size_t>(y) * dst_step);
-            for (int x = 0; x < dst_cols; ++x)
+            const uchar* in = src_data + static_cast<size_t>(source_y(y)) * src_step;
+            uchar* out = dst_data + static_cast<size_t>(y) * dst_step;
+            const auto copy_row = [&](size_t bytes) {
+                for (int x = 0; x < dst_cols; ++x)
+                    std::memcpy(out + x * bytes, in + offsets[x], bytes);
+            };
+            switch (channels)
             {
-                const int sx = x_ofs[static_cast<size_t>(x)];
-                const T* src_px = src_row + static_cast<size_t>(sx) * channels;
-                T* dst_px = dst_row + static_cast<size_t>(x) * channels;
-                for (int c = 0; c < channels; ++c)
-                {
-                    dst_px[c] = src_px[c];
-                }
-            }
-        }
-        return;
-    }
-
-    if (interpolation == INTER_NEAREST)
-    {
-        for (int y = 0; y < dst_rows; ++y)
-        {
-            const int sy = std::min(src_rows - 1, fy > 0
-                ? static_cast<int>(y * (1.0 / fy))
-                : static_cast<int>((static_cast<int64_t>(y) * src_rows) / dst_rows));
-            const T* src_row = reinterpret_cast<const T*>(src_data + static_cast<size_t>(sy) * src_step);
-            T* dst_row = reinterpret_cast<T*>(dst_data + static_cast<size_t>(y) * dst_step);
-            for (int x = 0; x < dst_cols; ++x)
-            {
-                const int sx = std::min(src_cols - 1, fx > 0
-                ? static_cast<int>(x * (1.0 / fx))
-                : static_cast<int>((static_cast<int64_t>(x) * src_cols) / dst_cols));
-                const T* src_px = src_row + static_cast<size_t>(sx) * channels;
-                T* dst_px = dst_row + static_cast<size_t>(x) * channels;
-                for (int c = 0; c < channels; ++c)
-                {
-                    dst_px[c] = src_px[c];
-                }
+                case 1: copy_row(sizeof(T)); break;
+                case 2: copy_row(2 * sizeof(T)); break;
+                case 3: copy_row(3 * sizeof(T)); break;
+                case 4: copy_row(4 * sizeof(T)); break;
+                default: copy_row(pixel_bytes); break;
             }
         }
         return;

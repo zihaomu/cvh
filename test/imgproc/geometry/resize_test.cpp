@@ -1,5 +1,8 @@
 #include "test/imgproc/support/resize_test_utils.hpp"
 
+#include <cstdint>
+#include <cstring>
+
 TEST(ResizeTest, nearest_matches_smoke_reference_grid)
 {
     Mat src({2, 2}, CV_8UC1);
@@ -271,6 +274,42 @@ TEST(ResizeTest, cv32f_non_contiguous_roi_matches_reference)
     ASSERT_EQ(actual.size[0], expected.size[0]);
     ASSERT_EQ(actual.size[1], expected.size[1]);
     EXPECT_LE(max_abs_diff_f32(actual, expected), 1e-5f);
+}
+
+TEST(ResizeTest, nearest_preserves_float_bits_on_unaligned_strided_views)
+{
+    for (const int cn : {1, 2, 3, 4, 5})
+    for (const int method : {INTER_NEAREST, INTER_NEAREST_EXACT})
+    {
+        const int type = CV_MAKETYPE(CV_32F, cn);
+        const size_t bytes = cn * sizeof(float);
+        std::vector<uchar> input(1 + 3 * 7 * bytes, 0x7d);
+        std::vector<uchar> output(1 + 2 * 5 * bytes, 0x6e);
+        Mat parent({3, 7}, type, input.data() + 1);
+        Mat target({2, 5}, type, output.data() + 1);
+        Mat src = parent.colRange(1, 6);
+        Mat dst = target.colRange(1, 4);
+        for (int y = 0; y < 3; ++y)
+        for (int x = 0; x < 5 * cn; ++x)
+        {
+            const std::uint32_t bits = x == 0 ? 0x80000000u : 0x7fc00000u + y * 32 + x;
+            std::memcpy(src.data + y * src.step(0) + x * sizeof(bits), &bits, sizeof(bits));
+        }
+        resize(src, dst, Size(3, 2), 0, 0, method);
+        const int ordinary[] = {0, 1, 3}, exact[] = {0, 2, 4};
+        for (int y = 0; y < 2; ++y)
+        {
+            const int sy = method == INTER_NEAREST ? y : 2 * y;
+            for (int x = 0; x < 3; ++x)
+            {
+                const int sx = method == INTER_NEAREST ? ordinary[x] : exact[x];
+                EXPECT_EQ(std::memcmp(dst.data + y * dst.step(0) + x * bytes,
+                                      src.data + sy * src.step(0) + sx * bytes, bytes), 0);
+            }
+            EXPECT_EQ(target.data[y * target.step(0)], 0x6e);
+            EXPECT_EQ(target.data[y * target.step(0) + 4 * bytes], 0x6e);
+        }
+    }
 }
 
 TEST(ResizeTest, linear_replicates_top_left_edges)

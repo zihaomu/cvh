@@ -61,7 +61,8 @@ inline void copy_steps(Mat& dst, const Mat& src)
 
 inline void update_continuous_steps(Mat& m)
 {
-    m.extrInfo.reset();
+    if (m.extrInfo)
+        m.extrInfo.reset();
     clear_steps(m);
 
     if (m.dims <= 0 || !m.size.p)
@@ -652,9 +653,12 @@ inline Mat Mat::reshape(int newDims, const int* newSizes) const
         CV_Error(Error::StsBadSize, "The total size of the new Mat is not equal to the original Mat!");
     }
 
-    Mat m;
-    m = *this;
-    m.setSize(newDims, newSizes);
+    // Build the final contiguous layout once. A reshaped ROI shares the
+    // allocation, but the parent's pixel grid no longer describes its axes.
+    Mat m(newDims, newSizes, type(), data);
+    m.allocator = allocator;
+    m.u = u;
+    m.addref();
     return m;
 }
 
@@ -777,7 +781,8 @@ inline void Mat::create(const std::vector<int> _sizes, int _type)
 
 inline void Mat::release()
 {
-    extrInfo.reset();
+    if (extrInfo)
+        extrInfo.reset();
     if (u && CV_XADD(&u->refcount, -1) == 1)
     {
         deallocate();
