@@ -21,7 +21,7 @@ after preprocessing. No camera, model or network connection is required.
    clip results to the source bounds. Keep the same rounding convention as
    the training pipeline.
 
-The sample prints caller buffer sizes and workspace bytes. Handle size alone
+The sample prints caller buffer sizes, prepared table bytes and workspace bytes. Handle size alone
 excludes plan-owned tables. The [allocation smoke test](../test/smoke/cvh_pipeline_zero_allocation_smoke.cpp)
 counts allocations during prepared execution separately from setup. For
 packed inputs and layout alternatives see the [Pipeline tests](../test/pipeline/pipeline_test.cpp).

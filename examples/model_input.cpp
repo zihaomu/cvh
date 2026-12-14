@@ -36,6 +36,7 @@ int main()
     std::cout << "input_bytes=" << y.size() + uv.size()
               << " output_bytes=" << output.size() * sizeof(float)
               << " workspace_bytes=" << workspace.size()
+              << " prepared_table_bytes=" << plan.info().prepared_table_bytes
               << " plan_handle_bytes=" << sizeof(plan) << '\n';
     for (int channel = 0; channel < 3; ++channel)
     {
