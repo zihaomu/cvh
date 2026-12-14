@@ -66,7 +66,10 @@ The workflow uploads them even when tests fail.
 
 ## 3. x86 Correctness Gate
 
-`.github/workflows/ci-x86-correctness.yml` runs weekly and by manual dispatch.
+The main `CI` workflow runs this gate on each change it checks. The separate
+`.github/workflows/ci-x86-correctness.yml` also defines weekly and manual
+triggers. GitHub had disabled the scheduled workflow for inactivity at the
+P8 review, so P8 uses the main workflow as evidence.
 It invokes `scripts/ci_x86_correctness.sh` and contains two builds:
 
 - x86-64-v3 Release correctness;
@@ -135,7 +138,10 @@ build an installed CMake consumer and the optional GUI preview, then run
 the headless examples. GCC checks installation, direct inclusion and a
 commit-pinned FetchContent checkout. CTest XML is retained per platform.
 CMake reports when the x86 smoke target is compile-only. Inspect the runtime
-dispatch assertions before attributing execution to an ISA.
+dispatch assertions before attributing execution to an ISA. Platform jobs
+store a verbose GEMM report with per-test skips. When the Windows AVX2 probe
+succeeds, a separate MSVC build runs the same GEMM suite with `/arch:AVX2`.
+The x86 Linux sanitizer build also runs the ISA suite.
 
 The same workflow runs the existing x86-64-v3 sanitizer script and builds
 the pinned upstream core and imgproc for separate optimized and scalar

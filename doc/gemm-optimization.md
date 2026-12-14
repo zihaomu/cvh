@@ -1,6 +1,6 @@
 # GEMM Implementation And Optimization
 
-Updated: 2026-08-03
+Updated: 2026-12-14
 
 ## 1. Public API
 
@@ -96,6 +96,14 @@ packing and still accumulate in FP32.
 The AVX2/FMA NN path uses 16-column blocks and row-height variants. The NT path
 uses an AVX2 dot-product kernel where its layout and width requirements are
 satisfied.
+
+The x86 FP32 NN kernels combine partial sums of up to 64 terms when K exceeds
+256. This limits cancellation error against the upstream widened accumulator.
+The scalar, UI and AVX2 paths use the same split for matrix outputs, including
+packed B and the final incomplete panel. The dedicated UI single-column dot
+product keeps its existing horizontal reduction. No full-size temporary is
+needed. The regression in the ISA suite uses row 53 and column 109 from the
+512-square comparison and also exercises a 513-term tail.
 
 Kernel availability never removes the scalar or UI implementation.
 

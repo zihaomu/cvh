@@ -4,7 +4,7 @@ Updated 2026-12-14
 
 Historical baseline: `cbd5076` (`release: align support scope and auto dispatch reporting`)
 
-Current stage: P7.2 and P7.3 in progress under the
+Current stage: P7.2 verified, P7.3 and P7.4 in progress under the
 [P8 execution plan](cvh-v0.1-p8-correctness-and-release-plan.md).
 The candidate is for branch CI only. Release publication is on hold.
 
@@ -76,7 +76,7 @@ Status: complete in `d96bfde`.
 
 ## 4. P7.2: User Onboarding And Release Packaging
 
-Candidate `8a77ed7` passed the local [archive preflight](release-checklist.md)
+Candidates `8a77ed7` and `4d65a69` passed the local [archive preflight](release-checklist.md)
 and three external example tests in each integration mode. See the
 [P8 execution record](cvh-v0.1-p8-correctness-and-release-plan.md) for CI status.
 
@@ -120,7 +120,7 @@ Add and validate:
 ### 4.4 Acceptance criteria
 
 - [x] A clean external directory can use all three supported integration paths.
-- [ ] Product examples compile in CI.
+- [x] Product examples compile in CI.
 - [x] The source archive installs and is consumed without the repository build tree.
 - [x] Release documentation contains no developer-machine paths.
 
@@ -143,10 +143,10 @@ Additional configurations:
 
 Acceptance criteria:
 
-- [ ] Required workflows run continuously rather than only on developer machines.
-- [ ] Installed consumers pass on all three platforms.
-- [ ] Architecture-specific tests report compile-only versus runtime execution explicitly.
-- [ ] Test inventory and skip expectations remain machine-readable.
+- [x] Required workflows run continuously rather than only on developer machines.
+- [x] Installed consumers pass on all three platforms.
+- [x] Architecture-specific tests report compile-only versus runtime execution explicitly.
+- [x] Test inventory and skip expectations remain machine-readable.
 
 ## 6. P7.4: Current Performance Baseline
 
@@ -181,7 +181,7 @@ Acceptance criteria:
 
 - [ ] README, design, API coverage, CI, and optimization documents agree.
 - [ ] Supported API claims are traceable to tests.
-- [ ] Public target and configuration examples are executable.
+- [x] Public target and configuration examples are executable.
 
 ### Integration and release
 
@@ -192,14 +192,14 @@ Acceptance criteria:
 ### Correctness and platforms
 
 - [ ] Linux GCC/Clang required gate passes.
-- [ ] macOS ARM64 required gate passes.
-- [ ] Windows MSVC required gate passes.
+- [x] macOS ARM64 required gate passes.
+- [x] Windows MSVC required gate passes.
 - [ ] Sanitizers and install-tree consumers pass.
 
 ### Performance
 
 - [ ] The current English performance report matches the release commit.
-- [ ] Scalar, UI, NEON, and AVX2 forced-path tests cover accepted GEMM dispatch.
+- [x] Scalar, UI, NEON, and AVX2 forced-path tests cover accepted GEMM dispatch.
 - [ ] Important Core and Imgproc anchors have no unexplained regression.
 
 ## 8. Post-Release Priorities

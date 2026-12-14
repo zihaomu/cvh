@@ -133,7 +133,7 @@ def render_report(rows, title: str, input_path: Path, meta_path: Optional[Path] 
         )
     else:
         histogram_template_cause = (
-            "Histogram and direct-spatial template kernels have no CVH UI fast path in v0.1"
+            "No template-matching UI dispatch was recorded in this run"
         )
         histogram_template_follow_up = (
             "Prioritize template matching by absolute runtime, then histogram construction"
@@ -238,6 +238,8 @@ def render_report(rows, title: str, input_path: Path, meta_path: Optional[Path] 
     else:
         lines.append("- Direct architecture-specific dispatch is rejected. `CVH algorithm`, `CVH dispatch`, `Observed ISA`, and stage-level `Kernel route` are separate fields; unavailable ISA observation is reported as `unknown` rather than inferred from the host.")
     lines.append("- The reference is the upstream OpenCV build recorded in the metadata, running on the same host with matching inputs and parameters.")
+    if supported and all(row.get("cvh_probe") for row in supported):
+        lines.append("- The CSV retains a post-timing CVH probe for each supported row. Depending on the operation it is a checksum, scalar result or size. The differential tests check numerical agreement separately.")
     lines.append("")
 
     lines.append("## Comparison Model")
@@ -320,12 +322,13 @@ def render_report(rows, title: str, input_path: Path, meta_path: Optional[Path] 
     lines.append("")
     lines.append(
         md_table(
-            ["Area", "This Report", "Primary Cause", "Follow-up Boundary"],
+            ["Area", "This Report", "Investigation context", "Follow-up Boundary"],
             [
                 [
                     "`GEMM`",
                     group_result({"GEMM"}),
-                    "The default upstream build can use Accelerate/LAPACK; this is not a pure SIMD comparison against built-in OpenCV UI kernels",
+                    f"OpenCV WITH_LAPACK={meta.get('opencv_cmake', {}).get('WITH_LAPACK', 'unknown')}. "
+                    "This setting alone cannot identify the upstream kernel used by a case.",
                     "Keep the header-only boundary explicit when evaluating future improvements",
                 ],
                 [

@@ -8,6 +8,9 @@
   positions. Scale-based Resize uses nearest-even size rounding and retains the
   supplied sampling ratio. ARM64 handles the reference backend's fixed-point
   rounding in selected C1 and C4 cases.
+- On x86, floating-point min and max match the reference choices for NaNs
+  and signed zeros in vector blocks and their scalar tails.
+- Long x86 FP32 NN matrix products use bounded partial sums to reduce cancellation error.
 - Two-dimensional Mat views retain their root extent. Padding, box filtering,
   Gaussian blur and derivative sampling can read the parent. Pass
   `BORDER_ISOLATED` for local boundaries. Default 3×3 Gaussian blur uses the

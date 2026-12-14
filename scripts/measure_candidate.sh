@@ -48,6 +48,12 @@ if [[ "${3:-}" == --pipeline-only ]]; then
         -DCVH_BUILD_BENCHMARKS=ON -DCVH_BUILD_TESTS=OFF -DCVH_ENABLE_OPENCV_COMPARE=ON \
         -DOpenCV_DIR="$upstream"
 elif [[ -z "${3:-}" ]]; then
+    # Fail fast on upstream numerical differences before the longer internal suites.
+    for mode in auto ui scalar; do
+        CVH_COMPARE_OUTPUT_MD="$out/$mode.en.md" CVH_COMPARE_OUTPUT_META="$out/$mode.meta.json" \
+            benchmark/opencv_compare/run_compare.sh --profile full --impls "$mode" \
+                --warmup 2 --iters 10 --repeats 5 --output "$out/$mode.csv"
+    done
     # The internal runner returns 1 for regressions. Preserve the result while
     # continuing through both suites and every diagnostic.
     status=0
@@ -77,11 +83,6 @@ elif [[ -z "${3:-}" ]]; then
             if (( status > 1 )); then exit "$status"; fi
             echo "$suite session $session gate=$status" >> "$out/environment.txt"
         done
-    done
-    for mode in auto ui scalar; do
-        CVH_COMPARE_OUTPUT_MD="$out/$mode.en.md" CVH_COMPARE_OUTPUT_META="$out/$mode.meta.json" \
-            benchmark/opencv_compare/run_compare.sh --profile full --impls "$mode" \
-                --warmup 2 --iters 10 --repeats 5 --output "$out/$mode.csv"
     done
 else
     echo "Unknown measurement option $3" >&2
