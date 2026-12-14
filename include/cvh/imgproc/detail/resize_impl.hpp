@@ -208,7 +208,7 @@ inline void resize_linear_u8(const uchar* src_data,
             {
                 // Widen four bytes into independent 16-bit fields. The largest
                 // weighted sum is 255*128+64, so no carry crosses a field.
-                constexpr std::uint64_t mask = 0x00ff00ff00ff00ffULL;
+                static constexpr std::uint64_t mask = 0x00ff00ff00ff00ffULL;
                 const auto load_pixel = [](const uchar* p) {
                     std::uint32_t word;
                     std::memcpy(&word, p, sizeof(word));
