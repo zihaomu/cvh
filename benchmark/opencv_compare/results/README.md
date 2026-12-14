@@ -12,6 +12,17 @@ The per-session performance gate remains open.
 | Apple M5 | [English report](2026-12-14-p8-recovery-apple-m5-opencv-upstream-performance.en.md) | [CSV](2026-12-14-p8-recovery-apple-m5-opencv-upstream-performance.csv) | [Metadata](2026-12-14-p8-recovery-apple-m5-opencv-upstream-performance.meta.json) |
 | Linux AMD EPYC 7763 | [English report](2026-12-14-p8-recovery-linux-x86-64-opencv-upstream-performance.en.md) | [CSV](2026-12-14-p8-recovery-linux-x86-64-opencv-upstream-performance.csv) | [Metadata](2026-12-14-p8-recovery-linux-x86-64-opencv-upstream-performance.meta.json) |
 
+## P8 cross-platform regression investigation
+
+[2026-12-14 review of ten prior regressions](2026-12-14-p8-residual/README.md)
+records the measurements for `bb1364a`. This candidate introduced x86 Norm
+and affine transform regressions and is retained as rollback evidence.
+
+| Host | Product Auto | Raw data | Configuration |
+| --- | --- | --- | --- |
+| Apple M5 | [English report](2026-12-14-p8-residual-apple-m5-opencv-upstream-performance.en.md) | [CSV](2026-12-14-p8-residual-apple-m5-opencv-upstream-performance.csv) | [Metadata](2026-12-14-p8-residual-apple-m5-opencv-upstream-performance.meta.json) |
+| Linux AMD EPYC 7763 | [English report](2026-12-14-p8-residual-linux-x86-64-opencv-upstream-performance.en.md) | [CSV](2026-12-14-p8-residual-linux-x86-64-opencv-upstream-performance.csv) | [Metadata](2026-12-14-p8-residual-linux-x86-64-opencv-upstream-performance.meta.json) |
+
 ## Before the performance follow-up
 
 [2026-12-14 P8 candidate review](2026-12-14-p8-candidate/README.md) covers clean

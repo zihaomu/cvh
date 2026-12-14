@@ -14,8 +14,9 @@
   consistently with the upstream reference. Larger inputs reuse a lookup
   table or a single threshold when the only possible outputs are zero and
   one. Prepared Pipeline normalization is unchanged.
-- F32 linear resizing now computes half-pixel coordinates in double precision
-  before storing float weights. Gradient, top-hat and black-hat respect
+- Resize and Pipeline share half-pixel coordinates and interpolation for
+  F32 images. The U8 model input path keeps its existing arithmetic.
+- Gradient, top-hat and black-hat respect
   input and output row strides, including padded views.
 - F32 nearest resizing reuses its source columns and preserves the sampled
   float bits. Reshape builds the final layout while sharing the allocation.

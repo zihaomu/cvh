@@ -227,6 +227,11 @@ Acceptance criteria:
 
 ### Performance follow-up
 
+The [ten-case investigation](../benchmark/opencv_compare/results/2026-12-14-p8-residual/README.md)
+found 15 U8 Norm regressions on x86 and a slower affine transform.
+Those two optimizations need to stay on ARM64 pending validation. The
+per-session performance gate remains open.
+
 The [P8 execution plan](cvh-v0.1-p8-correctness-and-release-plan.md) tracks
 the completed Normalize, Resize and Mat review. Keep the gate open for
 Apple axis-0 maximum reduction, small Norm cases, Transform and morphology

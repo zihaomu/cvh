@@ -6,6 +6,7 @@ binary dependency of the normal cvh package.
 
 ## Getting started and release
 
+- [P8 review of ten recurring regressions and Pipeline stability](../benchmark/opencv_compare/results/2026-12-14-p8-residual/README.md)
 - [P8 performance follow-up, case comparisons and remaining regressions](../benchmark/opencv_compare/results/2026-12-14-p8-recovery/README.md)
 - [P8 candidate performance and outstanding regressions](../benchmark/opencv_compare/results/2026-12-14-p8-candidate/README.md)
 - [P8 pre-fix measurements and Linux GEMM failure](../benchmark/opencv_compare/results/2026-12-14-p8/README.md)

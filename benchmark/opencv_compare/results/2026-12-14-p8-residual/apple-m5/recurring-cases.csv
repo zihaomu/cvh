@@ -1,0 +1,16 @@
+case,recurring,prior_crossings,current_crossings,current_baseline_ms,current_candidate_ms,current_paired_ratio,current_checksum_changes
+"suite=core_mat, op=HCONCAT, variant=two_equal_inputs, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",current_only,0,3,0.027281,0.031679,1.1333901252972705,0
+"suite=core_mat, op=MAT_CLONE, variant=full_copy, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=recreate",current_only,2,3,7.1e-05,0.000102,1.4782608695652175,0
+"suite=core_mat, op=MAT_COPYTO, variant=continuous, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=reuse",current_only,2,3,2.3e-05,2.7e-05,1.2105263157894737,0
+"suite=core_mat, op=MAT_COPYTO, variant=roi_to_continuous, depth=CV_8U, channels=3, layout=roi, shape=1920x1080C3, allocation_mode=reuse",current_only,2,3,0.084948,0.109367,1.236190390071323,0
+"suite=core_mat, op=MAT_CREATE, variant=alternate_shape, depth=CV_8U, channels=1, layout=none, shape=32x32C1, allocation_mode=recreate",current_only,2,3,6.3e-05,8.1e-05,1.253968253968254,0
+"suite=core_mat, op=MAT_CREATE, variant=reuse_same_shape, depth=CV_8U, channels=1, layout=none, shape=32x32C1, allocation_mode=reuse",current_only,1,3,2.3e-05,2.7e-05,1.2857142857142858,0
+"suite=core_mat, op=MULTIPLY, variant=mat_scalar, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=reuse",current_only,1,3,0.000102,0.000131,1.3645833333333335,0
+"suite=core_mat, op=NORM, variant=inf_single_project_default, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=none",prior_only,3,0,3.1e-05,2.5e-05,0.6774193548387096,0
+"suite=core_mat, op=NORM, variant=l1_single_project_default, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=none",prior_only,3,0,6.9e-05,6.5e-05,0.7246376811594204,0
+"suite=core_mat, op=NORM, variant=l2_project_default, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=none",prior_only,3,0,8.5e-05,6.5e-05,0.5882352941176471,0
+"suite=core_mat, op=REDUCE, variant=axis_0_max_f64_threads_1, depth=CV_8U, channels=3, layout=continuous, shape=1920x1080C3, allocation_mode=reuse",prior_only,3,0,1.244425,0.280471,0.2198618920738844,0
+"suite=core_mat, op=REDUCE, variant=axis_0_max_f64_threads_1, depth=CV_8U, channels=3, layout=continuous, shape=640x480C3, allocation_mode=reuse",prior_only,3,0,0.190769,0.033981,0.16882197841368357,0
+"suite=core_mat, op=TRANSFORM, variant=F32_C3_TO_C4, depth=CV_32F, channels=3, layout=continuous, shape=4096x1, allocation_mode=reuse",prior_only,3,0,0.008267,0.003594,0.43474053465586066,0
+"suite=imgproc, op=FIND_CONTOURS, variant=RETR_LIST_SIMPLE, depth=CV_8U, channels=1, layout=continuous, shape=320x240, allocation_mode=reuse",current_only,0,3,0.094781,0.115269,1.2306144398570587,0
+"suite=imgproc, op=MORPHOLOGYEX, variant=GRADIENT_3x3_U8C1, depth=CV_8U, channels=1, layout=continuous, shape=1280x720, allocation_mode=reuse",prior_only,3,0,0.619102,0.497235,0.8301507667557203,0

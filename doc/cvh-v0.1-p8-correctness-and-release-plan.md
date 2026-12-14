@@ -1,6 +1,6 @@
 # cvh P8 工作计划：修复兼容性问题并交付 v0.1.0
 
-更新于 2026-12-14 · Pipeline 专项通过，正在重跑三平台及性能验证
+更新于 2026-12-14 · 回退 Linux 上的范数和仿射性能退化，待复测
 
 **本轮结论**　候选 `554e825` 的正确性、三平台 CI、接入和本地打包验证通过。
 两平台[性能复测](../benchmark/opencv_compare/results/2026-12-14-p8-recovery/README.md)已归档，内部性能门槛仍未通过。
@@ -287,9 +287,9 @@ Apple M5 七行和 Linux 三行。继续使用 `5aded64`、每轮 8% 门槛和�
 
 | 批次 | 状态 | 验收依据 |
 | --- | --- | --- |
-| R5 Core | 专项通过，待双平台验证 | 按列极值、小图范数、Transform、findNonZero 和 hconcat，复核逐元素 MAX |
-| R6 Imgproc | 专项 28/28，上游 40/40，待双平台验证 | F32 Linear、F32 C3 Exact、形态学梯度，核对 ROI、尾部和上游结果 |
-| R7 集成验收 | Pipeline 专项通过，重跑三平台及性能测量 | ON/OFF、消毒器、头文件、平台 CI、双平台性能归档与接入预检 |
+| R5 Core | Linux Norm 和 Transform 的优化需回退 | 按列极值、小图范数、Transform、findNonZero 和 hconcat，复核逐元素 MAX |
+| R6 Imgproc | 三轮目标均未超限，上游通过 | F32 Linear、F32 C3 Exact、形态学梯度，核对 ROI、尾部和上游结果 |
+| R7 集成验收 | 首版 CI 通过，归档数据后复测架构限定版 | ON/OFF、消毒器、头文件、平台 CI、双平台性能归档与接入预检 |
 
 执行记录
 
@@ -302,3 +302,10 @@ Apple M5 七行和 Linux 三行。继续使用 `5aded64`、每轮 8% 门槛和�
 - `3b13076` 的源码包移位安装、直接包含和远程 FetchContent 各 3/3 通过。`cvh-0.1.0-3b130765e231.tar.gz` 的 SHA-256 为 `e568a9d2672159f83526a0e09807849121fbdd4181589e62f7e0fbdd76219be5`。
 - `3b13076` Linux 的 PipelinePropertyTest 检出顺序调用 F32 Resize 与预制权重的差异，误差 1.52587890625e-5 超出原有 1e-5。保留原测试和阈值，核对 F32 输入阶段的采样坐标与运算顺序。
 - 本地重现第 24、26、37、58 条随机链差异。让独立 Resize 与 Pipeline 的 F32 图像阶段共享半像素坐标和加权运算。保留 U8 输入阶段、Exact 除法以及原有 64 条链，新增先归一化再缩放的宽图用例。优化 ON、OFF、转译 x86-64 的 Pipeline 与零分配检查各 2/2，Imgproc 专项 28/28，上游 40/40。`3b13076` 的计时作业由新提交取代。
+- 新候选 `bb1364a` 运行[三平台 CI](https://github.com/zihaomu/cvh/actions/runs/49278427470)和 [Linux 计时](https://github.com/zihaomu/cvh/actions/runs/49278414356)，本地复用相同缓存重新编译。
+- `bb1364a` 移位安装、直接包含、远程固定版本 FetchContent 各 3/3 通过，源码归档 `cvh-0.1.0-bb1364a4573d.tar.gz` 的 SHA-256 为 `a164f210cdf2c74146664c288f876d04a0497da1bf888c1fc6d831c3db49c974`。
+- `bb1364a` 本地 Release ON 29/29、OFF 23/23、ASan/UBSan 24/24、转译 x86-64 6/6、独立头文件、ODR 和安装测试 15/15。此前失败的 Linux 上游和 Clang 作业均通过。
+- Apple M5 原 7 项热点均未超过 8%，按列求最大值 1920×1080 C3 从 1.244425 降到 0.280471 ms。但三轮 Core 各有 52、102、453 行超限，Imgproc 分别 6、44、25 行。Pipeline 120/144 行 CV 超限。保留每轮数据，沿用二进制追加 BA/AB/BA 及完整三轮 Pipeline。
+- Apple M5 按 BA/AB/BA 重跑，七行热点 6 轮均在原门槛内。全部 920 行中没有 6 轮均超限的用例，findContours 与 pyrUp 各有 5 轮超限，F32 C3 Exact 1 轮。Pipeline 同一二进制的追加三轮为 140/144 行 CV 超限。两组均无通过的性能谓词，均可逐字节重放。
+- `bb1364a` 原 Linux 三项均未连续超限。findNonZero 0.002313 → 0.000847 ms，F32 Linear 0.805257 → 0.245218 ms，hconcat 0.579197 → 0.670480 ms 且两轮超限。新增 23 行 Core 连续超限包含 15 行 U8 Norm、1 行 F32 C3→C4 Transform。1920×1080 C3 L2 比基线慢 46.4%，Transform 慢 24.8%。限制双累加和定宽仿射特化到 ARM64，让 x86 回到原路径。
+- `bb1364a` 的 6 项主 CI 均通过。[首轮性能报告](../benchmark/opencv_compare/results/2026-12-14-p8-residual/README.md)记录原 10 项与新增退化。Linux 的 F32 Linear 及密集 findNonZero 均未超限。两平台与 `554e825` 的校验和差异均为 3 个 F32 Linear 输入，均在上游逐一验过。保留失败候选的全部数据，架构限定版重新接受同一套门槛。

@@ -122,6 +122,7 @@ Current caveats:
 
 ## Dated Snapshots
 
+- [2026-12-14 P8 review of ten recurring regressions](results/2026-12-14-p8-residual/README.md)
 - [2026-12-14 P8 performance follow-up and paired regressions](results/2026-12-14-p8-recovery/README.md)
 - [2026-12-14 P8 candidate on ARM64 and x86-64](results/2026-12-14-p8-candidate/README.md)
   records product Auto and diagnostic runs after the GEMM fix.
