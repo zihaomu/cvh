@@ -3660,6 +3660,25 @@ TEST(PipelineValidationTest, one_shot_rejects_same_mat_without_mutating_input)
     EXPECT_EQ(input.size[1], original_cols);
 }
 
+TEST(PipelinePropertyTest, normalize_then_linear_resize_matches_f32_image_sampling)
+{
+    cvh::Mat input({13, 640}, CV_8UC3);
+    for (std::size_t i = 0; i < input.total() * 3; ++i)
+        input.data[i] = static_cast<uchar>((i * 37 + 9) & 255u);
+    cvh::Mat normalized;
+    cvh::pipe(input, normalized).normalize({10.f}, {1.25f}).run();
+    for (int width : {1, 480, 829})
+    {
+        cvh::Mat expected, actual;
+        cvh::resize(normalized, expected, cvh::Size(width, 19), 0., 0., cvh::INTER_LINEAR);
+        cvh::pipe(input, actual)
+            .normalize({10.f}, {1.25f})
+            .resize(width, 19, cvh::Interpolation::Linear)
+            .run();
+        expectSameFloatMat(actual, expected);
+    }
+}
+
 TEST(PipelinePropertyTest, deterministic_legal_chains_match_sequential_reference)
 {
     std::mt19937 random(0xC0FFEEu);

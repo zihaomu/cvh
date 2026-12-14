@@ -2,6 +2,7 @@
 #define CVH_IMGPROC_RESIZE_H
 
 #include "../detail/config.h"
+#include "../detail/linear_resize_f32.hpp"
 #include "../core/detail/dispatch_control.h"
 #include "detail/common.h"
 #if CVH_DETAIL_HAVE_OPENCV_UI
@@ -117,32 +118,16 @@ inline void resize_linear_u8c1_downsample2_opencv_intrin_impl(const Mat& src, Ma
 }
 #endif
 
-// Form the half-pixel coordinate in double, then round it to float before
-// splitting the integer location and weight, as in the reference resize.
 inline void resize_linear_f32(const Mat& src, Mat& dst, double fx, double fy)
 {
     const int channels = src.channels();
     const int cols = dst.size[1];
     const int rows = dst.size[0];
-    const double dx = 1.0 / (fx > 0 ? fx : static_cast<double>(cols) / src.size[1]);
-    const double dy = 1.0 / (fy > 0 ? fy : static_cast<double>(rows) / src.size[0]);
-    struct Tap
-    {
-        int first, second;
-        float weight;
-    };
-    const auto tap = [](int pos, double scale, int extent) {
-        const float coordinate = static_cast<float>((pos + 0.5) * scale - 0.5);
-        const int first = static_cast<int>(std::floor(coordinate));
-        if (first < 0)
-            return Tap{0, 0, 0.f};
-        if (first >= extent - 1)
-            return Tap{extent - 1, extent - 1, 0.f};
-        return Tap{first, first + 1, coordinate - first};
-    };
-    std::vector<Tap> columns(static_cast<size_t>(cols));
+    const LinearF32Axis horizontal(src.size[1], cols, fx);
+    const LinearF32Axis vertical(src.size[0], rows, fy);
+    std::vector<LinearF32Tap> columns(static_cast<size_t>(cols));
     for (int x = 0; x < cols; ++x)
-        columns[x] = tap(x, dx, src.size[1]);
+        columns[x] = horizontal(x);
 
     const size_t src_step = src.step(0);
     const size_t dst_step = dst.step(0);
@@ -153,21 +138,21 @@ inline void resize_linear_f32(const Mat& src, Mat& dst, double fx, double fy)
     };
     for (int y = 0; y < rows; ++y)
     {
-        const Tap v = tap(y, dy, src.size[0]);
+        const LinearF32Tap v = vertical(y);
         const uchar* top = src.data + v.first * src_step;
         const uchar* bottom = src.data + v.second * src_step;
         uchar* out = dst.data + y * dst_step;
         const auto interpolate_row = [&](size_t cn) {
             for (int x = 0; x < cols; ++x)
             {
-                const Tap h = columns[x];
+                const LinearF32Tap h = columns[x];
                 for (size_t c = 0; c < cn; ++c)
                 {
                     const size_t left = h.first * cn + c;
                     const size_t right = h.second * cn + c;
-                    const float a = load(top, left) * (1.f - h.weight) + load(top, right) * h.weight;
-                    const float b = load(bottom, left) * (1.f - h.weight) + load(bottom, right) * h.weight;
-                    const float value = a * (1.f - v.weight) + b * v.weight;
+                    const float a = interpolateLinearF32(load(top, left), load(top, right), h.weight);
+                    const float b = interpolateLinearF32(load(bottom, left), load(bottom, right), h.weight);
+                    const float value = interpolateLinearF32(a, b, v.weight);
                     std::memcpy(out + (x * cn + c) * sizeof(float), &value, sizeof(float));
                 }
             }

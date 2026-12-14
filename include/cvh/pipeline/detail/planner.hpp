@@ -4,6 +4,7 @@
 #include "fusion_rules.hpp"
 #include "ir.hpp"
 #include "../../core/mat.h"
+#include "../../detail/linear_resize_f32.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -410,6 +411,23 @@ inline void prepareResizeTables(PipelinePlannedStage& stage)
     stage.y1.resize(static_cast<std::size_t>(target_height));
     stage.wx.resize(static_cast<std::size_t>(target_width));
     stage.wy.resize(static_cast<std::size_t>(target_height));
+
+    if (source.data_type == PipelineDataType::F32)
+    {
+        const auto prepare_axis = [](int extent, int target, auto& first, auto& second, auto& weights) {
+            const LinearF32Axis axis(extent, target);
+            for (int i = 0; i < target; ++i)
+            {
+                const LinearF32Tap tap = axis(i);
+                first[i] = tap.first;
+                second[i] = tap.second;
+                weights[i] = tap.weight;
+            }
+        };
+        prepare_axis(source.width, target_width, stage.x0, stage.x1, stage.wx);
+        prepare_axis(source.height, target_height, stage.y0, stage.y1, stage.wy);
+        return;
+    }
 
     const float scale_x =
         static_cast<float>(source.width) / static_cast<float>(target_width);

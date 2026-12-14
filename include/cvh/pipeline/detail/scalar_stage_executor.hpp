@@ -5,6 +5,7 @@
 #include "linear_interpolation.hpp"
 #include "quantize.hpp"
 #include "../../core/mat.h"
+#include "../../detail/linear_resize_f32.hpp"
 #include "../../core/saturate.h"
 
 #include <cstddef>
@@ -151,7 +152,7 @@ inline PipelineStatus executeResizeTyped(const PipelinePlannedStage& stage,
             return linearInterpolateU8DerivedF32(
                 first, second, weight);
         }
-        return first + (second - first) * weight;
+        return interpolateLinearF32(first, second, weight);
     };
 
     for (int y = 0; y < target_rows; ++y)
@@ -273,7 +274,7 @@ inline PipelineStatus executeLetterboxTyped(
             return linearInterpolateU8DerivedF32(
                 first, second, weight);
         }
-        return first + (second - first) * weight;
+        return interpolateLinearF32(first, second, weight);
     };
 
     for (int y = 0; y < target.size[0]; ++y)
