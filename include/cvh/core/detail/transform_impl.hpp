@@ -130,6 +130,7 @@ inline void transform_typed(const Mat& src,
 {
     if (src.isContinuous() && dst.isContinuous())
     {
+#if defined(__aarch64__) || defined(_M_ARM64)
         // A fixed output width lets the compiler evaluate all four affine
         // rows together without changing the accumulation order per channel.
         if constexpr (SourceChannels == 3 && Affine && std::is_same<T, float>::value)
@@ -142,6 +143,7 @@ inline void transform_typed(const Mat& src,
                 return;
             }
         }
+#endif
         transform_span<T, SourceChannels, Affine>(
             reinterpret_cast<const T*>(src.data),
             reinterpret_cast<T*>(dst.data),

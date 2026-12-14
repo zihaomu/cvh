@@ -1886,6 +1886,7 @@ inline bool norm_u8_range(const uchar* first,
     if (norm_type == NORM_INF)
     {
         cv::v_uint8 maximum = cv::vx_setzero_u8();
+#if defined(__aarch64__) || defined(_M_ARM64)
         if (second == nullptr && length >= 2 * lanes)
         {
             cv::v_uint8 other = cv::vx_setzero_u8();
@@ -1896,6 +1897,7 @@ inline bool norm_u8_range(const uchar* first,
             }
             maximum = cv::v_max(maximum, other);
         }
+#endif
         for (; x + lanes <= length; x += lanes)
         {
             const cv::v_uint8 first_values = cv::vx_load(first + x);
@@ -1923,6 +1925,8 @@ inline bool norm_u8_range(const uchar* first,
                 vectors_per_chunk, (length - x) / lanes);
             const size_t end = x + vector_count * lanes;
             cv::v_uint32 accumulator = cv::vx_setzero_u32();
+#if defined(__aarch64__) || defined(_M_ARM64)
+            // Two independent chains help ARM64 but slow the x86 UI dot product.
             if (second == nullptr && vector_count >= 2)
             {
                 cv::v_uint32 other = cv::vx_setzero_u32();
@@ -1935,6 +1939,7 @@ inline bool norm_u8_range(const uchar* first,
                 }
                 accumulator = cv::v_add(accumulator, other);
             }
+#endif
             for (; x < end; x += lanes)
             {
                 const cv::v_uint8 first_values =
@@ -2848,6 +2853,7 @@ inline bool try_norm(const Mat& src,
 
 #if CVH_DETAIL_HAVE_OPENCV_UI && (CV_SIMD || CV_SIMD_SCALABLE) && \
     (CV_NEON || CV_SSE2 || CV_AVX2 || CV_AVX512_SKX)
+#if defined(__aarch64__) || defined(_M_ARM64)
     // Avoid building the masked row descriptor on the common flat U8 path.
     if (src.depth() == CV_8U && mask.empty() && src.isContinuous())
     {
@@ -2859,6 +2865,7 @@ inline bool try_norm(const Mat& src,
             result = flat;
         return used;
     }
+#endif
     const PixelRows rows = pixel_rows(src, mask);
     NormResult candidate;
     bool used_vector_block = false;

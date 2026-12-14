@@ -287,9 +287,9 @@ Apple M5 七行和 Linux 三行。继续使用 `5aded64`、每轮 8% 门槛和�
 
 | 批次 | 状态 | 验收依据 |
 | --- | --- | --- |
-| R5 Core | Linux Norm 和 Transform 的优化需回退 | 按列极值、小图范数、Transform、findNonZero 和 hconcat，复核逐元素 MAX |
+| R5 Core | 已限制到 ARM64，双架构专项通过，待原生计时 | 按列极值、小图范数、Transform、findNonZero 和 hconcat，复核逐元素 MAX |
 | R6 Imgproc | 三轮目标均未超限，上游通过 | F32 Linear、F32 C3 Exact、形态学梯度，核对 ROI、尾部和上游结果 |
-| R7 集成验收 | 首版 CI 通过，归档数据后复测架构限定版 | ON/OFF、消毒器、头文件、平台 CI、双平台性能归档与接入预检 |
+| R7 集成验收 | 开始限定版完整验证 | ON/OFF、消毒器、头文件、平台 CI、双平台性能归档与接入预检 |
 
 执行记录
 
@@ -309,3 +309,4 @@ Apple M5 七行和 Linux 三行。继续使用 `5aded64`、每轮 8% 门槛和�
 - Apple M5 按 BA/AB/BA 重跑，七行热点 6 轮均在原门槛内。全部 920 行中没有 6 轮均超限的用例，findContours 与 pyrUp 各有 5 轮超限，F32 C3 Exact 1 轮。Pipeline 同一二进制的追加三轮为 140/144 行 CV 超限。两组均无通过的性能谓词，均可逐字节重放。
 - `bb1364a` 原 Linux 三项均未连续超限。findNonZero 0.002313 → 0.000847 ms，F32 Linear 0.805257 → 0.245218 ms，hconcat 0.579197 → 0.670480 ms 且两轮超限。新增 23 行 Core 连续超限包含 15 行 U8 Norm、1 行 F32 C3→C4 Transform。1920×1080 C3 L2 比基线慢 46.4%，Transform 慢 24.8%。限制双累加和定宽仿射特化到 ARM64，让 x86 回到原路径。
 - `bb1364a` 的 6 项主 CI 均通过。[首轮性能报告](../benchmark/opencv_compare/results/2026-12-14-p8-residual/README.md)记录原 10 项与新增退化。Linux 的 F32 Linear 及密集 findNonZero 均未超限。两平台与 `554e825` 的校验和差异均为 3 个 F32 Linear 输入，均在上游逐一验过。保留失败候选的全部数据，架构限定版重新接受同一套门槛。
+- 回退后，ARM64 和转译 x86-64 各有 38 个归约和 Transform 专项通过，两个完整 Core 模块也通过。x86 使用原先的单累加、通用通道处理及完整行描述。
