@@ -80,3 +80,23 @@ TEST(MatOpenCVCompatTest, release_then_recreate_remains_usable)
         EXPECT_FLOAT_EQ(out[i], 3.0f);
     }
 }
+
+TEST(MatOpenCVCompatTest, recreate_discards_parent_geometry_and_old_nd_strides)
+{
+    Mat parent({8, 12}, CV_8UC3);
+    Mat view = parent(Range(1, 6), Range(2, 9));
+    ASSERT_TRUE(view.extrInfo);
+    view.create({3, 5}, CV_32F);
+    EXPECT_FALSE(view.extrInfo);
+    EXPECT_EQ(view.step(0), 5 * sizeof(float));
+    EXPECT_EQ(view.step(1), sizeof(float));
+    EXPECT_TRUE(view.isContinuous());
+    view.create({2, 3, 4}, CV_16U);
+    EXPECT_EQ(view.step(2), sizeof(ushort));
+    view.release();
+    view.create({8, 12}, CV_8UC3);
+    EXPECT_EQ(view.step(0), 36u);
+    EXPECT_EQ(view.step(1), 3u);
+    EXPECT_EQ(view.stepBuf[2], 0u);
+    EXPECT_NE(view.u, parent.u);
+}

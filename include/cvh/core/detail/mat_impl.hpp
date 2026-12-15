@@ -752,7 +752,16 @@ inline void Mat::create(int _dims, const int* _sizes, int _type)
 
     matType = _type;
     _setSize(*this, _dims, _sizes);
-    lite_mat_detail::update_continuous_steps(*this);
+    if (dims == 2)
+    {
+        // release() already cleared the old strides and ROI metadata.
+        stepBuf[1] = elemSize();
+        stepBuf[0] = stepBuf[1] * static_cast<size_t>(size[1]);
+    }
+    else
+    {
+        lite_mat_detail::update_continuous_steps(*this);
+    }
 
     if (total() > 0)
     {

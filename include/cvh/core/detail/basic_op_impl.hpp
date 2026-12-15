@@ -57,7 +57,7 @@ inline void ensure_same_type_and_shape(const Mat& a, const Mat& b, const char* f
         CV_Error_(Error::StsBadType,
                   ("%s type mismatch, a_type=%d b_type=%d", fn_name, a.type(), b.type()));
     }
-    if (a.shape() != b.shape())
+    if (a.size != b.size)
     {
         CV_Error_(Error::StsUnmatchedSizes, ("%s shape mismatch", fn_name));
     }
@@ -73,7 +73,7 @@ inline void ensure_binary_dst_like_src(const Mat& src, Mat& dst, const char* fn_
         return;
     }
 
-    if (dst.type() != src.type() || dst.shape() != src.shape())
+    if (dst.type() != src.type() || dst.size != src.size)
     {
         CV_Error_(Error::StsBadType,
                   ("%s dst mismatch, src_type=%d dst_type=%d", fn_name, src.type(), dst.type()));

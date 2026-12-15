@@ -99,6 +99,46 @@ TEST(ArrayLayoutDispatchInternalTest, channel_ui_matches_scalar_for_c3_c4_roi_an
     cpu::set_dispatch_mode(cpu::DispatchMode::Auto);
 }
 
+TEST(ArrayLayoutDispatchInternalTest, insert_c3_preserves_other_bytes_on_unaligned_views)
+{
+    for (int depth : {CV_8U, CV_8S})
+    for (int width : {1, 15, 16, 17, 32, 67})
+    for (int channel = 0; channel < 3; ++channel)
+    {
+        SCOPED_TRACE(width);
+        SCOPED_TRACE(channel);
+        Mat plane({5, width + 7}, CV_MAKETYPE(depth, 1));
+        Mat parent({5, width + 5}, CV_MAKETYPE(depth, 3));
+        fill_incrementing_bytes(plane, 189);
+        fill_incrementing_bytes(parent, 7);
+        Mat src = plane(Range(1, 4), Range(1, width + 1));
+        Mat expected = parent.clone();
+        for (int y = 0; y < 3; ++y)
+            for (int x = 0; x < width; ++x)
+                expected.data[(y + 1) * expected.step(0) + (x + 1) * 3 + channel] =
+                    src.data[y * src.step(0) + x];
+
+        for (auto mode : {cpu::DispatchMode::ScalarOnly, cpu::DispatchMode::Auto,
+                          cpu::DispatchMode::OpenCVUIOnly, cpu::DispatchMode::NeonOnly,
+                          cpu::DispatchMode::Avx2Only})
+        {
+            const cvh::test::DispatchModeGuard guard(mode);
+            Mat actual = parent.clone();
+            Mat dst = actual(Range(1, 4), Range(1, width + 1));
+            insertChannel(src, dst, channel);
+            bool ui = false;
+#if CVH_DETAIL_HAVE_OPENCV_UI && (CV_SIMD || CV_SIMD_SCALABLE) && \
+    (CV_NEON || CV_SSE2 || CV_AVX2 || CV_AVX512_SKX)
+            ui = (mode == cpu::DispatchMode::Auto || mode == cpu::DispatchMode::OpenCVUIOnly)
+                && width >= cv::VTraits<cv::v_uint8>::vlanes();
+#endif
+            EXPECT_EQ(cpu::last_dispatch_tag(), ui ? cpu::DispatchTag::OpenCVUI
+                                                   : cpu::DispatchTag::Scalar);
+            expect_same_bytes(expected, actual);
+        }
+    }
+}
+
 TEST(ArrayLayoutDispatchInternalTest, flip_and_rotate_ui_match_scalar_for_roi_and_tail)
 {
     const cvh::test::DispatchModeGuard dispatch_mode_guard;

@@ -806,6 +806,18 @@ bool validate_core_layout_op(CoreLayoutOpId op,
     return matches_bytes(expected, actual_data, actual_bytes, 0);
 }
 
+bool validate_insert_channel(int rows, int cols, int channel,
+                             void* source, std::size_t source_step,
+                             void* reference, std::size_t destination_step,
+                             const void* actual, std::size_t actual_bytes)
+{
+    cv::Mat plane(rows, cols, CV_8UC1, source, source_step);
+    cv::Mat parent(rows + 2, cols + 4, CV_8UC3, reference, destination_step);
+    cv::Mat roi = parent(cv::Rect(1, 1, cols, rows));
+    cv::insertChannel(plane, roi, channel);
+    return matches_bytes(parent, actual, actual_bytes, 0);
+}
+
 bool validate_core_mix_channels(CoreDepthId depth,
                                 int rows,
                                 int cols,

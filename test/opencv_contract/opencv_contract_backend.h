@@ -221,6 +221,11 @@ bool validate_core_layout_op(CoreLayoutOpId op,
                              const void* actual_data,
                              std::size_t actual_bytes);
 
+bool validate_insert_channel(int rows, int cols, int channel,
+                             void* source, std::size_t source_step,
+                             void* reference, std::size_t destination_step,
+                             const void* actual, std::size_t actual_bytes);
+
 bool validate_core_mix_channels(CoreDepthId depth,
                                 int rows,
                                 int cols,

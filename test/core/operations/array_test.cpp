@@ -311,6 +311,14 @@ TEST(ArrayTest, invalid_shapes_types_and_masks_throw)
 
     EXPECT_THROW(absdiff(a, wrong_shape, out), Exception);
     EXPECT_THROW(min(a, wrong_type, out), Exception);
+    Mat plane({2, 6}, CV_8U);
+    Mat volume({2, 2, 3}, CV_8U);
+    Mat different_axes({2, 3, 2}, CV_8U);
+    Mat empty_result;
+    EXPECT_THROW(min(plane, volume, empty_result), Exception);
+    EXPECT_THROW(min(volume, different_axes, empty_result), Exception);
+    EXPECT_THROW(min(volume, volume, plane), Exception);
+    EXPECT_THROW(min(volume, volume, different_axes), Exception);
     EXPECT_THROW(bitwise_and(a, a, out, bad_mask), Exception);
     EXPECT_THROW(inRange(a, wrong_shape, wrong_shape, out), Exception);
 }

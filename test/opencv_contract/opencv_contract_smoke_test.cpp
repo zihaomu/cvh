@@ -1246,6 +1246,34 @@ TEST(OpenCVContractSmoke_TEST, core_layout_ops_match_upstream_bytes)
     }
 }
 
+TEST(OpenCVContractSmoke_TEST, core_insert_channel_matches_padded_upstream)
+{
+    constexpr int rows = 5;
+    for (const int cols : {15, 16, 17, 37, 67, 640})
+    {
+        Mat input({rows, cols + 3}, CV_8UC1);
+        Mat initial({rows + 2, cols + 4}, CV_8UC3);
+        fill_core_depth(input, cvh_test_opencv_contract::CoreDepthId::U8, 0x271928u);
+        fill_core_depth(initial, cvh_test_opencv_contract::CoreDepthId::U8, 0x8726u);
+        Mat plane = input(Range(0, rows), Range(1, cols + 1));
+        for (int channel = 0; channel < 3; ++channel)
+        for (auto mode : {cpu::DispatchMode::Auto, cpu::DispatchMode::ScalarOnly,
+                          cpu::DispatchMode::OpenCVUIOnly})
+        {
+            SCOPED_TRACE(cols);
+            SCOPED_TRACE(channel);
+            cvh::test::DispatchModeGuard guard(mode);
+            Mat actual = initial.clone(), expected = initial.clone();
+            Mat roi = actual(Range(1, rows + 1), Range(1, cols + 1));
+            insertChannel(plane, roi, channel);
+            EXPECT_TRUE(cvh_test_opencv_contract::validate_insert_channel(
+                rows, cols, channel, plane.data, plane.step(0),
+                expected.data, expected.step(0), actual.data,
+                actual.total() * actual.elemSize()));
+        }
+    }
+}
+
 TEST(OpenCVContractSmoke_TEST, core_mix_flip_nd_and_broadcast_match_upstream)
 {
     using cvh_test_opencv_contract::CoreDepthId;
