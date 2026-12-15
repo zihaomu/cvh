@@ -1056,6 +1056,42 @@ TEST(OpenCVContractSmoke_TEST, normalize_u8_matches_upstream_on_padded_rows_and_
     }
 }
 
+TEST(OpenCVContractSmoke_TEST, wide_u8_rows_and_f32_masks_match_upstream)
+{
+    using namespace cvh_test_opencv_contract;
+    constexpr std::uint32_t seed = 0x52acb17u;
+    for (int cols : {16, 35, 67, 1921})
+    {
+        SCOPED_TRACE(cols);
+        for (int channels : {1, 3})
+        {
+            Mat parent({5, cols + 3}, CV_MAKETYPE(CV_8U, channels));
+            Mat src = parent.colRange(1, cols + 1);
+            fill_core_depth(src, CoreDepthId::U8, seed);
+            for (int op : {REDUCE_SUM, REDUCE_AVG, REDUCE_MIN, REDUCE_MAX})
+            {
+                Mat dst;
+                reduce(src, dst, 1, op, CV_64F);
+                EXPECT_TRUE(validate_core_reduce_f64(CoreDepthId::U8, 5, cols, channels,
+                    seed, 1, op, dst.data, dst.total() * dst.elemSize()));
+            }
+        }
+        Mat parent({5, cols + 5}, CV_32FC1);
+        Mat src = parent.colRange(1, cols + 1);
+        fill_core_depth(src, CoreDepthId::F32, seed);
+        Mat dst;
+        run_core_layout_op(CoreLayoutOpId::CopyMask, src, CoreDepthId::F32, seed, dst);
+        EXPECT_TRUE(validate_core_layout_op(CoreLayoutOpId::CopyMask, CoreDepthId::F32,
+            5, cols, 1, seed, dst.data, dst.total() * dst.elemSize()));
+        for (int x = 1; x < cols; x += 13)
+            src.at<float>(2, x) = std::numeric_limits<float>::quiet_NaN();
+        Mat actual = src.clone();
+        patchNaNs(actual, -3.5);
+        EXPECT_TRUE(validate_patch_nans(5, cols, src.data, src.step(0),
+                                         actual.data, actual.total() * actual.elemSize()));
+    }
+}
+
 TEST(OpenCVContractSmoke_TEST, core_reduce_and_normalize_match_upstream)
 {
     using cvh_test_opencv_contract::CoreDepthId;
@@ -2387,6 +2423,48 @@ TEST(OpenCVContractSmoke_TEST, phase2_connected_components_match_upstream)
             stats.data, stats.total() * stats.elemSize(),
             centroids.data, centroids.total() * centroids.elemSize(),
             count)) << "connectivity=" << connectivity;
+    }
+}
+
+TEST(OpenCVContractSmoke_TEST, contours_match_on_padded_rows_and_wrapped_labels)
+{
+    for (int cols : {1, 7, 8, 9, 16, 17, 67, 320})
+    {
+        SCOPED_TRACE(cols);
+        Mat parent({39, cols + 5}, CV_8UC1);
+        parent.setTo(Scalar::all(153));
+        Mat src = parent(Range(1, 38), Range(1, cols + 1));
+        src.setTo(Scalar::all(0));
+        for (int y = 0; y < 37; y += 3)
+            for (int x = 0; x < cols; x += 3)
+                src.at<uchar>(y, x) = (x + y) % 2 ? 1 : 255;
+        if (cols >= 16)
+        {
+            for (int y = 11; y <= 23; ++y)
+                for (int x = 5; x <= 15; ++x)
+                    src.at<uchar>(y, x) = y == 11 || y == 23 || x == 5 || x == 15 ? 128 : 0;
+        }
+        const Mat original = parent.clone();
+        for (int mode : {RETR_EXTERNAL, RETR_LIST})
+        for (int method : {CHAIN_APPROX_NONE, CHAIN_APPROX_SIMPLE})
+        {
+            std::vector<std::vector<Point>> contours;
+            findContours(src, contours, mode, method, Point(-4, 7));
+            std::vector<int> xy;
+            std::vector<std::size_t> sizes;
+            for (const auto& contour : contours)
+            {
+                sizes.push_back(contour.size());
+                for (const auto& p : contour)
+                {
+                    xy.push_back(p.x);
+                    xy.push_back(p.y);
+                }
+            }
+            ASSERT_EQ(std::memcmp(original.data, parent.data, parent.total()), 0);
+            EXPECT_TRUE(cvh_test_opencv_contract::validate_contour_mask(37, cols,
+                src.data, src.step(0), mode, method, -4, 7, xy.data(), sizes.data(), sizes.size()));
+        }
     }
 }
 

@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <limits>
 #include <type_traits>
 
@@ -945,6 +946,76 @@ inline bool reduce_axis1_f32_accumulation(const Mat& src,
 }
 #endif
 
+// Even INT_MAX bytes of value 255 fit in a 64-bit sum. Defer conversion
+// until the row is complete, including the scalar tail.
+template<int Channels, typename WriteFn>
+inline void sum_u8_rows(const Mat& src, int rtype, WriteFn& write)
+{
+    const int lanes = cv::VTraits<cv::v_uint8>::vlanes();
+    const int cols = src.size.p[1];
+    const size_t step = src.step(0);
+    for (int row = 0; row < src.size.p[0]; ++row)
+    {
+        const uchar* p = src.data + static_cast<size_t>(row) * step;
+        std::uint64_t sums[Channels] = {};
+        int x = 0;
+        for (; x <= cols - lanes; x += lanes, p += Channels * lanes)
+        {
+            for_each_channel_vector<cv::v_uint8>(
+                p, Channels, [&](int c, const cv::v_uint8& v) {
+                    sums[c] += cv::v_reduce_sum(v);
+                });
+        }
+        for (; x < cols; ++x, p += Channels)
+            for (int c = 0; c < Channels; ++c)
+                sums[c] += p[c];
+        for (int c = 0; c < Channels; ++c)
+        {
+            const long double value = static_cast<long double>(sums[c]);
+            write(row, c, rtype == REDUCE_AVG ? value / cols : value);
+        }
+    }
+    cv::v_cleanup();
+}
+
+// Reduce the three extrema once per row instead of once per vector.
+template<bool Minimum, typename WriteFn>
+inline void extrema_u8c3_rows(const Mat& src, WriteFn& write)
+{
+    const int lanes = cv::VTraits<cv::v_uint8>::vlanes();
+    const int cols = src.size.p[1];
+    const size_t step = src.step(0);
+    const auto combine = [](const cv::v_uint8& a, const cv::v_uint8& b) {
+        return Minimum ? cv::v_min(a, b) : cv::v_max(a, b);
+    };
+    const auto finish = [](const cv::v_uint8& v) -> uchar {
+        return Minimum ? cv::v_reduce_min(v) : cv::v_reduce_max(v);
+    };
+    for (int row = 0; row < src.size.p[0]; ++row)
+    {
+        const uchar* p = src.data + static_cast<size_t>(row) * step;
+        cv::v_uint8 a, b, c;
+        cv::v_load_deinterleave(p, a, b, c);
+        p += 3 * lanes;
+        int x = lanes;
+        for (; x <= cols - lanes; x += lanes, p += 3 * lanes)
+        {
+            cv::v_uint8 u, v, w;
+            cv::v_load_deinterleave(p, u, v, w);
+            a = combine(a, u);
+            b = combine(b, v);
+            c = combine(c, w);
+        }
+        uchar best[] = {finish(a), finish(b), finish(c)};
+        for (; x < cols; ++x, p += 3)
+            for (int ch = 0; ch < 3; ++ch)
+                best[ch] = Minimum ? std::min(best[ch], p[ch]) : std::max(best[ch], p[ch]);
+        for (int ch = 0; ch < 3; ++ch)
+            write(row, ch, static_cast<long double>(best[ch]));
+    }
+    cv::v_cleanup();
+}
+
 template<typename T, typename Vector, typename WriteFn>
 inline bool reduce_axis1(const Mat& src,
                          int rtype,
@@ -968,6 +1039,27 @@ inline bool reduce_axis1(const Mat& src,
     if (cols < lanes)
     {
         return false;
+    }
+
+    if constexpr (std::is_same<T, uchar>::value)
+    {
+        if (channels == 3 && (rtype == REDUCE_MIN || rtype == REDUCE_MAX))
+        {
+            if (rtype == REDUCE_MIN)
+                extrema_u8c3_rows<true>(src, write);
+            else
+                extrema_u8c3_rows<false>(src, write);
+            return true;
+        }
+        if ((channels == 1 || channels == 3) &&
+            (rtype == REDUCE_SUM || rtype == REDUCE_AVG))
+        {
+            if (channels == 1)
+                sum_u8_rows<1>(src, rtype, write);
+            else
+                sum_u8_rows<3>(src, rtype, write);
+            return true;
+        }
     }
 
     if (channels == 1 &&

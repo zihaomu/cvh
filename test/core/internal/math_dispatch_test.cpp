@@ -239,6 +239,32 @@ TEST(MathDispatchInternalTest, ui_patch_nans_preserves_non_nan_bits_on_roi_and_t
     expect_mat_bytes_equal(src, scalar_expected);
 }
 
+TEST(MathDispatchInternalTest, patch_nans_checks_every_vector_and_preserves_parent)
+{
+    Mat input({5, 143}, CV_32FC1);
+    input.setTo(Scalar::all(-0.0));
+    Mat expected = input.clone();
+    for (int x : {0, 3, 4, 8, 15, 16, 23, 31, 32, 47, 63, 64, 128, 136})
+    {
+        input.at<float>(2, x + 1) = std::numeric_limits<float>::quiet_NaN();
+        expected.at<float>(2, x + 1) = 7.f;
+    }
+    input.at<float>(0, 1) = std::numeric_limits<float>::quiet_NaN();
+    expected.at<float>(0, 1) = input.at<float>(0, 1);
+    for (auto mode : {cpu::DispatchMode::Auto, cpu::DispatchMode::ScalarOnly,
+                      cpu::DispatchMode::OpenCVUIOnly, cpu::DispatchMode::NeonOnly,
+                      cpu::DispatchMode::Avx2Only})
+    {
+        DispatchModeGuard guard(mode);
+        Mat parent = input.clone();
+        Mat src = parent(Range(1, 4), Range(1, 138));
+        patchNaNs(src, 7.0);
+        EXPECT_EQ(cpu::last_dispatch_tag(), math_detail::ui::enabled()
+            ? cpu::DispatchTag::OpenCVUI : cpu::DispatchTag::Scalar);
+        expect_mat_bytes_equal(parent, expected);
+    }
+}
+
 TEST(MathDispatchInternalTest, ui_exp_and_log_match_scalar_on_roi_alias_and_special_values)
 {
     if (!math_detail::ui::enabled())

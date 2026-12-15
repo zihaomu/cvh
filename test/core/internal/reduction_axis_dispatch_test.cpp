@@ -102,6 +102,45 @@ TEST(ReductionAxisDispatchInternalTest,
 }
 
 TEST(ReductionAxisDispatchInternalTest,
+     u8_row_totals_include_tails_and_do_not_wrap)
+{
+    for (int channels : {1, 3})
+    for (int width : {1, 15, 16, 17, 65, 1923})
+    {
+        Mat parent({4, width + 7}, CV_MAKETYPE(CV_8U, channels));
+        parent.setTo(Scalar::all(19));
+        Mat src = parent(Range(1, 3), Range(1, width + 1));
+        for (int y = 0; y < 2; ++y)
+            for (int x = 0; x < width; ++x)
+                for (int c = 0; c < channels; ++c)
+                    src.at<uchar>(y, x, c) = static_cast<uchar>(255 - c - y - (x == width - 1));
+        for (auto mode : {cpu::DispatchMode::Auto, cpu::DispatchMode::ScalarOnly,
+                          cpu::DispatchMode::OpenCVUIOnly, cpu::DispatchMode::NeonOnly,
+                          cpu::DispatchMode::Avx2Only})
+        for (int op : {REDUCE_SUM, REDUCE_AVG, REDUCE_MIN, REDUCE_MAX})
+        {
+            DispatchModeGuard guard(mode);
+            Mat dst;
+            reduce(src, dst, 1, op, CV_64F);
+            const bool ui = detail::reduce_ui::enabled() && width >= reduce_test_lanes(CV_8U);
+            EXPECT_EQ(cpu::last_dispatch_tag(), ui ? cpu::DispatchTag::OpenCVUI
+                                                   : cpu::DispatchTag::Scalar);
+            for (int y = 0; y < 2; ++y)
+                for (int c = 0; c < channels; ++c)
+                {
+                    const double sum = (255 - c - y) * width - 1;
+                    double expected = op == REDUCE_SUM ? sum : sum / width;
+                    if (op == REDUCE_MIN)
+                        expected = 254 - c - y;
+                    if (op == REDUCE_MAX)
+                        expected = 255 - c - y - (width == 1);
+                    EXPECT_DOUBLE_EQ(dst.at<double>(y, 0, c), expected);
+                }
+        }
+    }
+}
+
+TEST(ReductionAxisDispatchInternalTest,
      reduce_ui_preserves_saturation_special_values_alias_and_fallbacks)
 {
     bool ui_enabled = false;

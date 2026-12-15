@@ -38,6 +38,51 @@ TEST(ArrayLayoutDispatchInternalTest, masked_copy_matches_scalar_for_common_u8_l
     cpu::set_dispatch_mode(cpu::DispatchMode::Auto);
 }
 
+TEST(ArrayLayoutDispatchInternalTest, masked_f32_selects_whole_pixels_on_padded_views)
+{
+    for (int width : {1, 15, 16, 17, 31, 32, 65})
+    {
+        SCOPED_TRACE(width);
+        Mat parent({5, width + 7}, CV_32FC1);
+        Mat mask_parent({5, width + 3}, CV_8UC1);
+        Mat initial({5, width + 5}, CV_32FC1);
+        fill_incrementing_bytes(parent, 33);
+        fill_incrementing_bytes(initial, 19);
+        Mat source = parent(Range(1, 4), Range(1, width + 1));
+        Mat mask = mask_parent(Range(1, 4), Range(2, width + 2));
+        Mat expected = initial.clone();
+        const unsigned bits[] = {0x80000000u, 0x7fc00123u, 0x7f800001u, 0xff800000u};
+        for (int y = 0; y < 3; ++y)
+            for (int x = 0; x < width; ++x)
+            {
+                const auto value = bits[(x + y) % 4];
+                std::memcpy(source.data + y * source.step(0) + x * 4, &value, 4);
+                mask.at<uchar>(y, x) = (x + y) % 3 == 0 ? 0 : (x % 2 ? 1 : 128);
+                if (mask.at<uchar>(y, x))
+                    std::memcpy(expected.data + (y + 1) * expected.step(0) + (x + 1) * 4,
+                                &value, 4);
+            }
+        for (auto mode : {cpu::DispatchMode::ScalarOnly, cpu::DispatchMode::Auto,
+                          cpu::DispatchMode::OpenCVUIOnly, cpu::DispatchMode::NeonOnly,
+                          cpu::DispatchMode::Avx2Only})
+        {
+            const cvh::test::DispatchModeGuard guard(mode);
+            Mat actual = initial.clone();
+            Mat dst = actual(Range(1, 4), Range(1, width + 1));
+            copyTo(source, dst, mask);
+            bool ui = false;
+#if CVH_DETAIL_HAVE_OPENCV_UI && (CV_SIMD || CV_SIMD_SCALABLE) && \
+    (CV_NEON || CV_SSE2 || CV_AVX2 || CV_AVX512_SKX)
+            ui = (mode == cpu::DispatchMode::Auto || mode == cpu::DispatchMode::OpenCVUIOnly)
+                && width >= cv::VTraits<cv::v_uint8>::vlanes();
+#endif
+            EXPECT_EQ(cpu::last_dispatch_tag(), ui ? cpu::DispatchTag::OpenCVUI
+                                                   : cpu::DispatchTag::Scalar);
+            expect_same_bytes(expected, actual);
+        }
+    }
+}
+
 TEST(ArrayLayoutDispatchInternalTest, channel_ui_matches_scalar_for_c3_c4_roi_and_tail)
 {
     const cvh::test::DispatchModeGuard dispatch_mode_guard;

@@ -665,7 +665,14 @@ bool validate_core_reduce_f64(CoreDepthId depth,
     cv::Mat src(rows, cols, CV_MAKETYPE(cv_depth(depth), channels));
     fill_by_depth(src, depth, seed);
     cv::Mat expected;
-    cv::reduce(src, expected, dim, reduce_type, CV_64F);
+    if (depth == CoreDepthId::U8 && (reduce_type == cv::REDUCE_MIN || reduce_type == cv::REDUCE_MAX))
+    {
+        cv::Mat bytes;
+        cv::reduce(src, bytes, dim, reduce_type, CV_8U);
+        bytes.convertTo(expected, CV_64F);
+    }
+    else
+        cv::reduce(src, expected, dim, reduce_type, CV_64F);
     const double tolerance =
         depth == CoreDepthId::F32 ? 2e-6 : 2e-12;
     return matches_f64_values(
@@ -1933,6 +1940,14 @@ bool validate_phase2_connected_components(int connectivity,
            matches_f64_values(centroids, actual_centroids, centroids_bytes, 1e-12);
 }
 
+bool validate_patch_nans(int rows, int cols, void* source, std::size_t step,
+                         const void* actual, std::size_t bytes)
+{
+    cv::Mat expected = cv::Mat(rows, cols, CV_32FC1, source, step).clone();
+    cv::patchNaNs(expected, -3.5);
+    return matches_bytes(expected, actual, bytes, 0);
+}
+
 bool validate_phase2_contours(int mode,
                               int method,
                               int offset_x,
@@ -1946,6 +1961,17 @@ bool validate_phase2_contours(int mode,
     cv::rectangle(image, cv::Rect(3, 2, 3, 3), cv::Scalar(0), cv::FILLED);
     image.at<unsigned char>(7, 9) = 255;
     image.at<unsigned char>(8, 10) = 255;
+    return validate_contour_mask(image.rows, image.cols, image.data, image.step,
+                                 mode, method, offset_x, offset_y, actual_xy,
+                                 actual_sizes, actual_contour_count);
+}
+
+bool validate_contour_mask(int rows, int cols, void* source, std::size_t step,
+                           int mode, int method, int offset_x, int offset_y,
+                           const int* actual_xy, const std::size_t* actual_sizes,
+                           std::size_t actual_contour_count)
+{
+    cv::Mat image(rows, cols, CV_8UC1, source, step);
     std::vector<std::vector<cv::Point>> expected;
     cv::findContours(image, expected, mode, method, cv::Point(offset_x, offset_y));
     if (expected.size() != actual_contour_count ||

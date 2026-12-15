@@ -464,6 +464,13 @@ bool validate_phase2_connected_components(int connectivity,
                                           std::size_t centroids_bytes,
                                           int actual_count);
 
+bool validate_patch_nans(int rows, int cols, void* source, std::size_t step,
+                         const void* actual, std::size_t bytes);
+
+bool validate_contour_mask(int rows, int cols, void* source, std::size_t step,
+                           int mode, int method, int offset_x, int offset_y,
+                           const int* xy, const std::size_t* sizes, std::size_t count);
+
 bool validate_phase2_contours(int mode,
                               int method,
                               int offset_x,

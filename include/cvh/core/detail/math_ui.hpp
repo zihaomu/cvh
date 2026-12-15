@@ -243,22 +243,26 @@ inline bool apply_patch_nans_f32(float* src,
     const cv::v_int32 positive_mask = cv::vx_setall_s32(0x7fffffff);
     const cv::v_int32 exponent_mask = cv::vx_setall_s32(0x7f800000);
     const cv::v_float32 replacement_vector = cv::vx_setall_f32(replacement);
+    const auto nan_mask = [&](const cv::v_float32& value) {
+        return cv::v_lt(exponent_mask, cv::v_and(cv::v_reinterpret_as_s32(value), positive_mask));
+    };
     for (size_t row = 0; row < rows; ++row)
     {
         float* src_row = reinterpret_cast<float*>(
             reinterpret_cast<uchar*>(src) + row * src_step);
         size_t x = 0;
-        for (; x + block <= row_scalars; x += block)
+        // Check four vectors at once. Finite runs need no stores.
+        for (; x + block * 2 <= row_scalars; x += block * 2)
         {
             const cv::v_float32 value0 = cv::vx_load(src_row + x);
             const cv::v_float32 value1 = cv::vx_load(src_row + x + lanes);
-            const cv::v_int32 bits0 = cv::v_reinterpret_as_s32(value0);
-            const cv::v_int32 bits1 = cv::v_reinterpret_as_s32(value1);
-            const cv::v_int32 nan0 =
-                cv::v_lt(exponent_mask, cv::v_and(bits0, positive_mask));
-            const cv::v_int32 nan1 =
-                cv::v_lt(exponent_mask, cv::v_and(bits1, positive_mask));
-            if (cv::v_check_any(cv::v_or(nan0, nan1)))
+            const cv::v_float32 value2 = cv::vx_load(src_row + x + block);
+            const cv::v_float32 value3 = cv::vx_load(src_row + x + block + lanes);
+            const auto nan0 = nan_mask(value0);
+            const auto nan1 = nan_mask(value1);
+            const auto nan2 = nan_mask(value2);
+            const auto nan3 = nan_mask(value3);
+            if (cv::v_check_any(cv::v_or(cv::v_or(nan0, nan1), cv::v_or(nan2, nan3))))
             {
                 cv::vx_store(
                     src_row + x,
@@ -272,6 +276,10 @@ inline bool apply_patch_nans_f32(float* src,
                         cv::v_reinterpret_as_f32(nan1),
                         replacement_vector,
                         value1));
+                cv::vx_store(src_row + x + block,
+                             cv::v_select(cv::v_reinterpret_as_f32(nan2), replacement_vector, value2));
+                cv::vx_store(src_row + x + block + lanes,
+                             cv::v_select(cv::v_reinterpret_as_f32(nan3), replacement_vector, value3));
             }
         }
         for (; x + lanes <= row_scalars; x += lanes)
