@@ -11,6 +11,10 @@ on:
         description: "Collect internal, Auto, forced-path and stable Pipeline measurements"
         type: boolean
         default: false
+      internal_only:
+        description: "Repeat the internal suites on two Linux runners (full candidate takes precedence)"
+        type: boolean
+        default: false
       pr_number:
         description: "Optional PR number. If set, run against refs/pull/<pr>/merge."
         required: false
@@ -34,7 +38,7 @@ jobs:
   opencv_compare_auto:
     name: OpenCV Compare Auto
     if: >
-      !inputs.release_candidate && (github.event_name != 'pull_request' ||
+      !inputs.release_candidate && !inputs.internal_only && (github.event_name != 'pull_request' ||
       contains(github.event.pull_request.labels.*.name, 'ci/run-opencv-compare'))
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -81,6 +85,34 @@ jobs:
           name: opencv-compare-auto
           path: build-ci-compare-reports/*
           if-no-files-found: warn
+
+  internal:
+    if: github.event_name == 'workflow_dispatch' && inputs.internal_only && !inputs.release_candidate
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        replica: [1, 2]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Collect three paired measurements on this host
+        run: |
+          scripts/measure_candidate.sh 5aded649ee81374e32b51fc4bbdd376daa860009 build-evidence --internal-only
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: internal-linux-${{ matrix.replica }}
+          if-no-files-found: error
+          path: |
+            build-evidence/environment.txt
+            build-evidence/binaries.sha256
+            build-evidence/internal/*/*.csv
+            build-evidence/internal/*/*.json
+            build-evidence/internal/*/*.md
 
   candidate:
     if: github.event_name == 'workflow_dispatch' && inputs.release_candidate

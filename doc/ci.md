@@ -153,6 +153,14 @@ all three comparison modes and three independent Pipeline sessions. Inspect
 the internal gate summaries and stability classification even on a successful
 measurement job.
 
+For an internal-only check, dispatch the same workflow with
+`internal_only=true` and leave `release_candidate` off. Two independent
+Linux runners each execute the same three baseline/candidate pairs without
+building OpenCV. Check each artifact's CPU model and compare timings only
+within a runner. The scheduler may allocate the same CPU model twice.
+The full candidate mode takes precedence if both options are selected.
+These manual modes measure the selected branch and ignore `pr_number`.
+
 ## 7. Maintenance Rules
 
 - Keep tests and benchmarks opt-in in the default product configure.

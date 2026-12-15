@@ -1,13 +1,18 @@
 #!/usr/bin/env bash
-# Run from a clean checkout with a separately built, pinned OpenCV core/imgproc.
+# Only the upstream and Pipeline measurements require a pinned OpenCV build.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-: "${CVH_OPENCV_DIR:?Set CVH_OPENCV_DIR to the reference checkout}"
-: "${1:?Usage: measure_candidate.sh baseline-commit ignored-output-dir [--pipeline-only]}"
+: "${1:?Usage: measure_candidate.sh baseline-commit ignored-output-dir [--pipeline-only|--internal-only]}"
 out="${2:?Supply a new output directory}"
+scope="${3:-}"
+case "$scope" in
+    --internal-only) ;;
+    ''|--pipeline-only) : "${CVH_OPENCV_DIR:?Set CVH_OPENCV_DIR to the reference checkout}" ;;
+    *) echo "Unknown measurement option $scope" >&2; exit 2 ;;
+esac
+if (( $# > 3 )); then echo 'Select only one measurement scope.' >&2; exit 2; fi
 ref=$(git rev-parse "$1^{commit}")
 build="${CVH_COMPARE_BUILD_DIR:-build-perf-candidate}"
-upstream="$CVH_OPENCV_DIR/build-slim"
 if [[ -n "$(git status --porcelain)" || -e "$out" ]]; then
     echo 'Use a clean source revision and a new evidence directory.' >&2
     exit 2
@@ -17,14 +22,7 @@ export CVH_COMPARE_BUILD_DIR="$build" CVH_COMPARE_SKIP_OPENCV_SETUP=1
 export CVH_COMPARE_BUILD_OPENCV=0 CVH_COMPARE_THREADS=1 OMP_NUM_THREADS=1
 export OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
 export CVH_BENCHMARK_CVH_COMMIT="$(git rev-parse HEAD)"
-export CVH_BENCHMARK_OPENCV_COMMIT="$(git -C "$CVH_OPENCV_DIR" rev-parse HEAD)"
-export CVH_BENCHMARK_CVH_DIRTY=false CVH_BENCHMARK_OPENCV_DIRTY=false
-if [[ -n "$(git -C "$CVH_OPENCV_DIR" status --porcelain)" ]]; then
-    export CVH_BENCHMARK_OPENCV_DIRTY=true
-fi
-export CVH_BENCHMARK_OPENCV_SOURCE=opencv/opencv CVH_BENCHMARK_OPENCV_BUILD_DIR=build-slim
-export CVH_BENCHMARK_CMAKE_OPTIONS='Release CVH_ENABLE_OPTIMIZATION=ON CVH_BUILD_BENCHMARKS=ON CVH_ENABLE_OPENCV_COMPARE=ON CVH_BUILD_TESTS=OFF'
-export CVH_BENCHMARK_NUMERIC_CONTRACT=pipeline-normalize-exact-divide
+export CVH_BENCHMARK_CVH_DIRTY=false
 if [[ $(uname -s) == Darwin ]]; then
     cpu=$(sysctl -n machdep.cpu.brand_string)
 else
@@ -33,9 +31,22 @@ fi
 export CVH_BENCHMARK_CPU_MODEL="$cpu"
 digest() { shasum -a 256 | awk '{print "sha256:"$1}'; }
 export CVH_BENCHMARK_CVH_SOURCE_STATE="$(git ls-files -s | digest)"
-export CVH_BENCHMARK_OPENCV_SOURCE_STATE="$({ git -C "$CVH_OPENCV_DIR" ls-files -s; git -C "$CVH_OPENCV_DIR" diff --binary; } | digest)"
-export CVH_BENCHMARK_OPENCV_BUILD_STATE="$(cat "$upstream"/CMakeCache.txt "$upstream"/lib/libopencv_{core,imgproc}.a | digest)"
-export CVH_BENCHMARK_MANIFEST_STATE="$(digest < benchmark/pipeline_model_input_cases.csv)"
+if [[ "$scope" == --internal-only ]]; then
+    export CVH_BENCHMARK_CMAKE_OPTIONS='Release CVH_ENABLE_OPTIMIZATION=ON CVH_BUILD_BENCHMARKS=ON CVH_ENABLE_OPENCV_COMPARE=OFF CVH_BUILD_TESTS=OFF'
+else
+    upstream="$CVH_OPENCV_DIR/build-slim"
+    export CVH_BENCHMARK_OPENCV_COMMIT="$(git -C "$CVH_OPENCV_DIR" rev-parse HEAD)"
+    export CVH_BENCHMARK_OPENCV_DIRTY=false
+    if [[ -n "$(git -C "$CVH_OPENCV_DIR" status --porcelain)" ]]; then
+        export CVH_BENCHMARK_OPENCV_DIRTY=true
+    fi
+    export CVH_BENCHMARK_OPENCV_SOURCE=opencv/opencv CVH_BENCHMARK_OPENCV_BUILD_DIR=build-slim
+    export CVH_BENCHMARK_CMAKE_OPTIONS='Release CVH_ENABLE_OPTIMIZATION=ON CVH_BUILD_BENCHMARKS=ON CVH_ENABLE_OPENCV_COMPARE=ON CVH_BUILD_TESTS=OFF'
+    export CVH_BENCHMARK_NUMERIC_CONTRACT=pipeline-normalize-exact-divide
+    export CVH_BENCHMARK_OPENCV_SOURCE_STATE="$({ git -C "$CVH_OPENCV_DIR" ls-files -s; git -C "$CVH_OPENCV_DIR" diff --binary; } | digest)"
+    export CVH_BENCHMARK_OPENCV_BUILD_STATE="$(cat "$upstream"/CMakeCache.txt "$upstream"/lib/libopencv_{core,imgproc}.a | digest)"
+    export CVH_BENCHMARK_MANIFEST_STATE="$(digest < benchmark/pipeline_model_input_cases.csv)"
+fi
 {
     echo "baseline=$ref"
     env | grep '^CVH_BENCHMARK_' | sort
@@ -43,17 +54,19 @@ export CVH_BENCHMARK_MANIFEST_STATE="$(digest < benchmark/pipeline_model_input_c
     c++ --version
     cmake --version
 } > "$out/environment.txt"
-if [[ "${3:-}" == --pipeline-only ]]; then
+if [[ "$scope" == --pipeline-only ]]; then
     cmake -S . -B "$build" -DCMAKE_BUILD_TYPE=Release -DCVH_ENABLE_OPTIMIZATION=ON \
         -DCVH_BUILD_BENCHMARKS=ON -DCVH_BUILD_TESTS=OFF -DCVH_ENABLE_OPENCV_COMPARE=ON \
         -DOpenCV_DIR="$upstream"
-elif [[ -z "${3:-}" ]]; then
+elif [[ -z "$scope" ]]; then
     # Fail fast on upstream numerical differences before the longer internal suites.
     for mode in auto ui scalar; do
         CVH_COMPARE_OUTPUT_MD="$out/$mode.en.md" CVH_COMPARE_OUTPUT_META="$out/$mode.meta.json" \
             benchmark/opencv_compare/run_compare.sh --profile full --impls "$mode" \
                 --warmup 2 --iters 10 --repeats 5 --output "$out/$mode.csv"
     done
+fi
+if [[ "$scope" != --pipeline-only ]]; then
     # The internal runner returns 1 for regressions. Preserve the result while
     # continuing through both suites and every diagnostic.
     status=0
@@ -84,9 +97,10 @@ elif [[ -z "${3:-}" ]]; then
             echo "$suite session $session gate=$status" >> "$out/environment.txt"
         done
     done
-else
-    echo "Unknown measurement option $3" >&2
-    exit 2
+    if [[ "$scope" == --internal-only ]]; then
+        shasum -a 256 "$internal"/build-{baseline,current}/cvh_benchmark_{core_mat,imgproc}_header > "$out/binaries.sha256"
+        exit 0
+    fi
 fi
 cmake --build "$build" --target cvh_benchmark_pipeline_compare --parallel 2
 bin="$build/cvh_benchmark_pipeline_compare"
