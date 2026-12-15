@@ -969,6 +969,22 @@ inline void sum_u8_rows(const Mat& src, int rtype, WriteFn& write)
                 cv::v_uint32 partial[Channels];
                 for (auto& a : partial)
                     a = cv::vx_setzero_u32();
+#if defined(__aarch64__) || defined(_M_ARM64)
+                // C3 already has three independent dot products. Split C1
+                // across two accumulators, as in the ARM64 U8 norm kernel.
+                if constexpr (Channels == 1)
+                {
+                    cv::v_uint32 other = cv::vx_setzero_u32();
+                    for (; x <= end - 2 * lanes; x += 2 * lanes, p += 2 * lanes)
+                    {
+                        const cv::v_uint8 a = cv::vx_load(p);
+                        const cv::v_uint8 b = cv::vx_load(p + lanes);
+                        partial[0] = cv::v_dotprod_expand_fast(a, a, partial[0]);
+                        other = cv::v_dotprod_expand_fast(b, b, other);
+                    }
+                    partial[0] = cv::v_add(partial[0], other);
+                }
+#endif
                 for (; x <= end - lanes; x += lanes, p += Channels * lanes)
                 {
                     for_each_channel_vector<cv::v_uint8>(
