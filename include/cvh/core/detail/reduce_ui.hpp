@@ -946,7 +946,7 @@ inline bool reduce_axis1_f32_accumulation(const Mat& src,
 }
 #endif
 
-// Even INT_MAX bytes of value 255 fit in a 64-bit sum. Defer conversion
+// Even INT_MAX squares of 255 fit in a 64-bit sum. Defer conversion
 // until the row is complete, including the scalar tail.
 template<int Channels, typename WriteFn>
 inline void sum_u8_rows(const Mat& src, int rtype, WriteFn& write)
@@ -959,16 +959,40 @@ inline void sum_u8_rows(const Mat& src, int rtype, WriteFn& write)
         const uchar* p = src.data + static_cast<size_t>(row) * step;
         std::uint64_t sums[Channels] = {};
         int x = 0;
-        for (; x <= cols - lanes; x += lanes, p += Channels * lanes)
+        if (rtype == REDUCE_SUM2)
         {
-            for_each_channel_vector<cv::v_uint8>(
-                p, Channels, [&](int c, const cv::v_uint8& v) {
-                    sums[c] += cv::v_reduce_sum(v);
-                });
+            // Flush before even a horizontal sum could overflow a 32-bit lane.
+            // 32768 * 255 * 255 < INT_MAX.
+            while (x <= cols - lanes)
+            {
+                const int end = x + std::min(cols - x, 32768);
+                cv::v_uint32 partial[Channels];
+                for (auto& a : partial)
+                    a = cv::vx_setzero_u32();
+                for (; x <= end - lanes; x += lanes, p += Channels * lanes)
+                {
+                    for_each_channel_vector<cv::v_uint8>(
+                        p, Channels, [&](int c, const cv::v_uint8& v) {
+                            partial[c] = cv::v_dotprod_expand_fast(v, v, partial[c]);
+                        });
+                }
+                for (int c = 0; c < Channels; ++c)
+                    sums[c] += cv::v_reduce_sum(partial[c]);
+            }
+        }
+        else
+        {
+            for (; x <= cols - lanes; x += lanes, p += Channels * lanes)
+            {
+                for_each_channel_vector<cv::v_uint8>(
+                    p, Channels, [&](int c, const cv::v_uint8& v) {
+                        sums[c] += cv::v_reduce_sum(v);
+                    });
+            }
         }
         for (; x < cols; ++x, p += Channels)
             for (int c = 0; c < Channels; ++c)
-                sums[c] += p[c];
+                sums[c] += rtype == REDUCE_SUM2 ? p[c] * p[c] : p[c];
         for (int c = 0; c < Channels; ++c)
         {
             const long double value = static_cast<long double>(sums[c]);
@@ -1052,7 +1076,7 @@ inline bool reduce_axis1(const Mat& src,
             return true;
         }
         if ((channels == 1 || channels == 3) &&
-            (rtype == REDUCE_SUM || rtype == REDUCE_AVG))
+            (rtype == REDUCE_SUM || rtype == REDUCE_AVG || rtype == REDUCE_SUM2))
         {
             if (channels == 1)
                 sum_u8_rows<1>(src, rtype, write);

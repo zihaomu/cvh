@@ -1060,7 +1060,7 @@ TEST(OpenCVContractSmoke_TEST, wide_u8_rows_and_f32_masks_match_upstream)
 {
     using namespace cvh_test_opencv_contract;
     constexpr std::uint32_t seed = 0x52acb17u;
-    for (int cols : {16, 35, 67, 1921})
+    for (int cols : {16, 35, 67, 1921, 32769, 66561})
     {
         SCOPED_TRACE(cols);
         for (int channels : {1, 3})
@@ -1068,7 +1068,7 @@ TEST(OpenCVContractSmoke_TEST, wide_u8_rows_and_f32_masks_match_upstream)
             Mat parent({5, cols + 3}, CV_MAKETYPE(CV_8U, channels));
             Mat src = parent.colRange(1, cols + 1);
             fill_core_depth(src, CoreDepthId::U8, seed);
-            for (int op : {REDUCE_SUM, REDUCE_AVG, REDUCE_MIN, REDUCE_MAX})
+            for (int op : {REDUCE_SUM, REDUCE_AVG, REDUCE_SUM2, REDUCE_MIN, REDUCE_MAX})
             {
                 Mat dst;
                 reduce(src, dst, 1, op, CV_64F);

@@ -105,7 +105,7 @@ TEST(ReductionAxisDispatchInternalTest,
      u8_row_totals_include_tails_and_do_not_wrap)
 {
     for (int channels : {1, 3})
-    for (int width : {1, 15, 16, 17, 65, 1923})
+    for (int width : {1, 15, 16, 17, 65, 1923, 32767, 32768, 32769, 66561})
     {
         Mat parent({4, width + 7}, CV_MAKETYPE(CV_8U, channels));
         parent.setTo(Scalar::all(19));
@@ -117,7 +117,7 @@ TEST(ReductionAxisDispatchInternalTest,
         for (auto mode : {cpu::DispatchMode::Auto, cpu::DispatchMode::ScalarOnly,
                           cpu::DispatchMode::OpenCVUIOnly, cpu::DispatchMode::NeonOnly,
                           cpu::DispatchMode::Avx2Only})
-        for (int op : {REDUCE_SUM, REDUCE_AVG, REDUCE_MIN, REDUCE_MAX})
+        for (int op : {REDUCE_SUM, REDUCE_AVG, REDUCE_SUM2, REDUCE_MIN, REDUCE_MAX})
         {
             DispatchModeGuard guard(mode);
             Mat dst;
@@ -130,6 +130,11 @@ TEST(ReductionAxisDispatchInternalTest,
                 {
                     const double sum = (255 - c - y) * width - 1;
                     double expected = op == REDUCE_SUM ? sum : sum / width;
+                    if (op == REDUCE_SUM2)
+                    {
+                        const double value = 255 - c - y;
+                        expected = value * value * (width - 1) + (value - 1) * (value - 1);
+                    }
                     if (op == REDUCE_MIN)
                         expected = 254 - c - y;
                     if (op == REDUCE_MAX)
