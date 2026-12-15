@@ -122,6 +122,7 @@ Current caveats:
 
 ## Dated Snapshots
 
+- [2026-12-15 P8 Linux and Apple internal retest with Pipeline stability](results/2026-12-15-p8-variance/README.md)
 - [2026-12-14 P8 ARM64 and x86 retest](results/2026-12-14-p8-dispatch/README.md)
 - [2026-12-14 P8 review of ten recurring regressions](results/2026-12-14-p8-residual/README.md)
 - [2026-12-14 P8 performance follow-up and paired regressions](results/2026-12-14-p8-recovery/README.md)

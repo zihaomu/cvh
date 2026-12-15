@@ -23,7 +23,8 @@ scripts/measure_candidate.sh 5aded649ee81374e32b51fc4bbdd376daa860009 build-p8-e
 仅重跑内部对照时追加 `--internal-only`，无需 OpenCV。脚本按 AB、BA、AB 执行
 两套完整基准，A 为基线，同时保留 CPU 型号、二进制摘要、逐轮判定和原始 CSV。
 单独复测 Pipeline 时追加 `--pipeline-only`。每次测量使用新的输出目录。
-脚本执行成功表示测量结束。[ARM64 与 x86 复测](opencv_compare/results/2026-12-14-p8-dispatch/README.md)、
+脚本执行成功表示测量结束。[Linux 与 Apple M5 稳定性复查](opencv_compare/results/2026-12-15-p8-variance/README.md)、
+[ARM64 与 x86 复测](opencv_compare/results/2026-12-14-p8-dispatch/README.md)、
 [十项热点复查](opencv_compare/results/2026-12-14-p8-residual/README.md)、[P8 性能复测](opencv_compare/results/2026-12-14-p8-recovery/README.md)
 与[首轮候选报告](opencv_compare/results/2026-12-14-p8-candidate/README.md)使用同一内部基线。
 每轮按原脚本 `candidate_ms / baseline_ms - 1.0 > 0.08` 逐行判定。

@@ -22,6 +22,9 @@ Repository: [github.com/zihaomu/cvh](https://github.com/zihaomu/cvh)
 > mean of OpenCV time divided by cvh time was 0.8541 on Apple M5 and 0.7174 on
 > Linux Intel Xeon Platinum 8573C. The review identifies regressions and
 > records which Pipeline cases passed the stability and speed thresholds.
+>
+> [Dec 15 follow-up on Linux and Apple timing variability](benchmark/opencv_compare/results/2026-12-15-p8-variance/README.md)
+> covers internal tests and Apple Pipeline runs on the same product sources.
 
 ## Status
 

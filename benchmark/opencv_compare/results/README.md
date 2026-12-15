@@ -2,6 +2,11 @@
 
 ## Current Snapshot
 
+[2026-12-15 P8 Linux and Apple M5 retest](2026-12-15-p8-variance/README.md)
+covers paired internal measurements and three Apple Pipeline sessions
+with the same product sources. The table below is the latest full
+OpenCV comparison.
+
 [2026-12-14 P8 ARM64 and x86 retest](2026-12-14-p8-dispatch/README.md)
 tracks ten original regressions and the sixteen Linux cases that prompted
 an architecture guard on `8bcf50b`. The report includes the failed pairs
