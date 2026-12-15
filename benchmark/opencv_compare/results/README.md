@@ -2,10 +2,30 @@
 
 ## Current Snapshot
 
+[2026-12-15 P8 F32 follow-up](2026-12-15-p8-f32/README.md) covers the
+three Linux targets, paired comparisons with the previous product,
+the same-binary controls on Apple M5 and the remaining release risks.
+
+| Host | Product Auto | Raw data | Configuration |
+| --- | --- | --- | --- |
+| Apple M5 | [English report](2026-12-15-p8-f32-apple-m5-opencv-upstream-performance.en.md) | [CSV](2026-12-15-p8-f32-apple-m5-opencv-upstream-performance.csv) | [Metadata](2026-12-15-p8-f32-apple-m5-opencv-upstream-performance.meta.json) |
+| Linux Intel Xeon 6975P-C | [English report](2026-12-15-p8-f32-linux-x86-64-opencv-upstream-performance.en.md) | [CSV](2026-12-15-p8-f32-linux-x86-64-opencv-upstream-performance.csv) | [Metadata](2026-12-15-p8-f32-linux-x86-64-opencv-upstream-performance.meta.json) |
+
+## Earlier Core candidate
+
+[2026-12-15 Core tuning](2026-12-15-p8-core/README.md) records the
+F32 matrix-versus-scalar regression that prompted the follow-up.
+
+| Host | Product Auto | Raw data | Configuration |
+| --- | --- | --- | --- |
+| Apple M5 | [English report](2026-12-15-p8-core-apple-m5-opencv-upstream-performance.en.md) | [CSV](2026-12-15-p8-core-apple-m5-opencv-upstream-performance.csv) | [Metadata](2026-12-15-p8-core-apple-m5-opencv-upstream-performance.meta.json) |
+| Linux Intel Xeon Platinum 8573C | [English report](2026-12-15-p8-core-linux-x86-64-opencv-upstream-performance.en.md) | [CSV](2026-12-15-p8-core-linux-x86-64-opencv-upstream-performance.csv) | [Metadata](2026-12-15-p8-core-linux-x86-64-opencv-upstream-performance.meta.json) |
+
+## Before the Core changes
+
 [2026-12-15 P8 Linux and Apple M5 retest](2026-12-15-p8-variance/README.md)
 covers paired internal measurements and three Apple Pipeline sessions
-with the same product sources. The table below is the latest full
-OpenCV comparison.
+with the same product sources as the December 14 retest below.
 
 [2026-12-14 P8 ARM64 and x86 retest](2026-12-14-p8-dispatch/README.md)
 tracks ten original regressions and the sixteen Linux cases that prompted

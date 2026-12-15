@@ -78,7 +78,7 @@ Status: complete in `d96bfde`.
 ## 4. P7.2: User Onboarding And Release Packaging
 
 Candidates `8a77ed7`, `4d65a69`, `0216f4a`, `554e825`, `3b13076`,
-`bb1364a` and `8bcf50b` passed the local
+`bb1364a`, `8bcf50b`, `a3b06a7` and `4e86ab1` passed the local
 [archive preflight](release-checklist.md)
 and three external example tests in each integration mode. See the
 [P8 execution record](cvh-v0.1-p8-correctness-and-release-plan.md) for CI status.
@@ -129,8 +129,8 @@ Add and validate:
 
 ## 5. P7.3: Cross-Platform Quality Gates
 
-[Candidate CI](https://github.com/zihaomu/cvh/actions/runs/49286438101)
-passed all six jobs on the measured revision `8bcf50b`.
+[Candidate CI](https://github.com/zihaomu/cvh/actions/runs/49448463715)
+passed all six jobs on the measured revision `4e86ab1`.
 Linux GCC, Clang and Windows each ran 25 CTest targets, macOS ran 24.
 Installed examples passed on all three systems. The native AVX2 and NEON
 jobs exercised the forced GEMM dispatches. Default MSVC reported fallback,
@@ -237,12 +237,19 @@ Acceptance criteria:
 
 The [ten-case investigation](../benchmark/opencv_compare/results/2026-12-14-p8-residual/README.md)
 and [retest](../benchmark/opencv_compare/results/2026-12-14-p8-dispatch/README.md)
-retain the original per-pair gate. On Linux, review channel insertion,
-small matrix minimum and Mat release followed by creation. Recheck the
-Norm and transform changes on EPYC 7763. On Apple M5, 22 cases failed
-all three primary pairs and 37 failed five of six after reversing order.
-Recheck under lower load before changing those kernels. Only Linux PF5
-streaming met the Pipeline performance criteria.
+retain the original per-pair gate. The [lighter-load control](../benchmark/opencv_compare/results/2026-12-15-p8-variance/README.md)
+reused the same five M5 executables. None of the 37 cases that failed
+five of six pairs reached that count again. Pipeline rows exceeding 3%
+CV fell from 138 to 39 out of 144. This shows substantial timing variation.
+The experiment cannot establish a single cause.
+
+The [Core candidate](../benchmark/opencv_compare/results/2026-12-15-p8-core/README.md)
+exposed two F32 scalar MIN regressions on M5. The [follow-up](../benchmark/opencv_compare/results/2026-12-15-p8-f32/README.md)
+resolved both. The three Linux hosts all met the original threshold for
+640×480 C3 channel insertion and 32×32 matrix minimum in every pair.
+The 1920×1080 C3 release and create case failed five of nine pairs.
+Check the remaining allocator and contour timings before any release.
+Separate the CPU models and keep each Pipeline decision device-specific.
 
 The [P8 execution plan](cvh-v0.1-p8-correctness-and-release-plan.md)
 tracks the implementation, CI, archive verification and open risks.
@@ -253,8 +260,10 @@ Keep the candidate unpublished. `VERSION.txt`, the generated package,
 `find_package(cvh 0.1.0 EXACT)` and the unreleased change log agree.
 The [execution record](cvh-v0.1-p8-correctness-and-release-plan.md) includes
 the local archive digest. No tag or public release exists for this work.
-The latest two-platform measurements and primary CI used `8bcf50b`.
-Subsequent changes contain only documentation, measurements and their index.
+The latest two-platform measurements and primary CI used `4e86ab1`.
+The [additional Linux comparison](https://github.com/zihaomu/cvh/actions/runs/49451351417)
+used `f1d1760`, which changes only the manual workflow and documentation.
+The product, tests and benchmark cases are identical.
 Retest any code changes and resolve the remaining performance questions
 before deciding whether to tag a release.
 

@@ -6,6 +6,8 @@ binary dependency of the normal cvh package.
 
 ## Getting started and release
 
+- [P8 F32 scalar follow-up and Linux release and create checks](../benchmark/opencv_compare/results/2026-12-15-p8-f32/README.md)
+- [P8 Core changes and the F32 regression](../benchmark/opencv_compare/results/2026-12-15-p8-core/README.md)
 - [P8 Linux replication and Apple M5 timing variability](../benchmark/opencv_compare/results/2026-12-15-p8-variance/README.md)
 - [P8 ARM64 and x86 retest, including the Linux rollback](../benchmark/opencv_compare/results/2026-12-14-p8-dispatch/README.md)
 - [P8 review of ten recurring regressions and Pipeline stability](../benchmark/opencv_compare/results/2026-12-14-p8-residual/README.md)
