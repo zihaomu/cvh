@@ -1,0 +1,199 @@
+{
+  "added": 0,
+  "added_cases": [],
+  "baseline": "core_mat_s2_baseline.csv",
+  "compared": 21,
+  "current": "core_mat_s2_current.csv",
+  "failures": 7,
+  "geomean_speedup": 0.9382247648073412,
+  "max_slowdown": 0.08,
+  "max_speedup": 1.1170212765957448,
+  "min_speedup": 0.5950413223140496,
+  "missing": 0,
+  "missing_cases": [],
+  "mode": "internal_regression",
+  "schema_version": "2",
+  "suite": "core_mat",
+  "top_regressions": [
+    {
+      "baseline_dispatch": "header_only",
+      "baseline_ms": 7.2e-05,
+      "case": "suite=core_mat, op=MAT_RELEASE_CREATE, variant=release_then_create, depth=CV_8U, channels=3, layout=none, shape=1920x1080C3, allocation_mode=recreate",
+      "current_dispatch": "header_only",
+      "current_ms": 0.000121,
+      "slowdown": 0.6805555555555556,
+      "speedup": 0.5950413223140496
+    },
+    {
+      "baseline_dispatch": "header_only",
+      "baseline_ms": 7.9e-05,
+      "case": "suite=core_mat, op=MAT_CREATE, variant=alternate_shape, depth=CV_8U, channels=3, layout=none, shape=1920x1080C3, allocation_mode=recreate",
+      "current_dispatch": "header_only",
+      "current_ms": 0.000108,
+      "slowdown": 0.36708860759493667,
+      "speedup": 0.7314814814814815
+    },
+    {
+      "baseline_dispatch": "header_only",
+      "baseline_ms": 9.7e-05,
+      "case": "suite=core_mat, op=MAT_CREATE, variant=alternate_shape, depth=CV_8U, channels=1, layout=none, shape=1920x1080C1, allocation_mode=recreate",
+      "current_dispatch": "header_only",
+      "current_ms": 0.000115,
+      "slowdown": 0.18556701030927836,
+      "speedup": 0.8434782608695652
+    },
+    {
+      "baseline_dispatch": "header_only",
+      "baseline_ms": 0.000104,
+      "case": "suite=core_mat, op=MAT_CREATE, variant=alternate_shape, depth=CV_32F, channels=1, layout=none, shape=1920x1080C1, allocation_mode=recreate",
+      "current_dispatch": "header_only",
+      "current_ms": 0.000119,
+      "slowdown": 0.14423076923076938,
+      "speedup": 0.8739495798319327
+    },
+    {
+      "baseline_dispatch": "header_only",
+      "baseline_ms": 9e-06,
+      "case": "suite=core_mat, op=MAT_CREATE, variant=reuse_same_shape, depth=CV_8U, channels=1, layout=none, shape=1920x1080C1, allocation_mode=reuse",
+      "current_dispatch": "header_only",
+      "current_ms": 1e-05,
+      "slowdown": 0.11111111111111116,
+      "speedup": 0.8999999999999999
+    },
+    {
+      "baseline_dispatch": "header_only",
+      "baseline_ms": 1.1e-05,
+      "case": "suite=core_mat, op=MAT_CREATE, variant=reuse_same_shape, depth=CV_8U, channels=1, layout=none, shape=32x32C1, allocation_mode=reuse",
+      "current_dispatch": "header_only",
+      "current_ms": 1.2e-05,
+      "slowdown": 0.09090909090909105,
+      "speedup": 0.9166666666666666
+    },
+    {
+      "baseline_dispatch": "header_only",
+      "baseline_ms": 9.4e-05,
+      "case": "suite=core_mat, op=MAT_RELEASE_CREATE, variant=release_then_create, depth=CV_8U, channels=1, layout=none, shape=1920x1080C1, allocation_mode=recreate",
+      "current_dispatch": "header_only",
+      "current_ms": 0.000102,
+      "slowdown": 0.08510638297872353,
+      "speedup": 0.9215686274509803
+    },
+    {
+      "baseline_dispatch": "header_only",
+      "baseline_ms": 9.8e-05,
+      "case": "suite=core_mat, op=MAT_RELEASE_CREATE, variant=release_then_create, depth=CV_32F, channels=1, layout=none, shape=640x480C1, allocation_mode=recreate",
+      "current_dispatch": "header_only",
+      "current_ms": 0.000105,
+      "slowdown": 0.0714285714285714,
+      "speedup": 0.9333333333333332
+    },
+    {
+      "baseline_dispatch": "header_only",
+      "baseline_ms": 9.4e-05,
+      "case": "suite=core_mat, op=MAT_CREATE, variant=alternate_shape, depth=CV_8U, channels=1, layout=none, shape=640x480C1, allocation_mode=recreate",
+      "current_dispatch": "header_only",
+      "current_ms": 0.0001,
+      "slowdown": 0.06382978723404276,
+      "speedup": 0.94
+    },
+    {
+      "baseline_dispatch": "header_only",
+      "baseline_ms": 3.7e-05,
+      "case": "suite=core_mat, op=MAT_RELEASE_CREATE, variant=release_then_create, depth=CV_8U, channels=1, layout=none, shape=32x32C1, allocation_mode=recreate",
+      "current_dispatch": "header_only",
+      "current_ms": 3.9e-05,
+      "slowdown": 0.05405405405405417,
+      "speedup": 0.9487179487179487
+    },
+    {
+      "baseline_dispatch": "header_only",
+      "baseline_ms": 0.000122,
+      "case": "suite=core_mat, op=MAT_RELEASE_CREATE, variant=release_then_create, depth=CV_32F, channels=1, layout=none, shape=1920x1080C1, allocation_mode=recreate",
+      "current_dispatch": "header_only",
+      "current_ms": 0.000128,
+      "slowdown": 0.049180327868852514,
+      "speedup": 0.953125
+    },
+    {
+      "baseline_dispatch": "header_only",
+      "baseline_ms": 9.8e-05,
+      "case": "suite=core_mat, op=MAT_RELEASE_CREATE, variant=release_then_create, depth=CV_8U, channels=3, layout=none, shape=640x480C3, allocation_mode=recreate",
+      "current_dispatch": "header_only",
+      "current_ms": 0.000101,
+      "slowdown": 0.03061224489795933,
+      "speedup": 0.9702970297029703
+    },
+    {
+      "baseline_dispatch": "header_only",
+      "baseline_ms": 4.1e-05,
+      "case": "suite=core_mat, op=MAT_CREATE, variant=alternate_shape, depth=CV_8U, channels=1, layout=none, shape=32x32C1, allocation_mode=recreate",
+      "current_dispatch": "header_only",
+      "current_ms": 4.2e-05,
+      "slowdown": 0.024390243902439046,
+      "speedup": 0.9761904761904763
+    },
+    {
+      "baseline_dispatch": "header_only",
+      "baseline_ms": 9e-06,
+      "case": "suite=core_mat, op=MAT_CREATE, variant=reuse_same_shape, depth=CV_8U, channels=1, layout=none, shape=640x480C1, allocation_mode=reuse",
+      "current_dispatch": "header_only",
+      "current_ms": 9e-06,
+      "slowdown": 0.0,
+      "speedup": 1.0
+    },
+    {
+      "baseline_dispatch": "header_only",
+      "baseline_ms": 9e-06,
+      "case": "suite=core_mat, op=MAT_CREATE, variant=reuse_same_shape, depth=CV_32F, channels=1, layout=none, shape=640x480C1, allocation_mode=reuse",
+      "current_dispatch": "header_only",
+      "current_ms": 9e-06,
+      "slowdown": 0.0,
+      "speedup": 1.0
+    },
+    {
+      "baseline_dispatch": "header_only",
+      "baseline_ms": 9e-06,
+      "case": "suite=core_mat, op=MAT_CREATE, variant=reuse_same_shape, depth=CV_8U, channels=3, layout=none, shape=1920x1080C3, allocation_mode=reuse",
+      "current_dispatch": "header_only",
+      "current_ms": 9e-06,
+      "slowdown": 0.0,
+      "speedup": 1.0
+    },
+    {
+      "baseline_dispatch": "header_only",
+      "baseline_ms": 9e-06,
+      "case": "suite=core_mat, op=MAT_CREATE, variant=reuse_same_shape, depth=CV_32F, channels=1, layout=none, shape=1920x1080C1, allocation_mode=reuse",
+      "current_dispatch": "header_only",
+      "current_ms": 9e-06,
+      "slowdown": 0.0,
+      "speedup": 1.0
+    },
+    {
+      "baseline_dispatch": "header_only",
+      "baseline_ms": 0.000103,
+      "case": "suite=core_mat, op=MAT_CREATE, variant=alternate_shape, depth=CV_8U, channels=3, layout=none, shape=640x480C3, allocation_mode=recreate",
+      "current_dispatch": "header_only",
+      "current_ms": 9.6e-05,
+      "slowdown": -0.06796116504854366,
+      "speedup": 1.0729166666666665
+    },
+    {
+      "baseline_dispatch": "header_only",
+      "baseline_ms": 0.000102,
+      "case": "suite=core_mat, op=MAT_CREATE, variant=alternate_shape, depth=CV_32F, channels=1, layout=none, shape=640x480C1, allocation_mode=recreate",
+      "current_dispatch": "header_only",
+      "current_ms": 9.5e-05,
+      "slowdown": -0.06862745098039214,
+      "speedup": 1.0736842105263158
+    },
+    {
+      "baseline_dispatch": "header_only",
+      "baseline_ms": 1e-05,
+      "case": "suite=core_mat, op=MAT_CREATE, variant=reuse_same_shape, depth=CV_8U, channels=3, layout=none, shape=640x480C3, allocation_mode=reuse",
+      "current_dispatch": "header_only",
+      "current_ms": 9e-06,
+      "slowdown": -0.10000000000000009,
+      "speedup": 1.1111111111111112
+    }
+  ]
+}

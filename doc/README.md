@@ -6,6 +6,9 @@ binary dependency of the normal cvh package.
 
 ## Getting started and release
 
+- [P8 ARM64 row squares and final two-platform check](../benchmark/opencv_compare/results/2026-12-15-p8-arm64/README.md)
+- [P8 row-square follow-up and cross-platform measurements](../benchmark/opencv_compare/results/2026-12-15-p8-squares/README.md)
+- [P8 row reductions, masked copies, contours and a Linux regression](../benchmark/opencv_compare/results/2026-12-15-p8-rows/README.md)
 - [P8 F32 scalar follow-up and Linux release and create checks](../benchmark/opencv_compare/results/2026-12-15-p8-f32/README.md)
 - [P8 Core changes and the F32 regression](../benchmark/opencv_compare/results/2026-12-15-p8-core/README.md)
 - [P8 Linux replication and Apple M5 timing variability](../benchmark/opencv_compare/results/2026-12-15-p8-variance/README.md)

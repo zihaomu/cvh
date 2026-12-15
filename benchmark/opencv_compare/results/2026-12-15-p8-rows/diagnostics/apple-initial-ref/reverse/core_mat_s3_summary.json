@@ -1,0 +1,199 @@
+{
+  "added": 0,
+  "added_cases": [],
+  "baseline": "core_mat_s3_baseline.csv",
+  "compared": 21,
+  "current": "core_mat_s3_current.csv",
+  "failures": 8,
+  "geomean_speedup": 0.9332361156320089,
+  "max_slowdown": 0.08,
+  "max_speedup": 1.0754716981132075,
+  "min_speedup": 0.7068965517241379,
+  "missing": 0,
+  "missing_cases": [],
+  "mode": "internal_regression",
+  "schema_version": "2",
+  "suite": "core_mat",
+  "top_regressions": [
+    {
+      "baseline_dispatch": "header_only",
+      "baseline_ms": 8.2e-05,
+      "case": "suite=core_mat, op=MAT_CREATE, variant=alternate_shape, depth=CV_8U, channels=3, layout=none, shape=1920x1080C3, allocation_mode=recreate",
+      "current_dispatch": "header_only",
+      "current_ms": 0.000116,
+      "slowdown": 0.41463414634146334,
+      "speedup": 0.7068965517241379
+    },
+    {
+      "baseline_dispatch": "header_only",
+      "baseline_ms": 9.5e-05,
+      "case": "suite=core_mat, op=MAT_RELEASE_CREATE, variant=release_then_create, depth=CV_8U, channels=3, layout=none, shape=1920x1080C3, allocation_mode=recreate",
+      "current_dispatch": "header_only",
+      "current_ms": 0.000123,
+      "slowdown": 0.2947368421052632,
+      "speedup": 0.7723577235772358
+    },
+    {
+      "baseline_dispatch": "header_only",
+      "baseline_ms": 0.000101,
+      "case": "suite=core_mat, op=MAT_CREATE, variant=alternate_shape, depth=CV_32F, channels=1, layout=none, shape=1920x1080C1, allocation_mode=recreate",
+      "current_dispatch": "header_only",
+      "current_ms": 0.000128,
+      "slowdown": 0.26732673267326734,
+      "speedup": 0.7890625
+    },
+    {
+      "baseline_dispatch": "header_only",
+      "baseline_ms": 8e-06,
+      "case": "suite=core_mat, op=MAT_CREATE, variant=reuse_same_shape, depth=CV_8U, channels=3, layout=none, shape=1920x1080C3, allocation_mode=reuse",
+      "current_dispatch": "header_only",
+      "current_ms": 1e-05,
+      "slowdown": 0.2500000000000002,
+      "speedup": 0.7999999999999999
+    },
+    {
+      "baseline_dispatch": "header_only",
+      "baseline_ms": 9.8e-05,
+      "case": "suite=core_mat, op=MAT_RELEASE_CREATE, variant=release_then_create, depth=CV_32F, channels=1, layout=none, shape=640x480C1, allocation_mode=recreate",
+      "current_dispatch": "header_only",
+      "current_ms": 0.000115,
+      "slowdown": 0.17346938775510212,
+      "speedup": 0.8521739130434782
+    },
+    {
+      "baseline_dispatch": "header_only",
+      "baseline_ms": 0.000118,
+      "case": "suite=core_mat, op=MAT_RELEASE_CREATE, variant=release_then_create, depth=CV_32F, channels=1, layout=none, shape=1920x1080C1, allocation_mode=recreate",
+      "current_dispatch": "header_only",
+      "current_ms": 0.000138,
+      "slowdown": 0.1694915254237288,
+      "speedup": 0.855072463768116
+    },
+    {
+      "baseline_dispatch": "header_only",
+      "baseline_ms": 9e-06,
+      "case": "suite=core_mat, op=MAT_CREATE, variant=reuse_same_shape, depth=CV_8U, channels=1, layout=none, shape=1920x1080C1, allocation_mode=reuse",
+      "current_dispatch": "header_only",
+      "current_ms": 1e-05,
+      "slowdown": 0.11111111111111116,
+      "speedup": 0.8999999999999999
+    },
+    {
+      "baseline_dispatch": "header_only",
+      "baseline_ms": 9e-06,
+      "case": "suite=core_mat, op=MAT_CREATE, variant=reuse_same_shape, depth=CV_32F, channels=1, layout=none, shape=1920x1080C1, allocation_mode=reuse",
+      "current_dispatch": "header_only",
+      "current_ms": 1e-05,
+      "slowdown": 0.11111111111111116,
+      "speedup": 0.8999999999999999
+    },
+    {
+      "baseline_dispatch": "header_only",
+      "baseline_ms": 3.9e-05,
+      "case": "suite=core_mat, op=MAT_RELEASE_CREATE, variant=release_then_create, depth=CV_8U, channels=1, layout=none, shape=32x32C1, allocation_mode=recreate",
+      "current_dispatch": "header_only",
+      "current_ms": 4.1e-05,
+      "slowdown": 0.05128205128205132,
+      "speedup": 0.9512195121951219
+    },
+    {
+      "baseline_dispatch": "header_only",
+      "baseline_ms": 9.9e-05,
+      "case": "suite=core_mat, op=MAT_CREATE, variant=alternate_shape, depth=CV_8U, channels=3, layout=none, shape=640x480C3, allocation_mode=recreate",
+      "current_dispatch": "header_only",
+      "current_ms": 0.000101,
+      "slowdown": 0.020202020202020332,
+      "speedup": 0.9801980198019801
+    },
+    {
+      "baseline_dispatch": "header_only",
+      "baseline_ms": 0.0001,
+      "case": "suite=core_mat, op=MAT_CREATE, variant=alternate_shape, depth=CV_32F, channels=1, layout=none, shape=640x480C1, allocation_mode=recreate",
+      "current_dispatch": "header_only",
+      "current_ms": 0.000102,
+      "slowdown": 0.020000000000000018,
+      "speedup": 0.9803921568627452
+    },
+    {
+      "baseline_dispatch": "header_only",
+      "baseline_ms": 9e-06,
+      "case": "suite=core_mat, op=MAT_CREATE, variant=reuse_same_shape, depth=CV_8U, channels=1, layout=none, shape=32x32C1, allocation_mode=reuse",
+      "current_dispatch": "header_only",
+      "current_ms": 9e-06,
+      "slowdown": 0.0,
+      "speedup": 1.0
+    },
+    {
+      "baseline_dispatch": "header_only",
+      "baseline_ms": 4.1e-05,
+      "case": "suite=core_mat, op=MAT_CREATE, variant=alternate_shape, depth=CV_8U, channels=1, layout=none, shape=32x32C1, allocation_mode=recreate",
+      "current_dispatch": "header_only",
+      "current_ms": 4.1e-05,
+      "slowdown": 0.0,
+      "speedup": 1.0
+    },
+    {
+      "baseline_dispatch": "header_only",
+      "baseline_ms": 9e-06,
+      "case": "suite=core_mat, op=MAT_CREATE, variant=reuse_same_shape, depth=CV_8U, channels=1, layout=none, shape=640x480C1, allocation_mode=reuse",
+      "current_dispatch": "header_only",
+      "current_ms": 9e-06,
+      "slowdown": 0.0,
+      "speedup": 1.0
+    },
+    {
+      "baseline_dispatch": "header_only",
+      "baseline_ms": 9e-06,
+      "case": "suite=core_mat, op=MAT_CREATE, variant=reuse_same_shape, depth=CV_8U, channels=3, layout=none, shape=640x480C3, allocation_mode=reuse",
+      "current_dispatch": "header_only",
+      "current_ms": 9e-06,
+      "slowdown": 0.0,
+      "speedup": 1.0
+    },
+    {
+      "baseline_dispatch": "header_only",
+      "baseline_ms": 9e-06,
+      "case": "suite=core_mat, op=MAT_CREATE, variant=reuse_same_shape, depth=CV_32F, channels=1, layout=none, shape=640x480C1, allocation_mode=reuse",
+      "current_dispatch": "header_only",
+      "current_ms": 9e-06,
+      "slowdown": 0.0,
+      "speedup": 1.0
+    },
+    {
+      "baseline_dispatch": "header_only",
+      "baseline_ms": 0.0001,
+      "case": "suite=core_mat, op=MAT_CREATE, variant=alternate_shape, depth=CV_8U, channels=1, layout=none, shape=640x480C1, allocation_mode=recreate",
+      "current_dispatch": "header_only",
+      "current_ms": 9.9e-05,
+      "slowdown": -0.01000000000000012,
+      "speedup": 1.0101010101010102
+    },
+    {
+      "baseline_dispatch": "header_only",
+      "baseline_ms": 9.8e-05,
+      "case": "suite=core_mat, op=MAT_RELEASE_CREATE, variant=release_then_create, depth=CV_8U, channels=3, layout=none, shape=640x480C3, allocation_mode=recreate",
+      "current_dispatch": "header_only",
+      "current_ms": 9.6e-05,
+      "slowdown": -0.020408163265306034,
+      "speedup": 1.0208333333333333
+    },
+    {
+      "baseline_dispatch": "header_only",
+      "baseline_ms": 0.000105,
+      "case": "suite=core_mat, op=MAT_RELEASE_CREATE, variant=release_then_create, depth=CV_8U, channels=1, layout=none, shape=640x480C1, allocation_mode=recreate",
+      "current_dispatch": "header_only",
+      "current_ms": 9.9e-05,
+      "slowdown": -0.05714285714285727,
+      "speedup": 1.0606060606060608
+    },
+    {
+      "baseline_dispatch": "header_only",
+      "baseline_ms": 0.00012,
+      "case": "suite=core_mat, op=MAT_CREATE, variant=alternate_shape, depth=CV_8U, channels=1, layout=none, shape=1920x1080C1, allocation_mode=recreate",
+      "current_dispatch": "header_only",
+      "current_ms": 0.000112,
+      "slowdown": -0.06666666666666665,
+      "speedup": 1.0714285714285714
+    }
+  ]
+}

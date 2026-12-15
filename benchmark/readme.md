@@ -24,6 +24,9 @@ scripts/measure_candidate.sh 5aded649ee81374e32b51fc4bbdd376daa860009 build-p8-e
 两套完整基准，A 为基线，同时保留 CPU 型号、二进制摘要、逐轮判定和原始 CSV。
 单独复测 Pipeline 时追加 `--pipeline-only`。每次测量使用新的输出目录。
 脚本执行成功表示测量结束。
+[ARM64 单通道平方和与本轮双平台验收](opencv_compare/results/2026-12-15-p8-arm64/README.md)、
+[分块平方和复验与双平台汇总](opencv_compare/results/2026-12-15-p8-squares/README.md)、
+[按行归约、掩码复制与轮廓查找首版](opencv_compare/results/2026-12-15-p8-rows/README.md)、
 [单通道修正与创建耗时复核](opencv_compare/results/2026-12-15-p8-f32/README.md)、
 [Core 热点与标量 MIN 回退](opencv_compare/results/2026-12-15-p8-core/README.md)、
 [Linux 与 Apple M5 稳定性复查](opencv_compare/results/2026-12-15-p8-variance/README.md)、

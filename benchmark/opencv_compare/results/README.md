@@ -2,6 +2,40 @@
 
 ## Current Snapshot
 
+[2026-12-15 P8 ARM64 follow-up](2026-12-15-p8-arm64/README.md) covers
+the single-channel row-square comparison, two full platform runs,
+M5 reverse-order measurements and remaining performance risks.
+
+| Host | Product Auto | Raw data | Configuration |
+| --- | --- | --- | --- |
+| Apple M5 | [English report](2026-12-15-p8-arm64-apple-m5-opencv-upstream-performance.en.md) | [CSV](2026-12-15-p8-arm64-apple-m5-opencv-upstream-performance.csv) | [Metadata](2026-12-15-p8-arm64-apple-m5-opencv-upstream-performance.meta.json) |
+| Linux Intel Xeon Platinum 8370C | [English report](2026-12-15-p8-arm64-linux-x86-64-opencv-upstream-performance.en.md) | [CSV](2026-12-15-p8-arm64-linux-x86-64-opencv-upstream-performance.csv) | [Metadata](2026-12-15-p8-arm64-linux-x86-64-opencv-upstream-performance.meta.json) |
+
+## Blocked sum of squares
+
+[2026-12-15 P8 row-square follow-up](2026-12-15-p8-squares/README.md)
+compares the new kernel with the first candidate, the previous product
+and the original release baseline. The review separates native Linux
+hosts and both measurement orders on Apple M5.
+
+| Host | Product Auto | Raw data | Configuration |
+| --- | --- | --- | --- |
+| Apple M5 | [English report](2026-12-15-p8-squares-apple-m5-opencv-upstream-performance.en.md) | [CSV](2026-12-15-p8-squares-apple-m5-opencv-upstream-performance.csv) | [Metadata](2026-12-15-p8-squares-apple-m5-opencv-upstream-performance.meta.json) |
+| Linux Intel Xeon Platinum 8370C | [English report](2026-12-15-p8-squares-linux-x86-64-opencv-upstream-performance.en.md) | [CSV](2026-12-15-p8-squares-linux-x86-64-opencv-upstream-performance.csv) | [Metadata](2026-12-15-p8-squares-linux-x86-64-opencv-upstream-performance.meta.json) |
+
+## Row and contour investigation
+
+[2026-12-15 P8 row reductions](2026-12-15-p8-rows/README.md) records
+the first-reference experiment on x86-64, the rejected ARM variant
+and the C3 row-square regression on three native Linux machines.
+
+| Host | Product Auto | Raw data | Configuration |
+| --- | --- | --- | --- |
+| Apple M5 | [English report](2026-12-15-p8-rows-apple-m5-opencv-upstream-performance.en.md) | [CSV](2026-12-15-p8-rows-apple-m5-opencv-upstream-performance.csv) | [Metadata](2026-12-15-p8-rows-apple-m5-opencv-upstream-performance.meta.json) |
+| Linux AMD EPYC 9V45 | [English report](2026-12-15-p8-rows-linux-x86-64-opencv-upstream-performance.en.md) | [CSV](2026-12-15-p8-rows-linux-x86-64-opencv-upstream-performance.csv) | [Metadata](2026-12-15-p8-rows-linux-x86-64-opencv-upstream-performance.meta.json) |
+
+## F32 scalar follow-up
+
 [2026-12-15 P8 F32 follow-up](2026-12-15-p8-f32/README.md) covers the
 three Linux targets, paired comparisons with the previous product,
 the same-binary controls on Apple M5 and the remaining release risks.

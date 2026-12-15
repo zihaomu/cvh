@@ -78,7 +78,7 @@ Status: complete in `d96bfde`.
 ## 4. P7.2: User Onboarding And Release Packaging
 
 Candidates `8a77ed7`, `4d65a69`, `0216f4a`, `554e825`, `3b13076`,
-`bb1364a`, `8bcf50b`, `a3b06a7` and `4e86ab1` passed the local
+`bb1364a`, `8bcf50b`, `a3b06a7`, `4e86ab1`, `57a4df8`, `898c8e0` and `742cfe4` passed the local
 [archive preflight](release-checklist.md)
 and three external example tests in each integration mode. See the
 [P8 execution record](cvh-v0.1-p8-correctness-and-release-plan.md) for CI status.
@@ -129,8 +129,8 @@ Add and validate:
 
 ## 5. P7.3: Cross-Platform Quality Gates
 
-[Candidate CI](https://github.com/zihaomu/cvh/actions/runs/49448463715)
-passed all six jobs on the measured revision `4e86ab1`.
+[Candidate CI](https://github.com/zihaomu/cvh/actions/runs/49505834569)
+passed all six jobs on the measured revision `742cfe4`.
 Linux GCC, Clang and Windows each ran 25 CTest targets, macOS ran 24.
 Installed examples passed on all three systems. The native AVX2 and NEON
 jobs exercised the forced GEMM dispatches. Default MSVC reported fallback,
@@ -248,8 +248,19 @@ exposed two F32 scalar MIN regressions on M5. The [follow-up](../benchmark/openc
 resolved both. The three Linux hosts all met the original threshold for
 640×480 C3 channel insertion and 32×32 matrix minimum in every pair.
 The 1920×1080 C3 release and create case failed five of nine pairs.
-Check the remaining allocator and contour timings before any release.
-Separate the CPU models and keep each Pipeline decision device-specific.
+
+The [row and contour candidate](../benchmark/opencv_compare/results/2026-12-15-p8-rows/README.md)
+exposed a Linux C3 sum-of-squares regression. The [blocked kernel](../benchmark/opencv_compare/results/2026-12-15-p8-squares/README.md)
+cleared it but slowed 1080p C1 on Apple M5. The [ARM64 follow-up](../benchmark/opencv_compare/results/2026-12-15-p8-arm64/README.md)
+passed both 1080p C1 thread settings in all six M5 pairs. The Linux
+Xeon 8370C passed all nine 1080p C3 creation pairs. M5 still missed
+four of six alternating-shape pairs against the original baseline.
+
+Keep the performance item open. The Xeon repeated both 1080p reshape
+misses. M5 repeated the all-zero 1080p findNonZero miss six times
+and the 32×32 convertScaleAbs miss five times. M5 Pipeline rows above
+3% CV changed from 121 to 48 of 144 with the same binary. Report
+individual device and cache results only.
 
 The [P8 execution plan](cvh-v0.1-p8-correctness-and-release-plan.md)
 tracks the implementation, CI, archive verification and open risks.
@@ -260,10 +271,10 @@ Keep the candidate unpublished. `VERSION.txt`, the generated package,
 `find_package(cvh 0.1.0 EXACT)` and the unreleased change log agree.
 The [execution record](cvh-v0.1-p8-correctness-and-release-plan.md) includes
 the local archive digest. No tag or public release exists for this work.
-The latest two-platform measurements and primary CI used `4e86ab1`.
-The [additional Linux comparison](https://github.com/zihaomu/cvh/actions/runs/49451351417)
-used `f1d1760`, which changes only the manual workflow and documentation.
-The product, tests and benchmark cases are identical.
+The [full Linux run](https://github.com/zihaomu/cvh/actions/runs/49505827166),
+M5 measurements and primary CI all used `742cfe4`. The x86-64 product code is identical
+to `898c8e0`, measured against the [previous product](https://github.com/zihaomu/cvh/actions/runs/49498937614)
+and the [first candidate](https://github.com/zihaomu/cvh/actions/runs/49498948658).
 Retest any code changes and resolve the remaining performance questions
 before deciding whether to tag a release.
 
