@@ -160,6 +160,9 @@ building OpenCV. Check each artifact's CPU model and compare timings only
 within a runner. The scheduler may allocate the same CPU model twice.
 The full candidate mode takes precedence if both options are selected.
 These manual modes measure the selected branch and ignore `pr_number`.
+Each mode has its own concurrency group per commit. Starting a retest of a
+new revision preserves the run for the previous one. A repeated request
+for the same mode and commit supersedes the earlier request.
 
 ## 7. Maintenance Rules
 

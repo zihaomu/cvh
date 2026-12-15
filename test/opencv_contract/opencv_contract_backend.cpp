@@ -806,6 +806,15 @@ bool validate_core_layout_op(CoreLayoutOpId op,
     return matches_bytes(expected, actual_data, actual_bytes, 0);
 }
 
+bool validate_f32_scalar_min(int rows, int cols, void* source, std::size_t step,
+                             const void* actual, std::size_t actual_bytes)
+{
+    cv::Mat src(rows, cols, CV_32FC1, source, step);
+    cv::Mat result;
+    cv::min(src, 0.375, result);
+    return matches_bytes(result, actual, actual_bytes, 0);
+}
+
 bool validate_insert_channel(int rows, int cols, int channel,
                              void* source, std::size_t source_step,
                              void* reference, std::size_t destination_step,

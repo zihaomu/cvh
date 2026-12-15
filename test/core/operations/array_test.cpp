@@ -242,6 +242,11 @@ TEST(ArrayTest, floating_numeric_edges_handle_nan_infinity_and_zero)
     }
 
     Mat out;
+    min(a, Scalar::all(0.0), out);
+    EXPECT_TRUE(std::isnan(out.at<float>(0, 0)));
+    EXPECT_EQ(out.at<float>(0, 2), 0.0f);
+    EXPECT_TRUE(std::signbit(out.at<float>(0, 3)));
+    EXPECT_FALSE(std::signbit(out.at<float>(0, 4)));
     // For five floats x86 AVX2 uses a scalar tail, SSE consumes pairs.
     // The NEON comparison propagates either NaN.
     const auto check_unordered = [&]() {

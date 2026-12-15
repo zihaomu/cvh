@@ -734,6 +734,20 @@ void apply_mat_scalar_binary_impl(const Mat& src,
         const T* src_row = reinterpret_cast<const T*>(src.data + i * src_step0);
         T* dst_row = reinterpret_cast<T*>(dst.data + i * dst_step0);
 
+        // A single float channel can use the same operand for the entire
+        // row. Preserve operand order for NaNs and signed zeros.
+        if constexpr (std::is_same<T, float>::value)
+        {
+            if (cn == 1)
+            {
+                const float value = lane[0];
+                for (size_t x = 0; x < pixel_per_outer; ++x)
+                    dst_row[x] = saturate_cast<T>(scalar_first ? op(value, src_row[x])
+                                                              : op(src_row[x], value));
+                continue;
+            }
+        }
+
         for (size_t p = 0; p < pixel_per_outer; ++p)
         {
             const size_t base = p * static_cast<size_t>(cn);

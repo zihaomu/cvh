@@ -1246,6 +1246,30 @@ TEST(OpenCVContractSmoke_TEST, core_layout_ops_match_upstream_bytes)
     }
 }
 
+TEST(OpenCVContractSmoke_TEST, core_scalar_min_f32_matches_upstream)
+{
+    for (int cols : {1, 17, 640, 1920})
+    {
+        SCOPED_TRACE(cols);
+        Mat parent({5, cols + 3}, CV_32FC1);
+        fill_core_depth(parent, cvh_test_opencv_contract::CoreDepthId::F32, 0x5678u);
+        Mat src = parent(Range(0, 5), Range(1, cols + 1));
+        for (auto mode : {cpu::DispatchMode::Auto, cpu::DispatchMode::ScalarOnly})
+        {
+            cvh::test::DispatchModeGuard guard(mode);
+            Mat buffer = parent.clone();
+            Mat dst = buffer(Range(0, 5), Range(1, cols + 1));
+            min(dst, Scalar::all(0.375), dst);
+            Mat result = dst.clone();
+            EXPECT_TRUE(cvh_test_opencv_contract::validate_f32_scalar_min(
+                5, cols, src.data, src.step(0), result.data, result.total() * result.elemSize()));
+            for (int y = 0; y < 5; ++y)
+                for (int x : {0, cols + 1, cols + 2})
+                    EXPECT_EQ(buffer.at<float>(y, x), parent.at<float>(y, x));
+        }
+    }
+}
+
 TEST(OpenCVContractSmoke_TEST, core_insert_channel_matches_padded_upstream)
 {
     constexpr int rows = 5;
