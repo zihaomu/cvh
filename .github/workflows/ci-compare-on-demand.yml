@@ -15,6 +15,10 @@ on:
         description: "Repeat the internal suites on two Linux runners (full candidate takes precedence)"
         type: boolean
         default: false
+      internal_baseline:
+        description: "Optional full ancestor SHA for internal-only diagnostics"
+        type: string
+        default: ""
       pr_number:
         description: "Optional PR number. If set, run against refs/pull/<pr>/merge."
         required: false
@@ -30,7 +34,7 @@ concurrency:
   group: >
     ci-compare-on-demand-${{
       github.event_name == 'workflow_dispatch' && inputs.release_candidate && format('candidate-{0}', github.sha) ||
-      github.event_name == 'workflow_dispatch' && inputs.internal_only && format('internal-{0}', github.sha) ||
+      github.event_name == 'workflow_dispatch' && inputs.internal_only && format('internal-{0}-{1}', github.sha, inputs.internal_baseline) ||
       github.event_name == 'repository_dispatch' && github.event.client_payload.pr_number ||
       github.event_name == 'pull_request' && github.event.pull_request.number ||
       inputs.pr_number ||
@@ -104,8 +108,14 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Collect three paired measurements on this host
+        env:
+          BASELINE: ${{ inputs.internal_baseline || '5aded649ee81374e32b51fc4bbdd376daa860009' }}
         run: |
-          scripts/measure_candidate.sh 5aded649ee81374e32b51fc4bbdd376daa860009 build-evidence --internal-only
+          if [[ ! "$BASELINE" =~ ^[0-9a-fA-F]{40}$ ]] || ! git merge-base --is-ancestor "$BASELINE" HEAD; then
+            echo "::error::The internal baseline must be a full ancestor commit SHA."
+            exit 2
+          fi
+          scripts/measure_candidate.sh "$BASELINE" build-evidence --internal-only
       - uses: actions/upload-artifact@v7
         if: always()
         with:

@@ -158,11 +158,14 @@ For an internal-only check, dispatch the same workflow with
 Linux runners each execute the same three baseline/candidate pairs without
 building OpenCV. Check each artifact's CPU model and compare timings only
 within a runner. The scheduler may allocate the same CPU model twice.
+For a direct comparison with an earlier revision, set `internal_baseline`
+to its full 40-character ancestor SHA. Leaving it empty uses the P8
+baseline `5aded64`. This input has no effect on the full candidate run.
 The full candidate mode takes precedence if both options are selected.
 These manual modes measure the selected branch and ignore `pr_number`.
 Each mode has its own concurrency group per commit. Starting a retest of a
 new revision preserves the run for the previous one. A repeated request
-for the same mode and commit supersedes the earlier request.
+for the same mode, commit and internal baseline supersedes the earlier request.
 
 ## 7. Maintenance Rules
 
