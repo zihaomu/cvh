@@ -100,3 +100,35 @@ TEST(MatOpenCVCompatTest, recreate_discards_parent_geometry_and_old_nd_strides)
     EXPECT_EQ(view.stepBuf[2], 0u);
     EXPECT_NE(view.u, parent.u);
 }
+
+TEST(MatOpenCVCompatTest, create_acquires_one_reference_for_fresh_or_shared_storage)
+{
+    Mat owner({5, 7}, CV_8UC3);
+    ASSERT_EQ(owner.u->refcount, 1);
+    // A custom allocator may lend an already-owned standard allocation.
+    struct SharedAllocator final : MatAllocator
+    {
+        MatData* storage = nullptr;
+        MatData* allocate(int, const int*, int, void*) const override { return storage; }
+        bool allocate(MatData*, MatDataUsageFlags) const override { return false; }
+        void deallocate(MatData*) const override { ADD_FAILURE(); }
+    } shared;
+    shared.storage = owner.u;
+    Mat alias;
+    alias.allocator = &shared;
+    alias.create({5, 7}, CV_8UC3);
+    ASSERT_EQ(alias.u, owner.u);
+    EXPECT_EQ(owner.u->refcount, 2);
+    alias.create({5, 7}, CV_8UC3);
+    EXPECT_EQ(owner.u->refcount, 2);
+    alias.release();
+    EXPECT_EQ(owner.u->refcount, 1);
+    alias.allocator = nullptr;
+    alias.create({7, 5}, CV_8UC3);
+    ASSERT_NE(alias.u, owner.u);
+    EXPECT_EQ(alias.u->refcount, 1);
+    Mat view = alias.rowRange(1, 5);
+    alias.create({8, 5}, CV_8UC3);
+    EXPECT_EQ(view.u->refcount, 1);
+    EXPECT_EQ(alias.u->refcount, 1);
+}

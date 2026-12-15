@@ -773,6 +773,16 @@ inline void Mat::create(int _dims, const int* _sizes, int _type)
 
         u = a->allocate(dims, size.p, type(), nullptr);
         CV_Assert(u != nullptr);
+#if defined(__x86_64__) || defined(_M_X64)
+        // Avoid a locked increment on fresh, unpublished standard storage.
+        // A custom allocator may return a shared block owned by another allocator.
+        if (a == getStdAllocator())
+        {
+            u->refcount = 1;
+            data = u->data;
+            return;
+        }
+#endif
     }
 
     addref();
