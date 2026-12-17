@@ -18,7 +18,7 @@
 日志保留路径标签，未记录实际 ISA。诊断退出成功只表示采集完成。
 
 ```bash
-bin=build-bench-headers-quick/cvh_benchmark_imgproc_header
+bin=$(benchmark/internal/build_revision.sh HEAD imgproc)
 python3 -B benchmark/internal/paired.py --suite imgproc --baseline "$bin" --current "$bin" \
   --groups convex --output build-perf-convex-control
 python3 -B -m unittest discover -s test/ci -p 'test_*.py'

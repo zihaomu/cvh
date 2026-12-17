@@ -64,6 +64,13 @@ class PairedTiming(unittest.TestCase):
                 path.write_text(json.dumps({"exit_code": code, "top_regressions": [{"slowdown": slowdown}]}))
                 self.assertTrue(evidence.supplement(block))
 
+    def test_default_release_binary_is_not_a_paired_runner(self):
+        rows = paired.inventory("imgproc")
+        with tempfile.TemporaryDirectory() as tmp, patch.object(paired.subprocess, "run"), \
+                patch.object(paired.report, "read_csv", return_value=rows):
+            with self.assertRaisesRegex(ValueError, "build_revision.sh"):
+                paired.execute("release", rows, {0: 20}, 5, Path(tmp))
+
     def test_incomplete_batches(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "raw"

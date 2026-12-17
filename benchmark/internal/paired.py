@@ -102,6 +102,8 @@ def execute(binary, rows, calls, repeats, folder):
                     "--repeats", str(repeats), "--output", table], env=env,
                    stdout=subprocess.DEVNULL, check=True)
     measured = report.read_csv(table)
+    if measured and measured[0].get("mode") != "paired":
+        raise ValueError("expected a paired benchmark from benchmark/internal/build_revision.sh")
     fields = (*FIELDS, "pixels", "elements", "status", "threads", "implementation", "schema_version")
     if len(measured) != len(rows):
         raise ValueError("inventory length changed")

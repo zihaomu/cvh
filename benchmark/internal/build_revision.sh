@@ -10,7 +10,7 @@ root=${CVH_PAIR_BUILD:-build-perf-paired}
 dir="$root/$rev"
 src="benchmark/${suite}_header_benchmark.cpp"
 target="$dir/cvh_benchmark_${suite}_header"
-flags=(-O3 -DNDEBUG -std=c++17 -I"$dir/include" -I"$dir/include/cvh/3rdparty/opencv_intrin")
+flags=(-O3 -DNDEBUG -DCVH_BENCHMARK_PAIRED_TIMING=1 -std=c++17 -I"$dir/include" -I"$dir/include/cvh/3rdparty/opencv_intrin")
 mkdir -p "$dir"
 if [[ ! -f "$dir/headers.rev" ]]; then
     git archive "$rev" include | tar -x -C "$dir"

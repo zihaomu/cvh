@@ -1,6 +1,8 @@
 #include "cvh.h"
 #include "common/benchmark_common.h"
+#if defined(CVH_BENCHMARK_PAIRED_TIMING)
 #include "common/paired_timing.h"
+#endif
 
 #include <cmath>
 #include <cstdint>
@@ -76,7 +78,11 @@ void usage()
     std::cout
         << "Usage: cvh_benchmark_core_mat_header "
         << "[--profile quick|stable|full] [--dispatch auto|scalar] "
+#if defined(CVH_BENCHMARK_PAIRED_TIMING)
         << "[--ops GEMM|LAYOUT] [--threads N] [--warmup N] [--iters N] [--repeats N] [--output path]\n";
+#else
+        << "[--ops GEMM] [--threads N] [--warmup N] [--iters N] [--repeats N] [--output path]\n";
+#endif
 }
 
 Args parse_args(int argc, char** argv)
@@ -149,12 +155,21 @@ Args parse_args(int argc, char** argv)
                   << " (expected auto/scalar)\n";
         std::exit(2);
     }
+#if defined(CVH_BENCHMARK_PAIRED_TIMING)
     if (!args.ops.empty() && args.ops != "GEMM" && args.ops != "LAYOUT")
     {
         std::cerr << "Unsupported --ops value: " << args.ops
                   << " (currently supported: GEMM, LAYOUT)\n";
         std::exit(2);
     }
+#else
+    if (!args.ops.empty() && args.ops != "GEMM")
+    {
+        std::cerr << "Unsupported --ops value: " << args.ops
+                  << " (currently supported: GEMM)\n";
+        std::exit(2);
+    }
+#endif
     return args;
 }
 
@@ -252,7 +267,11 @@ template <typename RunFn, typename ChecksumFn>
 Result measure(RunFn&& run_once, ChecksumFn&& checksum_fn, const Args& args)
 {
     cvh::cpu::reset_last_dispatch_tag();
+#if defined(CVH_BENCHMARK_PAIRED_TIMING)
     const auto timing = paired::measure(run_once, args.warmup, args.iters, args.repeats);
+#else
+    const auto timing = common::measure_repeated_ms(run_once, args.warmup, args.iters, args.repeats);
+#endif
     const std::uint64_t hash = checksum_fn();
     g_sink ^= hash;
     return Result {timing.min_ms, timing.median_ms, hash};
@@ -1300,6 +1319,7 @@ void print_csv(const std::vector<ResultRow>& rows, std::ostream& os)
     }
 }
 
+#if defined(CVH_BENCHMARK_PAIRED_TIMING)
 // Opt-in decomposition only. Keep these rows outside the stable inventory.
 void append_layout_costs(const Args& args, const ShapeCase& shape, std::vector<ResultRow>& rows)
 {
@@ -1339,6 +1359,7 @@ void append_layout_costs(const Args& args, const ShapeCase& shape, std::vector<R
     append("assign_only", [&]() { view = ready; count = view.total(); }, checksum);
 }
 
+#endif
 void append_shape_rows(const Args& args, const ShapeCase& shape, std::vector<ResultRow>& rows)
 {
     const std::vector<int> dims {shape.rows, shape.cols};
@@ -2077,6 +2098,7 @@ int main(int argc, char** argv)
         }
         cvh_bench::append_v01_operator_rows(args, rows);
     }
+#if defined(CVH_BENCHMARK_PAIRED_TIMING)
     if (args.ops == "LAYOUT")
     {
         for (const auto& shape : shapes)
@@ -2086,6 +2108,10 @@ int main(int argc, char** argv)
         cvh_bench::append_gemm_rows(args, rows);
 
     cvh_bench::paired::finish(rows, args.output_csv);
+#else
+    cvh_bench::append_gemm_rows(args, rows);
+
+#endif
     cvh_bench::print_csv(rows, std::cout);
     if (!args.output_csv.empty())
     {

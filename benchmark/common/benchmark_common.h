@@ -145,8 +145,12 @@ inline TimingResult summarize_samples(std::vector<double>& samples)
 }
 
 template <typename RunOnceFn>
+#if defined(CVH_BENCHMARK_PAIRED_TIMING)
 TimingResult measure_repeated_ms(RunOnceFn&& run_once, int warmup, int iters, int repeats,
                                  std::vector<std::int64_t>* batches = nullptr)
+#else
+TimingResult measure_repeated_ms(RunOnceFn&& run_once, int warmup, int iters, int repeats)
+#endif
 {
     for (int i = 0; i < warmup; ++i)
     {
@@ -166,8 +170,10 @@ TimingResult measure_repeated_ms(RunOnceFn&& run_once, int warmup, int iters, in
         }
         const auto t1 = Clock::now();
         const double elapsed_ms = std::chrono::duration<double, std::milli>(t1 - t0).count();
+#if defined(CVH_BENCHMARK_PAIRED_TIMING)
         if (batches)
             batches->push_back(std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0).count());
+#endif
         samples.push_back(elapsed_ms / static_cast<double>(iters));
     }
 
