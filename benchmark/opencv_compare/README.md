@@ -122,6 +122,7 @@ Current caveats:
 
 ## Dated Snapshots
 
+- [P8 internal timing controls and short-call calibration](results/2026-12-17-p8-gate/README.md)
 - [P8 ARM64 row squares and final two-platform check](results/2026-12-15-p8-arm64/README.md)
 - [P8 row-square follow-up and cross-platform measurements](results/2026-12-15-p8-squares/README.md)
 - [P8 row reductions, masked copies, contours and a Linux regression](results/2026-12-15-p8-rows/README.md)

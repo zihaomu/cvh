@@ -18,6 +18,8 @@ Repository: [github.com/zihaomu/cvh](https://github.com/zihaomu/cvh)
 >
 > [Linux x86-64 vs OpenCV](benchmark/opencv_compare/results/2026-12-15-p8-arm64-linux-x86-64-opencv-upstream-performance.en.md) · [Two-platform review](benchmark/opencv_compare/results/2026-12-15-p8-arm64/README.md) · [Result archive](benchmark/opencv_compare/results/README.md)
 >
+> [Internal timing controls and short-call calibration · 2026-12-17](benchmark/opencv_compare/results/2026-12-17-p8-gate/README.md)
+>
 > Across 369 supported single-threaded Auto cases, the geometric mean of
 > OpenCV time divided by cvh time was 0.8698 on Apple M5 and 0.7294 on
 > Linux Intel Xeon Platinum 8370C. The review covers row reductions, masked copies,

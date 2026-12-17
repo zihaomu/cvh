@@ -1,5 +1,11 @@
 # OpenCV Comparison Results
 
+## Internal timing controls
+
+[2026-12-17 P8 reporter validation](2026-12-17-p8-gate/README.md) records
+same-binary comparisons on M5, separate builds on two Linux runners and
+a short-call diagnostic. The product comparison below remains current.
+
 ## Current Snapshot
 
 [2026-12-15 P8 ARM64 follow-up](2026-12-15-p8-arm64/README.md) covers

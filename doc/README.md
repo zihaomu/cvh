@@ -6,6 +6,8 @@ binary dependency of the normal cvh package.
 
 ## Getting started and release
 
+- [P8 internal timing controls and short-call calibration](../benchmark/opencv_compare/results/2026-12-17-p8-gate/README.md)
+  covers M5 self-comparisons and two Linux runners.
 - [P8 ARM64 row squares and final two-platform check](../benchmark/opencv_compare/results/2026-12-15-p8-arm64/README.md)
 - [P8 row-square follow-up and cross-platform measurements](../benchmark/opencv_compare/results/2026-12-15-p8-squares/README.md)
 - [P8 row reductions, masked copies, contours and a Linux regression](../benchmark/opencv_compare/results/2026-12-15-p8-rows/README.md)
