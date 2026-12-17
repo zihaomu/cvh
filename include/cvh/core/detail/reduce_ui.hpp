@@ -2907,10 +2907,13 @@ inline bool find_nonzero_rows(const Mat& src,
         return false;
     }
 
+    // The emitter never changes the source layout. Avoid repeating step()
+    // and its empty/total checks for each short row.
+    const size_t row_step = src.step(0);
     for (size_t row = 0; row < rows; ++row)
     {
         const T* row_data = reinterpret_cast<const T*>(
-            src.data + row * src.step(0));
+            src.data + row * row_step);
         size_t column = 0;
         if constexpr (std::is_same<T, uchar>::value)
         {

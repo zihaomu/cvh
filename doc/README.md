@@ -139,6 +139,8 @@ binary dependency of the normal cvh package.
 
 - [P8 G4c Linux 视图与归约复核](cvh-p8-g4c.md)
 
+- [P8 G3b 窄行扫描的重复步长检查](cvh-p8-g3b.md)
+
 ## Project Reviews
 
 - [2026-12-14 · cvh v0.1 project review](cvh-v0.1-project-review-2026-12-14.md)
