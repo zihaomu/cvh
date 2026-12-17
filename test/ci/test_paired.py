@@ -21,6 +21,12 @@ class PairedTiming(unittest.TestCase):
         self.assertEqual(len(paired.select(image, [])), 204)
         self.assertEqual(len(paired.select(image, ["convex"])), 1)
         self.assertEqual(len(paired.select(core, ["reshape"])), 3)
+        original = paired.select(core, ["norm", "reshape", "scan", "small", "squares"])
+        residual = paired.select(core, ["residual_core_mat"])
+        self.assertEqual(len(original), 46)
+        self.assertEqual(len(residual), 16)
+        self.assertTrue(residual.isdisjoint(original))
+        self.assertEqual(len(paired.select(image, ["residual_imgproc"])), 1)
         for groups in (["unknown"], ["convex"], ["convex", "small"]):
             with self.assertRaises(ValueError):
                 paired.select(core, groups)

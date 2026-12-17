@@ -46,3 +46,20 @@ squares,core_mat,core,REDUCE,axis_1_sum2_f64_project_default,CV_8U,3,continuous,
 reshape,core_mat,core,MAT_RESHAPE,to_vector_view,CV_32F,1,continuous,1920x1080C1,none
 small,core_mat,core,PATCH_NANS,one_nan_f32,CV_32F,1,continuous,1920x1080C1,reuse
 convex,imgproc,imgproc,IS_CONTOUR_CONVEX,S32_POINTS,CV_32S,2,vector,4096 points,reuse
+residual_core_mat,core_mat,core,DIVIDE,scalar_mat,CV_8U,1,continuous,640x480C1,reuse
+residual_core_mat,core_mat,core,IN_RANGE,mat_bounds,CV_8U,3,continuous,1920x1080C3,reuse
+residual_core_mat,core_mat,core,IN_RANGE,mat_bounds,CV_8U,3,continuous,640x480C3,reuse
+residual_core_mat,core_mat,core,REDUCE,axis_0_avg_f64_project_default,CV_32F,1,continuous,1920x1080C1,reuse
+residual_core_mat,core_mat,core,REDUCE,axis_0_avg_f64_project_default,CV_32F,1,continuous,640x480C1,reuse
+residual_core_mat,core_mat,core,REDUCE,axis_0_avg_f64_threads_1,CV_32F,1,continuous,1920x1080C1,reuse
+residual_core_mat,core_mat,core,REDUCE,axis_0_avg_f64_threads_1,CV_32F,1,continuous,640x480C1,reuse
+residual_core_mat,core_mat,core,REDUCE,axis_0_sum2_f64_project_default,CV_32F,1,continuous,1920x1080C1,reuse
+residual_core_mat,core_mat,core,REDUCE,axis_0_sum2_f64_project_default,CV_32F,1,continuous,640x480C1,reuse
+residual_core_mat,core_mat,core,REDUCE,axis_0_sum2_f64_threads_1,CV_32F,1,continuous,1920x1080C1,reuse
+residual_core_mat,core_mat,core,REDUCE,axis_0_sum2_f64_threads_1,CV_32F,1,continuous,640x480C1,reuse
+residual_core_mat,core_mat,core,REDUCE,axis_0_sum_f64_project_default,CV_32F,1,continuous,1920x1080C1,reuse
+residual_core_mat,core_mat,core,REDUCE,axis_0_sum_f64_project_default,CV_32F,1,continuous,640x480C1,reuse
+residual_core_mat,core_mat,core,REDUCE,axis_0_sum_f64_threads_1,CV_32F,1,continuous,1920x1080C1,reuse
+residual_core_mat,core_mat,core,REDUCE,axis_0_sum_f64_threads_1,CV_32F,1,continuous,640x480C1,reuse
+residual_core_mat,core_mat,core,REPEAT,2x2,CV_8U,1,continuous,32x32C1,reuse
+residual_imgproc,imgproc,imgproc,MOMENTS,S32_POINTS,CV_32S,2,vector,4096 points,reuse
