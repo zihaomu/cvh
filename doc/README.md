@@ -127,6 +127,8 @@ binary dependency of the normal cvh package.
 
 - [P8 G2c 同程序对照与分组取舍](cvh-p8-g2c.md)
 
+- [P8 G3 零块扫描与逐点差分](cvh-p8-g3.md)
+
 ## Project Reviews
 
 - [2026-12-14 · cvh v0.1 project review](cvh-v0.1-project-review-2026-12-14.md)

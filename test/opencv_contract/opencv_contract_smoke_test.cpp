@@ -946,6 +946,41 @@ TEST(OpenCVContractSmoke_TEST, core_math_functions_match_upstream_tolerance)
     }
 }
 
+TEST(OpenCVContractSmoke_TEST, find_nonzero_u8_matches_every_point_in_offset_views)
+{
+    for (int width : {31, 32, 33, 63, 64, 65, 127, 128, 129, 259, 1920})
+    {
+        Mat parent({4, width + 9}, CV_8UC1);
+        parent.setTo(Scalar::all(255));
+        Mat view = parent.colRange(3, width + 3);
+        for (int pattern = 0; pattern < 4; ++pattern)
+        {
+            view.setTo(Scalar::all(pattern == 3 ? 255 : 0));
+            if (pattern == 1)
+                view.at<uchar>(3, width - 1) = 1;
+            if (pattern == 2)
+                for (int x = 0; x < width; ++x)
+                    if ((x % 64 == 0 || x % 64 == 63) && x > 64)
+                        view.at<uchar>(2, x) = 128;
+            for (auto mode : {cpu::DispatchMode::Auto, cpu::DispatchMode::ScalarOnly,
+                              cpu::DispatchMode::OpenCVUIOnly})
+            {
+                cvh::test::DispatchModeGuard guard(mode);
+                std::vector<Point> points;
+                findNonZero(view, points);
+                std::vector<int> xy;
+                for (const auto& point : points)
+                {
+                    xy.push_back(point.x);
+                    xy.push_back(point.y);
+                }
+                EXPECT_TRUE(cvh_test_opencv_contract::validate_u8_nonzero_view(
+                    4, width, view.data, view.step(0), xy.data(), points.size()));
+            }
+        }
+    }
+}
+
 TEST(OpenCVContractSmoke_TEST, core_reduction_summaries_match_upstream)
 {
     using cvh_test_opencv_contract::CoreDepthId;

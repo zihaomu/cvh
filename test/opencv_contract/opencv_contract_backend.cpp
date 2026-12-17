@@ -624,15 +624,8 @@ bool validate_core_reduction_summary(CoreDepthId depth,
     return true;
 }
 
-bool validate_core_nonzero_locations(CoreDepthId depth,
-                                     int rows,
-                                     int cols,
-                                     std::uint32_t seed,
-                                     const int* actual_xy,
-                                     std::size_t actual_count)
+static bool compare_nonzero_points(const cv::Mat& src, const int* actual_xy, std::size_t actual_count)
 {
-    cv::Mat src(rows, cols, CV_MAKETYPE(cv_depth(depth), 1));
-    fill_by_depth(src, depth, seed);
     cv::Mat expected;
     cv::findNonZero(src, expected);
     if (expected.total() != actual_count ||
@@ -650,6 +643,25 @@ bool validate_core_nonzero_locations(CoreDepthId depth,
         }
     }
     return true;
+}
+
+bool validate_u8_nonzero_view(int rows, int cols, const unsigned char* data, std::size_t stride,
+                              const int* actual_xy, std::size_t actual_count)
+{
+    const cv::Mat src(rows, cols, CV_8UC1, const_cast<unsigned char*>(data), stride);
+    return compare_nonzero_points(src, actual_xy, actual_count);
+}
+
+bool validate_core_nonzero_locations(CoreDepthId depth,
+                                     int rows,
+                                     int cols,
+                                     std::uint32_t seed,
+                                     const int* actual_xy,
+                                     std::size_t actual_count)
+{
+    cv::Mat src(rows, cols, CV_MAKETYPE(cv_depth(depth), 1));
+    fill_by_depth(src, depth, seed);
+    return compare_nonzero_points(src, actual_xy, actual_count);
 }
 
 bool validate_core_reduce_f64(CoreDepthId depth,

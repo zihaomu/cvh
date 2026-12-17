@@ -2912,6 +2912,19 @@ inline bool find_nonzero_rows(const Mat& src,
         const T* row_data = reinterpret_cast<const T*>(
             src.data + row * src.step(0));
         size_t column = 0;
+        if constexpr (std::is_same<T, uchar>::value)
+        {
+            // Collapse two empty vectors into one test. Leave the first
+            // nonempty block untouched for the original ordered emitter.
+            const size_t block = lanes * 2;
+            for (; column + block <= cols; column += block)
+            {
+                const auto* p = row_data + column;
+                const Vector combined = cv::v_or(cv::vx_load(p), cv::vx_load(p + lanes));
+                if (vector_has_nonzero(combined, zero))
+                    break;
+            }
+        }
         size_t consecutive_hit_blocks = 0;
         for (; column + lanes <= cols; column += lanes)
         {

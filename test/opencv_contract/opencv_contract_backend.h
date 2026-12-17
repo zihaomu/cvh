@@ -167,6 +167,9 @@ bool validate_core_reduction_summary(CoreDepthId depth,
                                      bool use_mask,
                                      const CoreReductionSummary& actual);
 
+bool validate_u8_nonzero_view(int rows, int cols, const unsigned char* data, std::size_t stride,
+                              const int* actual_xy, std::size_t actual_count);
+
 bool validate_core_nonzero_locations(CoreDepthId depth,
                                      int rows,
                                      int cols,

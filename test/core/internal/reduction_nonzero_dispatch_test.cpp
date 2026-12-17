@@ -128,7 +128,8 @@ TEST(ReductionNonZeroDispatchInternalTest, find_nonzero_handles_vector_boundarie
         ui_enabled = detail::reduce_ui::enabled();
     }
     const int lanes = cv::VTraits<cv::v_uint8>::vlanes();
-    const int widths[] = {lanes - 1, lanes, lanes + 1};
+    const int widths[] = {lanes - 1, lanes, lanes + 1, 2 * lanes - 1, 2 * lanes,
+                          2 * lanes + 1, 4 * lanes - 1, 4 * lanes, 4 * lanes + 1, 8 * lanes + 3};
     for (const int width : widths)
     {
         Mat src({2, width}, CV_8UC1);
