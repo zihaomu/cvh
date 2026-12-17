@@ -131,6 +131,8 @@ binary dependency of the normal cvh package.
 
 - [P8 G4a 视图开销拆分与 Linux 对照](cvh-p8-g4a.md)
 
+- [P8 G4b 共享存储的视图赋值](cvh-p8-g4b.md)
+
 ## Project Reviews
 
 - [2026-12-14 · cvh v0.1 project review](cvh-v0.1-project-review-2026-12-14.md)

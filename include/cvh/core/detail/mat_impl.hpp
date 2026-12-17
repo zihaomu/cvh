@@ -481,12 +481,14 @@ inline Mat& Mat::operator=(const Mat& m)
 {
     if (this != &m)
     {
-        if (m.u)
+        // Same-rank views of one allocation only replace header metadata.
+        // copySize cannot reallocate the size buffer in this case.
+        if (!u || u != m.u || dims != m.dims)
         {
-            CV_XADD(&m.u->refcount, 1);
+            if (m.u)
+                CV_XADD(&m.u->refcount, 1);
+            release();
         }
-
-        release();
         copySize(m);
 
         data = m.data;
