@@ -147,6 +147,8 @@ binary dependency of the normal cvh package.
 
 - [P8 G6a 同步 Core 执行清单](cvh-p8-g6a.md)
 
+- [P8 G6b 修订版的正确性、接入与重点性能](cvh-p8-g6b.md)
+
 ## Project Reviews
 
 - [2026-12-14 · cvh v0.1 project review](cvh-v0.1-project-review-2026-12-14.md)
