@@ -1,6 +1,6 @@
 # cvh 0.1 Release Readiness And Next-Stage Plan
 
-Updated 2026-12-14
+Updated 2026-12-17
 
 Historical baseline: `cbd5076` (`release: align support scope and auto dispatch reporting`)
 
@@ -78,7 +78,8 @@ Status: complete in `d96bfde`.
 ## 4. P7.2: User Onboarding And Release Packaging
 
 Candidates `8a77ed7`, `4d65a69`, `0216f4a`, `554e825`, `3b13076`,
-`bb1364a`, `8bcf50b`, `a3b06a7`, `4e86ab1`, `57a4df8`, `898c8e0` and `742cfe4` passed the local
+`bb1364a`, `8bcf50b`, `a3b06a7`, `4e86ab1`, `57a4df8`, `898c8e0`, `742cfe4`,
+`7040e28` and `6117e29` passed the local
 [archive preflight](release-checklist.md)
 and three external example tests in each integration mode. See the
 [P8 execution record](cvh-v0.1-p8-correctness-and-release-plan.md) for CI status.
@@ -129,8 +130,8 @@ Add and validate:
 
 ## 5. P7.3: Cross-Platform Quality Gates
 
-[Candidate CI](https://github.com/zihaomu/cvh/actions/runs/49505834569)
-passed all six jobs on the measured revision `742cfe4`.
+[Candidate CI](https://github.com/zihaomu/cvh/actions/runs/50036692371)
+passed all six jobs on the measured revision `6117e29`.
 Linux GCC, Clang and Windows each ran 25 CTest targets, macOS ran 24.
 Installed examples passed on all three systems. The native AVX2 and NEON
 jobs exercised the forced GEMM dispatches. Default MSVC reported fallback,
@@ -160,6 +161,10 @@ Acceptance criteria:
 - [x] Test inventory and skip expectations remain machine-readable.
 
 ## 6. P7.4: Current Performance Baseline
+
+The [current comparison](../benchmark/opencv_compare/results/2026-12-17-p8-followup/README.md)
+uses `6117e29` on both hosts. The internal gate failed on both. The following
+measurements document the earlier fixes.
 
 [Initial measurements](../benchmark/opencv_compare/results/2026-12-14-p8/README.md)
 exposed an x86 cancellation error in the 512-square GEMM comparison.
@@ -256,11 +261,17 @@ passed both 1080p C1 thread settings in all six M5 pairs. The Linux
 Xeon 8370C passed all nine 1080p C3 creation pairs. M5 still missed
 four of six alternating-shape pairs against the original baseline.
 
-Keep the performance item open. The Xeon repeated both 1080p reshape
+In that run, the Xeon repeated both 1080p reshape
 misses. M5 repeated the all-zero 1080p findNonZero miss six times
 and the 32×32 convertScaleAbs miss five times. M5 Pipeline rows above
 3% CV changed from 121 to 48 of 144 with the same binary. Report
 individual device and cache results only.
+
+The [latest follow-up](cvh-p8-g6.md) found 27 recurrent misses on M5 and
+nine on the EPYC 9V45. The Linux F32 zero and sparse-tail scans missed
+all six pairs at both resolutions. M5 still has a group of 640×480 misses
+and a recurring 1080p alternating-shape creation miss. Both platforms
+failed the internal gate and both Pipeline family comparisons.
 
 The [P8 execution plan](cvh-v0.1-p8-correctness-and-release-plan.md)
 tracks the implementation, CI, archive verification and open risks.
@@ -269,14 +280,12 @@ tracks the implementation, CI, archive verification and open risks.
 
 Keep the candidate unpublished. `VERSION.txt`, the generated package,
 `find_package(cvh 0.1.0 EXACT)` and the unreleased change log agree.
-The [execution record](cvh-v0.1-p8-correctness-and-release-plan.md) includes
-the local archive digest. No tag or public release exists for this work.
-The [full Linux run](https://github.com/zihaomu/cvh/actions/runs/49505827166),
-M5 measurements and primary CI all used `742cfe4`. The x86-64 product code is identical
-to `898c8e0`, measured against the [previous product](https://github.com/zihaomu/cvh/actions/runs/49498937614)
-and the [first candidate](https://github.com/zihaomu/cvh/actions/runs/49498948658).
-Retest any code changes and resolve the remaining performance questions
-before deciding whether to tag a release.
+The [acceptance record](cvh-p8-g6.md) includes the local archive digest.
+The [Linux collection](https://github.com/zihaomu/cvh/actions/runs/50036686664),
+M5 measurements and primary CI used `6117e29`. The [report correction](cvh-p8-g6h.md)
+preserved every aggregate CSV row and gate decision. No tag or public release
+was created. Resolve the open performance issues and verify a release revision
+before requesting publication.
 
 ## 8. Post-Release Priorities
 

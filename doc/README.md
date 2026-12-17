@@ -6,6 +6,8 @@ binary dependency of the normal cvh package.
 
 ## Getting started and release
 
+- [P8 Core follow-up and the two-platform gate decision](../benchmark/opencv_compare/results/2026-12-17-p8-followup/README.md)
+  covers the 6117e29 candidate, remaining regressions and corrected Pipeline reports.
 - [P8 internal timing controls and short-call calibration](../benchmark/opencv_compare/results/2026-12-17-p8-gate/README.md)
   covers M5 self-comparisons and two Linux runners.
 - [P8 ARM64 row squares and final two-platform check](../benchmark/opencv_compare/results/2026-12-15-p8-arm64/README.md)
@@ -117,51 +119,37 @@ binary dependency of the normal cvh package.
   onboarding, and delivery of v0.1.0. It also lists P9 application candidates.
 - [P8 performance gate review and design](cvh-v0.1-p8-performance-gate-design.md)
   records the internal reporter checks, historical replay and boundary
-  differences, and describes the remaining measurement work.
+  differences, and links the implemented measurement protocol.
 
-- [P8 G2a 短调用校准与分组计时](cvh-p8-g2a.md)
+### P8 performance work log
 
-- [P8 G2b 历史回退识别与采集检查](cvh-p8-g2b.md)
+Each step has its own commit and experiment record. The last row links to the history of the final decision.
 
-- [P8 G2b1 Linux 配额采集兼容性](cvh-p8-g2b1.md)
-
-- [P8 G2c 同程序对照与分组取舍](cvh-p8-g2c.md)
-
-- [P8 G3 零块扫描与逐点差分](cvh-p8-g3.md)
-
-- [P8 G4a 视图开销拆分与 Linux 对照](cvh-p8-g4a.md)
-
-- [P8 G4b 共享存储的视图赋值](cvh-p8-g4b.md)
-
-- [P8 G5a 复用输出时直接比较尺寸](cvh-p8-g5a.md)
-
-- [P8 G5b U8 取绝对值与饱和处理](cvh-p8-g5b.md)
-
-- [P8 G4c Linux 视图与归约复核](cvh-p8-g4c.md)
-
-- [P8 G3b 窄行扫描的重复步长检查](cvh-p8-g3b.md)
-
-- [P8 G5c Linux 小图与创建复验](cvh-p8-g5c.md)
-
-- [P8 G3c 撤回 x86 扫描改动](cvh-p8-g3c.md)
-
-- [P8 G6a 同步 Core 执行清单](cvh-p8-g6a.md)
-
-- [P8 G6b 修订版的正确性、接入与重点性能](cvh-p8-g6b.md)
-
-- [P8 G6c 保留首轮候选的全量失败记录](cvh-p8-g6c.md)
-
-- [P8 G6d 连续超限项的同基准对照](cvh-p8-g6d.md)
-
-- [P8 G6e 同一基准程序下的双基线对照](cvh-p8-g6e.md)
-
-- [P8 G6e1 修订版隔离计时前的双平台结果](cvh-p8-g6e1.md)
-
-- [P8 G6f 从默认构建中隔离诊断计时](cvh-p8-g6f.md)
-
-- [P8 G6g M5 三通道重复超限复核](cvh-p8-g6g.md)
-
-- [P8 G6h 修正 Pipeline 自动报告的结论](cvh-p8-g6h.md)
+| Step | Commit |
+| --- | --- |
+| [P8 G2a 短调用校准与分组计时](cvh-p8-g2a.md) | [e6c3db5](https://github.com/zihaomu/cvh/commit/e6c3db546d61344fd61fa06dbc69c2f19e10734e) |
+| [P8 G2b 历史回退识别与采集检查](cvh-p8-g2b.md) | [1e917b1](https://github.com/zihaomu/cvh/commit/1e917b11d9827ffd25637e17c51eb9b69e0caa8a) |
+| [P8 G2b1 Linux 配额采集兼容性](cvh-p8-g2b1.md) | [75122a7](https://github.com/zihaomu/cvh/commit/75122a76cf9a12ea3125560235fd53b429fc798d) |
+| [P8 G2c 同程序对照与分组取舍](cvh-p8-g2c.md) | [09c0274](https://github.com/zihaomu/cvh/commit/09c02745b792aec0860f6f202f764a53d23aeb00) |
+| [P8 G3 零块扫描与逐点差分](cvh-p8-g3.md) | [d0927ce](https://github.com/zihaomu/cvh/commit/d0927cec52db4e903d6b1320d90846b6e469a9ea) |
+| [P8 G4a 视图开销拆分与 Linux 对照](cvh-p8-g4a.md) | [a1e8dfe](https://github.com/zihaomu/cvh/commit/a1e8dfe9ea26250020c620d9c3f8622b8fe1dbeb) |
+| [P8 G4b 共享存储的视图赋值](cvh-p8-g4b.md) | [6b3fc24](https://github.com/zihaomu/cvh/commit/6b3fc2431138cfaa4c04bf5ff2411c7d31e503d0) |
+| [P8 G5a 复用输出时直接比较尺寸](cvh-p8-g5a.md) | [8e9b252](https://github.com/zihaomu/cvh/commit/8e9b252c34fcbec755d71f206e0c6310bad8e9ee) |
+| [P8 G5b U8 取绝对值与饱和处理](cvh-p8-g5b.md) | [eac43e5](https://github.com/zihaomu/cvh/commit/eac43e5b6a7df13f7a01820c3fcb7fc91d65e5df) |
+| [P8 G4c Linux 视图与归约复核](cvh-p8-g4c.md) | [3529e35](https://github.com/zihaomu/cvh/commit/3529e3525a1aa08f2562fd9a58f18ec9756d2d94) |
+| [P8 G3b 窄行扫描的重复步长检查](cvh-p8-g3b.md) | [c221798](https://github.com/zihaomu/cvh/commit/c2217983b3d0bb724c6e6e0c0d68adae7287ce6e) |
+| [P8 G5c Linux 小图与创建复验](cvh-p8-g5c.md) | [190c3b5](https://github.com/zihaomu/cvh/commit/190c3b55e9ae65a1dfc861f21361a4342ba0478c) |
+| [P8 G3c 撤回 x86 扫描改动](cvh-p8-g3c.md) | [7040e28](https://github.com/zihaomu/cvh/commit/7040e282de9bc79eeb7238676467f12172df0dcd) |
+| [P8 G6a 同步 Core 执行清单](cvh-p8-g6a.md) | [bdaf04f](https://github.com/zihaomu/cvh/commit/bdaf04f9075dd4b9ea312034cde15757f986c7fe) |
+| [P8 G6b 修订版的正确性、接入与重点性能](cvh-p8-g6b.md) | [7380ca1](https://github.com/zihaomu/cvh/commit/7380ca16326f52d525bc6b5dc1e71bff288ca706) |
+| [P8 G6c 保留首轮候选的全量失败记录](cvh-p8-g6c.md) | [928bb69](https://github.com/zihaomu/cvh/commit/928bb69d2f0d2e4d629c04a2259c426c2bb4a93e) |
+| [P8 G6d 连续超限项的同基准对照](cvh-p8-g6d.md) | [b7b7861](https://github.com/zihaomu/cvh/commit/b7b786135d3b5298a487034634213e05ca664f78) |
+| [P8 G6e 同一基准程序下的双基线对照](cvh-p8-g6e.md) | [a51ff25](https://github.com/zihaomu/cvh/commit/a51ff25b0024a1b8bb58afdf8ed81d38614c24df) |
+| [P8 G6e1 修订版隔离计时前的双平台结果](cvh-p8-g6e1.md) | [345944c](https://github.com/zihaomu/cvh/commit/345944c83c5de999d5faae01d80e8e069ee66fd2) |
+| [P8 G6f 从默认构建中隔离诊断计时](cvh-p8-g6f.md) | [6117e29](https://github.com/zihaomu/cvh/commit/6117e2916ea59bb0c3d639b0d9d76be572a752e2) |
+| [P8 G6g M5 三通道重复超限复核](cvh-p8-g6g.md) | [ed3e124](https://github.com/zihaomu/cvh/commit/ed3e124e8111911c1d4c245f1498354cfea7c953) |
+| [P8 G6h 修正 Pipeline 自动报告的结论](cvh-p8-g6h.md) | [5848edb](https://github.com/zihaomu/cvh/commit/5848edbf04bc9c5c0660d7104a834c8daea1e6ea) |
+| [P8 G6 双平台验收与发布判定](cvh-p8-g6.md) | [G6 history](https://github.com/zihaomu/cvh/commits/codex/p8-correctness-release/doc/cvh-p8-g6.md) |
 
 ## Project Reviews
 

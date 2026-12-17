@@ -4,9 +4,25 @@
 
 [2026-12-17 P8 reporter validation](2026-12-17-p8-gate/README.md) records
 same-binary comparisons on M5, separate builds on two Linux runners and
-a short-call diagnostic. The product comparison below remains current.
+a short-call diagnostic.
 
 ## Current Snapshot
+
+[2026-12-17 P8 performance follow-up](2026-12-17-p8-followup/README.md) compares
+`6117e29` with `5aded64` in six pairs per host. Both hosts exceeded
+the 8% regression limit. The review covers the ARM64 scan, shared views,
+U8 conversion, two earlier candidates and the remaining performance risks.
+
+| Host | Product Auto | Raw data | Configuration |
+| --- | --- | --- | --- |
+| Apple M5 | [English report](2026-12-17-p8-followup-apple-m5-opencv-upstream-performance.en.md) | [CSV](2026-12-17-p8-followup-apple-m5-opencv-upstream-performance.csv) | [Metadata](2026-12-17-p8-followup-apple-m5-opencv-upstream-performance.meta.json) |
+| Linux AMD EPYC 9V45 | [English report](2026-12-17-p8-followup-linux-x86-64-opencv-upstream-performance.en.md) | [CSV](2026-12-17-p8-followup-linux-x86-64-opencv-upstream-performance.csv) | [Metadata](2026-12-17-p8-followup-linux-x86-64-opencv-upstream-performance.meta.json) |
+
+Use the corrected Pipeline reports for [Apple M5](2026-12-17-p8-followup/g6-final/apple-m5/pipeline-corrected/pipeline.en.md)
+and [Linux EPYC](2026-12-17-p8-followup/g6-final/linux-x86-64/pipeline-corrected/pipeline.en.md).
+The corrected summaries use the original measurements and preserve the aggregate CSV.
+
+## ARM64 row squares
 
 [2026-12-15 P8 ARM64 follow-up](2026-12-15-p8-arm64/README.md) covers
 the single-channel row-square comparison, two full platform runs,

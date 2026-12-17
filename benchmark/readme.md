@@ -33,6 +33,7 @@ scripts/measure_candidate.sh 5aded649ee81374e32b51fc4bbdd376daa860009 build-p8-e
 `CVH_BENCHMARK_PAIRED_TIMING=1`。两侧使用同一份基准程序源码及各自的产品头文件。
 诊断采集不改变正式判定。复现命令见[短调用记录](../doc/cvh-p8-g2a.md)。
 
+[计时隔离、Core 优化与双平台验收](opencv_compare/results/2026-12-17-p8-followup/README.md)、
 [ARM64 单通道平方和与双平台验收](opencv_compare/results/2026-12-15-p8-arm64/README.md)、
 [分块平方和复验与双平台汇总](opencv_compare/results/2026-12-15-p8-squares/README.md)、
 [按行归约、掩码复制与轮廓查找首版](opencv_compare/results/2026-12-15-p8-rows/README.md)、

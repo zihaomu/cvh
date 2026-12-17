@@ -14,16 +14,18 @@ affiliated with or endorsed by the OpenCV project.
 
 Repository: [github.com/zihaomu/cvh](https://github.com/zihaomu/cvh)
 
-> **Latest performance report:** [Apple M5 vs OpenCV, P8 row reductions · 2026-12-15](benchmark/opencv_compare/results/2026-12-15-p8-arm64-apple-m5-opencv-upstream-performance.en.md)
+> **Latest performance report:** [Apple M5 vs OpenCV, P8 Core follow-up · 2026-12-17](benchmark/opencv_compare/results/2026-12-17-p8-followup-apple-m5-opencv-upstream-performance.en.md)
 >
-> [Linux x86-64 vs OpenCV](benchmark/opencv_compare/results/2026-12-15-p8-arm64-linux-x86-64-opencv-upstream-performance.en.md) · [Two-platform review](benchmark/opencv_compare/results/2026-12-15-p8-arm64/README.md) · [Result archive](benchmark/opencv_compare/results/README.md)
+> [Linux x86-64 vs OpenCV](benchmark/opencv_compare/results/2026-12-17-p8-followup-linux-x86-64-opencv-upstream-performance.en.md) · [Two-platform review](benchmark/opencv_compare/results/2026-12-17-p8-followup/README.md) · [Result archive](benchmark/opencv_compare/results/README.md)
 >
 > [Internal timing controls and short-call calibration · 2026-12-17](benchmark/opencv_compare/results/2026-12-17-p8-gate/README.md)
 >
 > Across 369 supported single-threaded Auto cases, the geometric mean of
-> OpenCV time divided by cvh time was 0.8698 on Apple M5 and 0.7294 on
-> Linux Intel Xeon Platinum 8370C. The review covers row reductions, masked copies,
-> contour scanning and the remaining performance regressions.
+> OpenCV time divided by cvh time was 0.8755 on Apple M5 and 0.6655 on
+> Linux AMD EPYC 9V45. U8 conversion and reshape improved. Both hosts
+> still exceeded the internal regression limit.
+>
+> [Previous ARM64 row reductions](benchmark/opencv_compare/results/2026-12-15-p8-arm64/README.md)
 >
 > [Blocked sum of squares](benchmark/opencv_compare/results/2026-12-15-p8-squares/README.md) · [First candidate and Linux regression](benchmark/opencv_compare/results/2026-12-15-p8-rows/README.md) · [Previous Core results](benchmark/opencv_compare/results/2026-12-15-p8-f32/README.md)
 >
@@ -103,7 +105,7 @@ FetchContent. Copy the examples to another directory or run from this
 checkout. This pin identifies a tested candidate revision.
 
 ```sh
-cmake -S examples -B build-fetch -DCVH_REVISION=742cfe43bf5e2d16145d05e28c1a5b1cf1b7d3a1 -DCMAKE_BUILD_TYPE=Release
+cmake -S examples -B build-fetch -DCVH_REVISION=6117e2916ea59bb0c3d639b0d9d76be572a752e2 -DCMAKE_BUILD_TYPE=Release
 cmake --build build-fetch --config Release
 ctest --test-dir build-fetch -C Release --output-on-failure
 ```
