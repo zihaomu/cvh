@@ -199,7 +199,7 @@ def compare_internal(args: argparse.Namespace) -> int:
     validation = {
         "status": "invalid", "errors": errors, "checksum_changes": checksums, "dispatch_changes": dispatch,
         "p8_stable": getattr(args, "p8_stable", False),
-        "reference_prefix": str(getattr(args, "reference_prefix", "")),
+        "reference_prefix": str(getattr(args, "reference_prefix", None) or ""),
     }
     exact = {"version": 1, "max_slowdown": str(limit), "compared": 0, "failures": 0, "differences": []}
     summary = {
@@ -222,7 +222,7 @@ def compare_internal(args: argparse.Namespace) -> int:
         check_pair(left, right, "baseline/current", fields, errors)
         if validation["reference_prefix"]:
             for side, rows in (("baseline", left), ("current", right)):
-                path = Path(f"{args.reference_prefix}_{side}.csv")
+                path = Path(f"{validation['reference_prefix']}_{side}.csv")
                 first = internal_rows(path, args.suite, errors, policy)
                 check_pair(first, rows, f"{side} vs first session", (*fields, "checksum", "dispatch_path"), errors)
     except (ValueError, csv.Error, OSError) as exc:

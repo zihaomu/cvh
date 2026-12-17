@@ -134,6 +134,22 @@ class InternalReport(unittest.TestCase):
             self.assertEqual(len(out["validation"]["errors"]), 2)
             self.assertIn(field, out["validation"]["errors"][0])
 
+    def test_cli_first_session_and_follow_up(self):
+        for side in ("baseline", "current"):
+            self.write(self.root / f"first_{side}.csv", [ROW])
+        cmd = [sys.executable, "-B", report.__file__, "internal", "--suite", "core_mat",
+               "--baseline", self.root / "first_baseline.csv", "--current", self.root / "first_current.csv",
+               "--output-json", self.args.output_json, "--output-md", self.args.output_md,
+               "--revisions", "aaa", "bbb"]
+        for flags in ([], ["--reference-prefix", self.root / "first"]):
+            result = subprocess.run(cmd + flags, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            validation = json.loads(self.args.output_json.read_text())["validation"]
+            self.assertEqual(validation["reference_prefix"], str(flags[-1]) if flags else "")
+        result = subprocess.run(cmd + ["--p8-stable"], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("inventory mismatch", self.args.output_md.read_text())
+
     def test_cli_rejects_bad_limit_and_write_failure(self):
         self.write(self.args.baseline, [ROW])
         cmd = [sys.executable, "-B", report.__file__, "internal", "--suite", "core_mat",
