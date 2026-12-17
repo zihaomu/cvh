@@ -149,6 +149,8 @@ binary dependency of the normal cvh package.
 
 - [P8 G6b 修订版的正确性、接入与重点性能](cvh-p8-g6b.md)
 
+- [P8 G6c 保留首轮候选的全量失败记录](cvh-p8-g6c.md)
+
 ## Project Reviews
 
 - [2026-12-14 · cvh v0.1 project review](cvh-v0.1-project-review-2026-12-14.md)
