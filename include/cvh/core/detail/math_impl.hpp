@@ -4,6 +4,7 @@
 #include "math_ui.hpp"
 #include "../saturate.h"
 
+#include <algorithm>
 #include <cmath>
 #include <climits>
 #include <cstring>
@@ -271,7 +272,15 @@ void apply_convert_scale_abs(const Mat& src,
         {
             const double value =
                 std::fabs(static_cast<double>(src_row[i]) * alpha + beta);
-            dst_row[i] = convert_scale_abs_cast(value);
+            if constexpr (std::is_same<T, uchar>::value)
+            {
+                // Clamp before rounding so mixed saturated and unsaturated
+                // pixels need no early exits. Keep zero first for NaN.
+                const double bounded = std::min(255.0, std::max(0.0, value));
+                dst_row[i] = static_cast<uchar>(std::nearbyint(bounded));
+            }
+            else
+                dst_row[i] = convert_scale_abs_cast(value);
         }
     }
 }

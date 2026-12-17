@@ -135,6 +135,8 @@ binary dependency of the normal cvh package.
 
 - [P8 G5a 复用输出时直接比较尺寸](cvh-p8-g5a.md)
 
+- [P8 G5b U8 取绝对值与饱和处理](cvh-p8-g5b.md)
+
 ## Project Reviews
 
 - [2026-12-14 · cvh v0.1 project review](cvh-v0.1-project-review-2026-12-14.md)

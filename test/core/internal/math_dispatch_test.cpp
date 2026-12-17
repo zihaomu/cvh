@@ -1,5 +1,25 @@
 #include "test/core/support/math_internal_test_utils.hpp"
 
+TEST(MathDispatchInternalTest, u8_convert_scale_abs_preserves_scalar_clamping)
+{
+    Mat src({3, 257}, CV_8UC1);
+    for (size_t i = 0; i < src.total(); ++i)
+        src.data[i] = static_cast<uchar>(i);
+    for (double alpha : {0.5, 1.25, -1.5, std::numeric_limits<double>::max(),
+                         std::numeric_limits<double>::infinity(),
+                         std::numeric_limits<double>::quiet_NaN()})
+    {
+        Mat dst;
+        convertScaleAbs(src, dst, alpha, -2.5);
+        ASSERT_EQ(dst.shape(), src.shape());
+        for (size_t i = 0; i < src.total(); ++i)
+        {
+            const double value = std::fabs(src.data[i] * alpha - 2.5);
+            ASSERT_EQ(dst.data[i], math_detail::convert_scale_abs_cast(value)) << i;
+        }
+    }
+}
+
 TEST(MathDispatchInternalTest, u8_convert_scale_abs_reuses_views_and_checks_all_dimensions)
 {
     for (auto mode : {cpu::DispatchMode::Auto, cpu::DispatchMode::ScalarOnly,
