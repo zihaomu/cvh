@@ -10,6 +10,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "benchmark/internal"))
 import paired
+import evidence
 
 
 class PairedTiming(unittest.TestCase):
@@ -32,6 +33,20 @@ class PairedTiming(unittest.TestCase):
         self.assertEqual(paired.evaluate([1_000_000], [1_080_001], True)[0], "over")
         self.assertEqual(paired.evaluate([999_999, 2_000_000, 2_000_000], [2_000_000], True)[0], "invalid")
         self.assertEqual(paired.evaluate([0], [2], False)[0], "invalid")
+
+    def test_supplement_limited_to_three_more_pairs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            block = Path(tmp)
+            with self.assertRaises(FileNotFoundError):
+                evidence.supplement(block)
+            for suite in ("core_mat", "imgproc"):
+                for session in range(1, 4):
+                    path = block / (evidence.prefix(suite, session) + "_summary.json")
+                    path.write_text(json.dumps({"exit_code": 0, "top_regressions": [{"slowdown": 0.03}]}))
+            self.assertFalse(evidence.supplement(block))
+            for code, slowdown in [(1, 0), (0, 0.041)]:
+                path.write_text(json.dumps({"exit_code": code, "top_regressions": [{"slowdown": slowdown}]}))
+                self.assertTrue(evidence.supplement(block))
 
     def test_incomplete_batches(self):
         with tempfile.TemporaryDirectory() as tmp:

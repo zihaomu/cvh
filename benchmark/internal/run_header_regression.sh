@@ -175,9 +175,6 @@ run_suite() {
   local report_md="${RUN_DIR}/${suite}_report.md"
   local summary_json="${RUN_DIR}/${suite}_summary.json"
 
-  cmake --build "${BASELINE_BUILD}" --target "${target}" --parallel 2 >/dev/null
-  cmake --build "${CURRENT_BUILD}" --target "${target}" --parallel 2 >/dev/null
-
   local -a args=(--profile "${BENCH_PROFILE}")
   if [[ -n "${WARMUP}" ]]; then args+=(--warmup "${WARMUP}"); fi
   if [[ -n "${ITERS}" ]]; then args+=(--iters "${ITERS}"); fi
@@ -204,12 +201,18 @@ echo "header_regression: baseline=${BASELINE_REF} (${BASELINE_COMMIT}) current=$
 configure_build "${BASELINE_WORKTREE}" "${BASELINE_BUILD}"
 configure_build "${ROOT_DIR}" "${CURRENT_BUILD}"
 
-if [[ "${SUITE}" == "all" ]]; then
-  run_suite core_mat
-  run_suite imgproc
-else
-  run_suite "${SUITE}"
-fi
+suites=("$SUITE")
+if [[ "$SUITE" == all ]]; then suites=(core_mat imgproc); fi
+binaries=()
+for suite in "${suites[@]}"; do
+  target="$(target_for_suite "$suite")"
+  for build in "$BASELINE_BUILD" "$CURRENT_BUILD"; do
+    cmake --build "$build" --target "$target" --parallel 2 >/dev/null
+    binaries+=("$build/$target")
+  done
+done
+if (( P8_STABLE )); then shasum -a 256 "${binaries[@]}" > "$RUN_DIR/binaries.sha256"; fi
+for suite in "${suites[@]}"; do run_suite "$suite"; done
 
 cat > "${RUN_DIR}/meta.json" <<META
 {

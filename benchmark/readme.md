@@ -20,10 +20,12 @@ Core 和 Imgproc 的固定参照仓库，并为 `CVH_COMPARE_BUILD_DIR` 选择�
 scripts/measure_candidate.sh 5aded649ee81374e32b51fc4bbdd376daa860009 build-p8-evidence
 ```
 
-仅重跑内部对照时追加 `--internal-only`，无需 OpenCV。脚本按 AB、BA、AB 执行
+仅重跑内部对照时追加 `--internal-only`，无需 OpenCV。先编译全部程序并保存摘要，再按 AB、BA、AB 执行
 两套完整基准，A 为基线，同时保留 CPU 型号、二进制摘要、逐轮判定和原始 CSV。
 单独复测 Pipeline 时追加 `--pipeline-only`。每次测量使用新的输出目录。
-脚本执行成功表示测量结束。参见[报告器退出码](#internal-report-validation)
+首轮三对超限、证据有误或最大减速超过 4% 时，再补 BA、AB、BA 三对。4% 仅触发补测。
+脚本执行成功表示测量结束。运行 `python3 -B benchmark/internal/evidence.py build-p8-evidence --require-pass`
+可依据原始 CSV 复算并检查是否阻断。参见[报告器退出码](#internal-report-validation)
 及[双平台同源对照与短调用诊断](opencv_compare/results/2026-12-17-p8-gate/README.md)。
 
 [ARM64 单通道平方和与本轮双平台验收](opencv_compare/results/2026-12-15-p8-arm64/README.md)、

@@ -15,6 +15,10 @@ on:
         description: "Repeat the internal suites on two Linux runners (full candidate takes precedence)"
         type: boolean
         default: false
+      paired_controls:
+        description: "Run calibrated header controls without changing the release gate"
+        type: boolean
+        default: false
       internal_baseline:
         description: "Optional full ancestor SHA for internal-only diagnostics"
         type: string
@@ -35,6 +39,7 @@ concurrency:
     ci-compare-on-demand-${{
       github.event_name == 'workflow_dispatch' && inputs.release_candidate && format('candidate-{0}', github.sha) ||
       github.event_name == 'workflow_dispatch' && inputs.internal_only && format('internal-{0}-{1}', github.sha, inputs.internal_baseline) ||
+      inputs.paired_controls && format('paired-{0}-{1}', github.sha, inputs.internal_baseline) ||
       github.event_name == 'repository_dispatch' && github.event.client_payload.pr_number ||
       github.event_name == 'pull_request' && github.event.pull_request.number ||
       inputs.pr_number ||
@@ -46,7 +51,7 @@ jobs:
   opencv_compare_auto:
     name: OpenCV Compare Auto
     if: >
-      !inputs.release_candidate && !inputs.internal_only && (github.event_name != 'pull_request' ||
+      !inputs.release_candidate && !inputs.internal_only && !inputs.paired_controls && (github.event_name != 'pull_request' ||
       contains(github.event.pull_request.labels.*.name, 'ci/run-opencv-compare'))
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -107,11 +112,11 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Collect three paired measurements on this host
+      - name: Collect three pairs and one reverse-order supplement when required
         env:
           BASELINE: ${{ inputs.internal_baseline || '5aded649ee81374e32b51fc4bbdd376daa860009' }}
         run: |
-          python3 -B -m unittest discover -s test/ci -p 'test_benchmark_report.py'
+          python3 -B -m unittest discover -s test/ci -p 'test_*.py'
           if [[ ! "$BASELINE" =~ ^[0-9a-fA-F]{40}$ ]] || ! git merge-base --is-ancestor "$BASELINE" HEAD; then
             echo "::error::The internal baseline must be a full ancestor commit SHA."
             exit 2
@@ -128,6 +133,52 @@ jobs:
             build-evidence/internal/*/*.csv
             build-evidence/internal/*/*.json
             build-evidence/internal/*/*.md
+      - name: Replay internal evidence and display release status
+        if: always()
+        run: python3 -B benchmark/internal/evidence.py build-evidence >> "$GITHUB_STEP_SUMMARY"
+
+  paired:
+    if: github.event_name == 'workflow_dispatch' && inputs.paired_controls && !inputs.internal_only && !inputs.release_candidate
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        replica: [1, 2]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Build both header revisions with one harness and collect six pairs
+        env:
+          BASELINE: ${{ inputs.internal_baseline || '742cfe43bf5e2d16145d05e28c1a5b1cf1b7d3a1' }}
+        run: |
+          [[ "$BASELINE" =~ ^[0-9a-fA-F]{40}$ ]] && git merge-base --is-ancestor "$BASELINE" HEAD || exit 2
+          python3 -B -m unittest discover -s test/ci -p 'test_*.py'
+          mkdir build-controls
+          { uname -srm; lscpu; nproc; cat /sys/fs/cgroup/cpu.max; c++ --version; } > build-controls/host.txt
+          a=$(benchmark/internal/build_revision.sh "$BASELINE")
+          b=$(benchmark/internal/build_revision.sh HEAD)
+          cp "$a.built" build-controls/baseline.txt
+          cp "$b.built" build-controls/current.txt
+          python3 -B benchmark/internal/paired.py --suite core_mat --groups norm reshape \
+            --baseline "$b" --current "$b" --output build-controls/self
+          python3 -B benchmark/internal/paired.py --suite core_mat --groups norm reshape scan small squares \
+            --baseline "$a" --current "$b" --output build-controls/compare
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: controls-linux-${{ matrix.replica }}
+          path: build-controls
+          if-no-files-found: error
+      - name: Display diagnostics separately from release checks
+        if: always()
+        run: |
+          echo '### Paired controls (diagnostic only)' >> "$GITHUB_STEP_SUMMARY"
+          for f in build-controls/{self,compare}/meta.json; do
+            jq -er 'select(.collection == "complete") | "\(.cases) cases, \(.rounds) pairs, \(.over) over 8%, \(.invalid) invalid, \(.checksum_changes) checksum changes."' "$f" >> "$GITHUB_STEP_SUMMARY"
+          done
 
   candidate:
     if: github.event_name == 'workflow_dispatch' && inputs.release_candidate
@@ -170,3 +221,6 @@ jobs:
             build-evidence/internal/*/*.csv
             build-evidence/internal/*/*.json
             build-evidence/internal/*/*.md
+      - name: Replay internal evidence and display release status
+        if: always()
+        run: python3 -B benchmark/internal/evidence.py build-evidence >> "$GITHUB_STEP_SUMMARY"

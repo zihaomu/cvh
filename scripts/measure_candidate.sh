@@ -51,6 +51,15 @@ fi
     echo "baseline=$ref"
     env | grep '^CVH_BENCHMARK_' | sort
     uname -srm
+    if [[ $(uname -s) == Darwin ]]; then
+        pmset -g batt
+        pmset -g therm
+        uptime
+    else
+        echo "available_cpus=$(nproc)"
+        echo "runner=${RUNNER_NAME:-local}"
+        if [[ -r /sys/fs/cgroup/cpu.max ]]; then echo "quota=$(cat /sys/fs/cgroup/cpu.max)"; fi
+    fi
     c++ --version
     cmake --version
 } > "$out/environment.txt"
@@ -85,13 +94,19 @@ if [[ "$scope" != --pipeline-only ]]; then
             exit 2
         fi
     done
-    shasum -a 256 "$internal"/build-{baseline,current}/cvh_benchmark_{core_mat,imgproc}_header > "$out/binaries.sha256"
+    cp "$internal/binaries.sha256" "$out/binaries.sha256"
+    shasum -a 256 -c "$out/binaries.sha256"
     echo "internal gate=$status" >> "$out/environment.txt"
     # Reuse the two Release binaries. Alternate execution order and retain the
     # original gate for each pair, including noisy runs and changed checksums.
-    for session in 2 3; do
+    for session in 2 3 4 5 6; do
+        if [[ $session == 4 ]]; then
+            more=$(python3 -B benchmark/internal/evidence.py "$internal" --supplement)
+            echo "supplement=$more" >> "$out/environment.txt"
+            if [[ "$more" == no ]]; then break; fi
+        fi
         order=(current baseline)
-        if [[ $session == 3 ]]; then order=(baseline current); fi
+        if (( session % 2 == 1 )); then order=(baseline current); fi
         for suite in core_mat imgproc; do
             prefix="$internal/${suite}_s$session"
             for side in "${order[@]}"; do
