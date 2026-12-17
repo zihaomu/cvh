@@ -155,6 +155,8 @@ binary dependency of the normal cvh package.
 
 - [P8 G6e 同一基准程序下的双基线对照](cvh-p8-g6e.md)
 
+- [P8 G6e1 修订版隔离计时前的双平台结果](cvh-p8-g6e1.md)
+
 ## Project Reviews
 
 - [2026-12-14 · cvh v0.1 project review](cvh-v0.1-project-review-2026-12-14.md)
