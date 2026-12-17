@@ -125,6 +125,8 @@ binary dependency of the normal cvh package.
 
 - [P8 G2b1 Linux 配额采集兼容性](cvh-p8-g2b1.md)
 
+- [P8 G2c 同程序对照与分组取舍](cvh-p8-g2c.md)
+
 ## Project Reviews
 
 - [2026-12-14 · cvh v0.1 project review](cvh-v0.1-project-review-2026-12-14.md)
