@@ -1,5 +1,6 @@
 #include "cvh.h"
 #include "common/benchmark_common.h"
+#include "common/paired_timing.h"
 #include "cvh/core/detail/dispatch_control.h"
 
 #include <algorithm>
@@ -149,7 +150,7 @@ template <typename RunFn>
 Result measure(RunFn&& run_once, cvh::Mat& dst, const Args& args)
 {
     run_once();
-    const auto timing = common::measure_repeated_ms(run_once, args.warmup, args.iters, args.repeats);
+    const auto timing = paired::measure(run_once, args.warmup, args.iters, args.repeats);
     const std::uint64_t hash = common::checksum_mat_bytes(dst);
     g_sink ^= hash;
     return Result {timing.min_ms, timing.median_ms, hash};
@@ -162,7 +163,7 @@ Result measure_component(
     const Args& args)
 {
     run_once();
-    const auto timing = common::measure_repeated_ms(
+    const auto timing = paired::measure(
         run_once, args.warmup, args.iters, args.repeats);
     const std::uint64_t hash = checksum();
     g_sink ^= hash;
@@ -2359,6 +2360,7 @@ int main(int argc, char** argv)
     }
     cvh_bench::append_v01_operator_rows(args, rows);
 
+    cvh_bench::paired::finish(rows, args.output_csv);
     cvh_bench::print_csv(rows, std::cout);
     if (!args.output_csv.empty())
     {

@@ -119,6 +119,8 @@ binary dependency of the normal cvh package.
   records the internal reporter checks, historical replay and boundary
   differences, and describes the remaining measurement work.
 
+- [P8 G2a 短调用校准与分组计时](cvh-p8-g2a.md)
+
 ## Project Reviews
 
 - [2026-12-14 · cvh v0.1 project review](cvh-v0.1-project-review-2026-12-14.md)
