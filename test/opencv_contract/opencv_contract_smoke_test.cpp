@@ -878,6 +878,32 @@ TEST(OpenCVContractSmoke_TEST, core_double_numeric_edges_match_upstream_bits)
     }
 }
 
+TEST(OpenCVContractSmoke_TEST, core_convert_scale_abs_u8_matches_upstream_bytes)
+{
+    for (int type : {CV_8UC1, CV_8UC3})
+    {
+        for (int width : {31, 32, 33, 257})
+        {
+            Mat parent({32, width + 5}, type);
+            for (size_t i = 0; i < parent.total() * parent.elemSize(); ++i)
+                parent.data[i] = static_cast<uchar>(i);
+            Mat roi = parent.colRange(1, width + 1);
+            for (const auto& src : {roi, roi.clone()})
+            {
+                Mat dst({32, width}, type);
+                for (double alpha : {1.25, -1.5, 0.5})
+                {
+                    const double beta = alpha == 1.25 ? 3.0 : -2.5;
+                    convertScaleAbs(src, dst, alpha, beta);
+                    EXPECT_TRUE(cvh_test_opencv_contract::validate_convert_scale_abs_u8(
+                        32, width, src.channels(), src.data, src.step(0), alpha, beta,
+                        dst.data, dst.total() * dst.elemSize()));
+                }
+            }
+        }
+    }
+}
+
 TEST(OpenCVContractSmoke_TEST, core_convert_scale_abs_and_fp16_match_upstream_bits)
 {
     Mat scale_src({1, 9}, CV_32FC1);

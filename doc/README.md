@@ -133,6 +133,8 @@ binary dependency of the normal cvh package.
 
 - [P8 G4b 共享存储的视图赋值](cvh-p8-g4b.md)
 
+- [P8 G5a 复用输出时直接比较尺寸](cvh-p8-g5a.md)
+
 ## Project Reviews
 
 - [2026-12-14 · cvh v0.1 project review](cvh-v0.1-project-review-2026-12-14.md)

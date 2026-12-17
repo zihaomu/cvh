@@ -147,6 +147,11 @@ bool validate_core_double_edge_op(CoreArrayOpId op,
 bool validate_convert_scale_abs_edges(const void* actual_data,
                                       std::size_t actual_bytes);
 
+bool validate_convert_scale_abs_u8(int rows, int cols, int channels,
+                                   const unsigned char* data, std::size_t step,
+                                   double alpha, double beta,
+                                   const void* actual_data, std::size_t actual_bytes);
+
 bool validate_convert_fp16_edges(const void* actual_data,
                                  std::size_t actual_bytes);
 

@@ -1,0 +1,64 @@
+{
+  "mode": "calibrated",
+  "suite": "core_mat",
+  "binary_sha256": {
+    "A": "c199f1f1ff6ce84d4a1d1b5e223464bde4ea0670f757a3332a187c57cdd007e6",
+    "B": "55ce4497a94efd39faf2d087271ee060948f19003d1fd92fa2d4e0973db67cbb"
+  },
+  "binaries": {
+    "A": "cvh_benchmark_core_mat_header",
+    "B": "cvh_benchmark_core_mat_header"
+  },
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "groups": [
+    "small"
+  ],
+  "group_size": 0,
+  "threads": 1,
+  "warmup": 2,
+  "target_ns": 1000000,
+  "inventory_sha256": "04e71c3929847d5093ffd25d752697ab84771343e0010fa689e95686acd7abe6",
+  "cases": 27,
+  "collection": "complete",
+  "release": "diagnostic_only",
+  "iterations": {
+    "core_mat|core|MAT_CREATE|reuse_same_shape|CV_8U|1|none|32x32C1|reuse": 262144,
+    "core_mat|core|MAT_CREATE|alternate_shape|CV_8U|1|none|32x32C1|recreate": 65536,
+    "core_mat|core|MAT_RELEASE_CREATE|release_then_create|CV_8U|1|none|32x32C1|recreate": 65536,
+    "core_mat|core|CONVERT_SCALE_ABS|alpha_1_25_beta_3|CV_8U|1|continuous|32x32C1|reuse": 4096,
+    "core_mat|core|MEAN|all_channels_project_default|CV_8U|1|continuous|32x32C1|none": 65536,
+    "core_mat|core|MAT_CREATE|reuse_same_shape|CV_8U|1|none|640x480C1|reuse": 262144,
+    "core_mat|core|MAT_CREATE|alternate_shape|CV_8U|1|none|640x480C1|recreate": 32768,
+    "core_mat|core|MAT_RELEASE_CREATE|release_then_create|CV_8U|1|none|640x480C1|recreate": 32768,
+    "core_mat|core|CONVERT_SCALE_ABS|alpha_1_25_beta_3|CV_8U|1|continuous|640x480C1|reuse": 4,
+    "core_mat|core|MEAN|all_channels_project_default|CV_8U|1|continuous|640x480C1|none": 256,
+    "core_mat|core|MAT_CREATE|reuse_same_shape|CV_8U|3|none|640x480C3|reuse": 262144,
+    "core_mat|core|MAT_CREATE|alternate_shape|CV_8U|3|none|640x480C3|recreate": 32768,
+    "core_mat|core|MAT_RELEASE_CREATE|release_then_create|CV_8U|3|none|640x480C3|recreate": 32768,
+    "core_mat|core|CONVERT_SCALE_ABS|alpha_1_25_beta_3|CV_8U|3|continuous|640x480C3|reuse": 2,
+    "core_mat|core|MEAN|all_channels_project_default|CV_8U|3|continuous|640x480C3|none": 256,
+    "core_mat|core|MAT_CREATE|reuse_same_shape|CV_32F|1|none|640x480C1|reuse": 262144,
+    "core_mat|core|MAT_CREATE|alternate_shape|CV_32F|1|none|640x480C1|recreate": 32768,
+    "core_mat|core|MAT_RELEASE_CREATE|release_then_create|CV_32F|1|none|640x480C1|recreate": 32768,
+    "core_mat|core|CONVERT_SCALE_ABS|alpha_1_25_beta_3|CV_32F|1|continuous|640x480C1|reuse": 64,
+    "core_mat|core|PATCH_NANS|one_nan_f32|CV_32F|1|continuous|640x480C1|reuse": 256,
+    "core_mat|core|MEAN|all_channels_project_default|CV_32F|1|continuous|640x480C1|none": 64,
+    "core_mat|core|MAT_CREATE|reuse_same_shape|CV_8U|3|none|1920x1080C3|reuse": 262144,
+    "core_mat|core|MAT_CREATE|alternate_shape|CV_8U|3|none|1920x1080C3|recreate": 32768,
+    "core_mat|core|MAT_RELEASE_CREATE|release_then_create|CV_8U|3|none|1920x1080C3|recreate": 32768,
+    "core_mat|core|CONVERT_SCALE_ABS|alpha_1_25_beta_3|CV_8U|3|continuous|1920x1080C3|reuse": 2,
+    "core_mat|core|MEAN|all_channels_project_default|CV_8U|3|continuous|1920x1080C3|none": 32,
+    "core_mat|core|PATCH_NANS|one_nan_f32|CV_32F|1|continuous|1920x1080C1|reuse": 32
+  },
+  "rounds": 6,
+  "repeats": 15,
+  "seconds": 56.324506666,
+  "invalid": 0,
+  "over": 16,
+  "checksum_changes": 0,
+  "files": {
+    "pairs.csv": "9aa233c4d10a6b007e11eb075e278be6db17c00d8cb0bab940c499881b93cee2",
+    "batches.csv": "f3691310f0ecc3adf613673767366a72d8b2c5390d66ed1aa543ecbaf90fa3ce",
+    "inventory.csv": "22c75146a57068b9943616b9de42a04e3480c0b7bbcb0cd785c79282e39001b3"
+  }
+}

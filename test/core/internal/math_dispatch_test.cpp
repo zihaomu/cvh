@@ -1,5 +1,44 @@
 #include "test/core/support/math_internal_test_utils.hpp"
 
+TEST(MathDispatchInternalTest, u8_convert_scale_abs_reuses_views_and_checks_all_dimensions)
+{
+    for (auto mode : {cpu::DispatchMode::Auto, cpu::DispatchMode::ScalarOnly,
+                      cpu::DispatchMode::OpenCVUIOnly})
+    {
+        DispatchModeGuard guard(mode);
+        Mat parent({32, 35}, CV_8UC1);
+        parent.setTo(Scalar::all(91));
+        Mat roi = parent.colRange(1, 33);
+        Mat src({32, 32}, CV_8UC1);
+        Mat expected({32, 32}, CV_8UC1);
+        for (size_t i = 0; i < src.total(); ++i)
+        {
+            src.data[i] = static_cast<uchar>(i);
+            const double x = std::fabs(src.data[i] * 1.5 - 2.5);
+            expected.data[i] = static_cast<uchar>(std::min(255.0, std::nearbyint(x)));
+        }
+        convertScaleAbs(src, roi, 1.5, -2.5);
+        EXPECT_EQ(cpu::last_dispatch_tag(), cpu::DispatchTag::Scalar);
+        EXPECT_EQ(roi.data, parent.data + 1);
+        EXPECT_EQ(roi.step(0), parent.step(0));
+        expect_mat_bytes_equal(roi, expected);
+        src.copyTo(roi);
+        convertScaleAbs(roi, roi, 1.5, -2.5);
+        expect_mat_bytes_equal(roi, expected);
+        for (int r = 0; r < 32; ++r)
+        {
+            EXPECT_EQ(parent.at<uchar>(r, 0), 91);
+            EXPECT_EQ(parent.at<uchar>(r, 33), 91);
+        }
+        for (Mat dst : {Mat({32, 16, 2}, CV_8UC1), Mat({16, 64}, CV_8UC1),
+                        Mat({32, 32}, CV_32FC1), Mat({32, 32}, CV_8UC3)})
+        {
+            convertScaleAbs(src, dst, 1.5, -2.5);
+            expect_mat_bytes_equal(dst, expected);
+        }
+    }
+}
+
 TEST(MathDispatchInternalTest, scale_add_stays_scalar_after_ui_performance_gate)
 {
     Mat a_parent({4, 23}, CV_32FC3);

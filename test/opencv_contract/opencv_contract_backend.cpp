@@ -422,6 +422,18 @@ bool validate_core_double_edge_op(CoreArrayOpId op,
     return matches_bytes(expected, actual_data, actual_bytes, 0);
 }
 
+bool validate_convert_scale_abs_u8(int rows, int cols, int channels,
+                                   const unsigned char* data, std::size_t step,
+                                   double alpha, double beta,
+                                   const void* actual_data, std::size_t actual_bytes)
+{
+    const cv::Mat src(rows, cols, CV_MAKETYPE(CV_8U, channels),
+                      const_cast<unsigned char*>(data), step);
+    cv::Mat expected;
+    cv::convertScaleAbs(src, expected, alpha, beta);
+    return matches_bytes(expected, actual_data, actual_bytes, 0);
+}
+
 bool validate_convert_scale_abs_edges(const void* actual_data,
                                       std::size_t actual_bytes)
 {

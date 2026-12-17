@@ -38,7 +38,7 @@ inline void prepare_dst(const Mat& src, Mat& dst, int type, const char* fn_name)
         CV_Error_(Error::StsBadArg, ("%s expects non-empty src", fn_name));
     }
     const int dst_type = CV_MAKETYPE(CV_MAT_DEPTH(type), src.channels());
-    if (dst.empty() || dst.type() != dst_type || dst.shape() != src.shape())
+    if (dst.empty() || dst.type() != dst_type || dst.size != src.size)
     {
         dst.create(src.dims, src.size.p, dst_type);
     }
