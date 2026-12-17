@@ -137,6 +137,8 @@ binary dependency of the normal cvh package.
 
 - [P8 G5b U8 取绝对值与饱和处理](cvh-p8-g5b.md)
 
+- [P8 G4c Linux 视图与归约复核](cvh-p8-g4c.md)
+
 ## Project Reviews
 
 - [2026-12-14 · cvh v0.1 project review](cvh-v0.1-project-review-2026-12-14.md)
