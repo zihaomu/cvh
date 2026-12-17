@@ -1028,6 +1028,7 @@ def main() -> int:
             "Fused vs staged geomean | Stable | No case < 0.95x | Gate |\n"
         )
         output.write("| --- | ---: | ---: | ---: | --- | --- | --- |\n")
+        family_results = []
         for (
             mode,
             geomean_value,
@@ -1038,6 +1039,7 @@ def main() -> int:
             no_regression,
         ) in family_rows:
             gate = geomean_value >= 1.20 and stable_value and no_regression
+            family_results.append(f"{mode} {'passed' if gate else 'failed'}")
             output.write(
                 f"| {mode} | {format_speedup(geomean_value)} | "
                 f"{format_speedup(minimum)}–{format_speedup(maximum)} | "
@@ -1049,9 +1051,9 @@ def main() -> int:
 
         output.write("\n## Structural evidence\n\n")
         output.write(
-            f"- L1 fused structure gate: {'pass' if structure_ok else 'fail'}; "
-            "all fused rows report one execution group, zero full-frame "
-            "intermediates, zero workspace bytes, and zero planned allocations/run.\n"
+            f"- The L1 fused structure check {'passed' if structure_ok else 'failed'}. "
+            "It requires one execution group, zero full-frame intermediates, zero "
+            "workspace bytes and zero planned allocations per run for every fused Auto row.\n"
         )
         output.write(
             "- OpenCV explicit temporary storage range: "
@@ -1061,19 +1063,17 @@ def main() -> int:
 
         output.write("\n## Decision\n\n")
         output.write(
-            "- L1 is supported on this build. L2 remains supported for fusion over "
-            "the cvh staged chain, subject to each row's stability marker.\n"
-        )
-        output.write(
-            "- The PF1-PF6 family does not meet the OpenCV gate. PF1-PF4 Linear "
-            "predicates are materially slower than the optimized OpenCV chain.\n"
+            f"- In the PF1-PF6 family comparison with OpenCV, {' and '.join(family_results)}. "
+            "The fused versus staged column measures the separate L2 comparison.\n"
         )
         passing_predicates = [
             row
             for row in aggregate_rows
             if row["predicate_gate"] == "pass"
         ]
-        if passing_predicates:
+        if evidence_class != "formal":
+            output.write("- Results are diagnostic only because metadata checks were skipped.\n")
+        elif passing_predicates:
             labels = ", ".join(
                 f"{row['case_id']} {row['cache_mode']} "
                 f"({format_speedup(float(row['geomean_speedup_vs_opencv']))}, "
@@ -1081,18 +1081,14 @@ def main() -> int:
                 for row in passing_predicates
             )
             output.write(
-                "- Exact device-bound predicates passing all frozen gates: "
-                f"{labels}. This does not authorize a family or edge-device claim.\n"
+                f"- The individual gates passed on this device for {labels}.\n"
             )
         else:
             output.write(
                 "- No exact predicate passes every frozen speed, confidence, and "
                 "stability gate.\n"
             )
-        output.write(
-            "- PF6 is near parity in hot mode and slower in streaming mode. "
-            "No edge-device claim is permitted without two ARM Linux devices.\n"
-        )
+        output.write("- An edge-device claim requires measurements on two ARM Linux devices.\n")
 
     aggregate_metadata = {
         "metadata_schema_version": 1,
