@@ -1,0 +1,53 @@
+{
+  "mode": "calibrated",
+  "suite": "core_mat",
+  "binary_sha256": {
+    "A": "e12b659b301c0838fe3ebf5b8d0df02bb3fb7bb83637e09309e2dcdb3e8e3828",
+    "B": "657fe21969a2d88458f349a18fa03b24fc99264dbb66c3f23bc471aef138eb8a"
+  },
+  "binaries": {
+    "A": "cvh_benchmark_core_mat_header",
+    "B": "cvh_benchmark_core_mat_header"
+  },
+  "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.43",
+  "groups": [
+    "residual_core_mat"
+  ],
+  "group_size": 0,
+  "threads": 1,
+  "warmup": 2,
+  "target_ns": 1000000,
+  "inventory_sha256": "04e71c3929847d5093ffd25d752697ab84771343e0010fa689e95686acd7abe6",
+  "cases": 16,
+  "collection": "complete",
+  "release": "diagnostic_only",
+  "iterations": {
+    "core_mat|core|REPEAT|2x2|CV_8U|1|continuous|32x32C1|reuse": 8192,
+    "core_mat|core|DIVIDE|scalar_mat|CV_8U|1|continuous|640x480C1|reuse": 8,
+    "core_mat|core|IN_RANGE|mat_bounds|CV_8U|3|continuous|640x480C3|reuse": 16,
+    "core_mat|core|REDUCE|axis_0_sum_f64_threads_1|CV_32F|1|continuous|640x480C1|reuse": 64,
+    "core_mat|core|REDUCE|axis_0_avg_f64_threads_1|CV_32F|1|continuous|640x480C1|reuse": 64,
+    "core_mat|core|REDUCE|axis_0_sum2_f64_threads_1|CV_32F|1|continuous|640x480C1|reuse": 64,
+    "core_mat|core|REDUCE|axis_0_sum_f64_project_default|CV_32F|1|continuous|640x480C1|reuse": 64,
+    "core_mat|core|REDUCE|axis_0_avg_f64_project_default|CV_32F|1|continuous|640x480C1|reuse": 64,
+    "core_mat|core|REDUCE|axis_0_sum2_f64_project_default|CV_32F|1|continuous|640x480C1|reuse": 64,
+    "core_mat|core|IN_RANGE|mat_bounds|CV_8U|3|continuous|1920x1080C3|reuse": 4,
+    "core_mat|core|REDUCE|axis_0_sum_f64_threads_1|CV_32F|1|continuous|1920x1080C1|reuse": 4,
+    "core_mat|core|REDUCE|axis_0_avg_f64_threads_1|CV_32F|1|continuous|1920x1080C1|reuse": 4,
+    "core_mat|core|REDUCE|axis_0_sum2_f64_threads_1|CV_32F|1|continuous|1920x1080C1|reuse": 4,
+    "core_mat|core|REDUCE|axis_0_sum_f64_project_default|CV_32F|1|continuous|1920x1080C1|reuse": 8,
+    "core_mat|core|REDUCE|axis_0_avg_f64_project_default|CV_32F|1|continuous|1920x1080C1|reuse": 8,
+    "core_mat|core|REDUCE|axis_0_sum2_f64_project_default|CV_32F|1|continuous|1920x1080C1|reuse": 8
+  },
+  "rounds": 6,
+  "repeats": 15,
+  "seconds": 67.52071417500002,
+  "invalid": 0,
+  "over": 23,
+  "checksum_changes": 0,
+  "files": {
+    "pairs.csv": "78ca5027a4d9c33733c924162285a28be6fd0eddcf2d8b508df181175fb3cc78",
+    "inventory.csv": "3fd460f58aceb0ae9aea565aac4b9fd53c602c0d6635eb467e2606736d7c83d3",
+    "batches.csv": "f03a450c380f233f6607b57029f2babde649cdf5a09ef8f922c9d25516678671"
+  }
+}

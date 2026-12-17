@@ -153,6 +153,8 @@ binary dependency of the normal cvh package.
 
 - [P8 G6d 连续超限项的同基准对照](cvh-p8-g6d.md)
 
+- [P8 G6e 同一基准程序下的双基线对照](cvh-p8-g6e.md)
+
 ## Project Reviews
 
 - [2026-12-14 · cvh v0.1 project review](cvh-v0.1-project-review-2026-12-14.md)
