@@ -113,6 +113,9 @@ binary dependency of the normal cvh package.
 - [P8 correctness and release plan](cvh-v0.1-p8-correctness-and-release-plan.md)
   tracks Resize and ROI fixes, differential tests, platform validation,
   onboarding, and delivery of v0.1.0. It also lists P9 application candidates.
+- [P8 performance gate review and design](cvh-v0.1-p8-performance-gate-design.md)
+  records the internal reporter checks, historical replay and boundary
+  differences, and describes the remaining measurement work.
 
 ## Project Reviews
 

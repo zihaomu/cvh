@@ -2,13 +2,22 @@
 
 import argparse
 import csv
+import hashlib
 import json
 import math
+import re
+import sys
+from decimal import Decimal, InvalidOperation
+from fractions import Fraction
 from pathlib import Path
-from typing import Dict, Iterable, List, Tuple
+from typing import Iterable, List, Tuple
 
 
 EXPECTED_SCHEMA_VERSION = "2"
+SAMPLING = ("threads", "warmup", "iters", "repeats")
+INPUT_SIZE = ("pixels", "elements")
+CASE_FIELDS = ("suite", "module", "op", "variant", "depth", "channels", "layout", "shape")
+DIMENSIONS = ("src_width", "src_height", "dst_width", "dst_height", "width", "height")
 
 
 def read_csv(path: Path) -> List[dict]:
@@ -28,27 +37,7 @@ def row_metric_ms(row: dict) -> float:
 
 
 def row_key(row: dict) -> Tuple[str, ...]:
-    preferred = [
-        "suite",
-        "module",
-        "op",
-        "variant",
-        "depth",
-        "channels",
-        "layout",
-        "shape",
-        "src_width",
-        "src_height",
-        "dst_width",
-        "dst_height",
-        "width",
-        "height",
-        "allocation_mode",
-    ]
-    parts = []
-    for key in preferred:
-        parts.append(str(row.get(key, "")))
-    return tuple(parts)
+    return tuple(str(row.get(k, "")) for k in (*CASE_FIELDS, *DIMENSIONS, "allocation_mode"))
 
 
 def short_case(row: dict) -> str:
@@ -73,164 +62,243 @@ def markdown_table(headers: List[str], rows: List[List[str]]) -> str:
     return "\n".join(out)
 
 
-def compare_internal(args: argparse.Namespace) -> int:
-    baseline_rows = read_csv(Path(args.baseline))
-    current_rows = read_csv(Path(args.current))
+def decimal_value(raw: str) -> Decimal:
+    # The legacy calculation also needs a finite, representable binary float.
+    if not re.fullmatch(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?", raw):
+        raise ValueError(f"invalid decimal {raw!r}")
+    try:
+        value = Decimal(raw)
+    except InvalidOperation:
+        raise ValueError(f"invalid decimal {raw!r}") from None
+    approx = float(value)
+    if not math.isfinite(approx) or (value and not approx):
+        raise ValueError(f"out of range decimal {raw!r}")
+    return value
 
-    baseline_versions = {row.get("schema_version", "") for row in baseline_rows}
-    current_versions = {row.get("schema_version", "") for row in current_rows}
-    schema_error = ""
-    if not baseline_rows or not current_rows:
-        schema_error = "baseline/current CSV must both contain rows"
-    elif baseline_versions != {EXPECTED_SCHEMA_VERSION} or current_versions != {EXPECTED_SCHEMA_VERSION}:
-        schema_error = (
-            f"incompatible benchmark schema: expected={EXPECTED_SCHEMA_VERSION} "
-            f"baseline={sorted(baseline_versions)} current={sorted(current_versions)}"
-        )
 
-    if schema_error:
-        summary = {
-            "mode": "internal_regression",
-            "suite": args.suite,
-            "schema_version": EXPECTED_SCHEMA_VERSION,
-            "schema_error": schema_error,
-            "compared": 0,
-            "missing": 0,
-            "added": 0,
-            "failures": 0,
-        }
-        if args.output_json:
-            out_json = Path(args.output_json)
-            out_json.parent.mkdir(parents=True, exist_ok=True)
-            out_json.write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-        if args.output_md:
-            out_md = Path(args.output_md)
-            out_md.parent.mkdir(parents=True, exist_ok=True)
-            out_md.write_text(
-                f"# Internal Benchmark Regression: {args.suite}\n\n"
-                f"- Schema status: `INCOMPATIBLE`\n"
-                f"- Error: {schema_error}\n",
-                encoding="utf-8",
-            )
-        print(f"benchmark_report: internal schema_error={schema_error}")
-        return 2
+def slowdown_limit(raw: str) -> Decimal:
+    value = decimal_value(raw)
+    if value < 0:
+        raise ValueError("negative slowdown limit")
+    return value
 
-    baseline_product_rows = [
-        row for row in baseline_rows
-        if row.get("status", "OK") == "OK" and row.get("implementation", "") == "cvh_headers"
-    ]
-    current_product_rows = [
-        row for row in current_rows
-        if row.get("status", "OK") == "OK" and row.get("implementation", "") == "cvh_headers"
-    ]
-    baseline_by_key: Dict[Tuple[str, ...], dict] = {row_key(row): row for row in baseline_product_rows}
-    current_by_key: Dict[Tuple[str, ...], dict] = {row_key(row): row for row in current_product_rows}
 
-    if len(baseline_by_key) != len(baseline_product_rows) or len(current_by_key) != len(current_product_rows):
-        print("benchmark_report: internal duplicate canonical case keys")
-        return 2
+def internal_rows(path: Path, suite: str, errors: list, policy: dict) -> dict:
+    module = {"core_mat": "core", "imgproc": "imgproc"}.get(suite)
+    with path.open(encoding="utf-8", newline="") as f:
+        reader = csv.DictReader(f, strict=True)
+        fields = reader.fieldnames or []
+        if not fields or len(fields) != len(set(fields)):
+            raise ValueError(f"{path}: empty or duplicate CSV header")
+        rows = {}
+        for row in reader:
+            if None in row or None in row.values():
+                raise ValueError(f"{path}:{reader.line_num}: malformed CSV row")
+            if row.get("schema_version") != EXPECTED_SCHEMA_VERSION:
+                raise ValueError(f"{path}:{reader.line_num}: incompatible benchmark schema")
+            if row.get("implementation") in ("scalar_fallback", "opencv_ui_fastpath"):
+                continue
+            if (row.get("implementation") != "cvh_headers" or row.get("mode") != "internal"
+                    or row.get("suite") != suite or (module and row.get("module") != module)):
+                raise ValueError(f"{path}:{reader.line_num}: unexpected implementation, mode, suite or module")
+            key = row_key(row)
+            if key in rows:
+                raise ValueError(f"{path}:{reader.line_num}: duplicate canonical case {short_case(row)}")
+            rows[key] = row
+            missing = [k for k in (*CASE_FIELDS, "allocation_mode", "status") if not row.get(k, "").strip()]
+            if missing:
+                raise ValueError(f"{path}:{reader.line_num}: missing {', '.join(missing)}")
+            if row["status"] == "UNSUPPORTED":
+                continue
+            if row["status"] != "OK":
+                errors.append(f"{path.name}: {short_case(row)} status={row['status']!r}")
+                continue
+            for field in (*SAMPLING, *INPUT_SIZE, "checksum"):
+                raw = row.get(field, "")
+                if (not raw.isascii() or not raw.isdecimal()
+                        or (field not in ("warmup", "checksum") and not raw.strip("0"))):
+                    errors.append(f"{path.name}: {short_case(row)} invalid {field}={raw!r}")
+            if not row.get("dispatch_path", "").strip():
+                errors.append(f"{path.name}: {short_case(row)} missing dispatch_path")
+            if policy and any(row.get(k) != v for k, v in policy["sampling"].items()):
+                errors.append(f"{path.name}: {short_case(row)} unexpected P8 sampling")
+    if not rows:
+        raise ValueError(f"{path}: no cvh_headers rows")
+    if policy:
+        # Include excluded cases and the support boundary, independent of CSV ordering.
+        inventory = sorted((k, r["status"], r.get("pixels"), r.get("elements")) for k, r in rows.items())
+        digest = hashlib.sha256(json.dumps(inventory, separators=(",", ":")).encode()).hexdigest()
+        if digest != policy["inventory_sha256"].get(suite):
+            errors.append(f"{path.name}: P8 inventory mismatch sha256={digest}")
+    return rows
 
-    missing = []
-    added = []
-    comparisons = []
-    failures = []
-    for key, base in baseline_by_key.items():
-        cur = current_by_key.get(key)
-        if cur is None:
-            missing.append(base)
-            continue
-        base_ms = row_metric_ms(base)
-        cur_ms = row_metric_ms(cur)
-        speedup = base_ms / cur_ms if base_ms > 0.0 and cur_ms > 0.0 else 0.0
-        slowdown = (cur_ms / base_ms - 1.0) if base_ms > 0.0 and cur_ms > 0.0 else 0.0
-        item = {
-            "case": short_case(base),
-            "baseline_ms": base_ms,
-            "current_ms": cur_ms,
-            "speedup": speedup,
-            "slowdown": slowdown,
-            "baseline_dispatch": base.get("dispatch_path", ""),
-            "current_dispatch": cur.get("dispatch_path", ""),
-        }
-        comparisons.append(item)
-        if slowdown > args.max_slowdown:
-            failures.append(item)
 
-    for key, cur in current_by_key.items():
-        if key not in baseline_by_key:
-            added.append(cur)
+def check_pair(left: dict, right: dict, label: str, fields: tuple, errors: list) -> None:
+    for key in sorted(left.keys() ^ right.keys()):
+        row = left.get(key) or right[key]
+        errors.append(f"{label}: {'missing' if key in left else 'added'} {short_case(row)}")
+    for key in sorted(left.keys() & right.keys()):
+        a, b = left[key], right[key]
+        for field in fields:
+            if a.get(field) != b.get(field):
+                errors.append(f"{label}: {short_case(a)} {field} {a.get(field)!r} -> {b.get(field)!r}")
 
-    comparisons.sort(key=lambda item: item["slowdown"], reverse=True)
-    failures.sort(key=lambda item: item["slowdown"], reverse=True)
-    speedups = [item["speedup"] for item in comparisons if item["speedup"] > 0.0]
-    summary = {
-        "mode": "internal_regression",
-        "suite": args.suite,
-        "baseline": args.baseline,
-        "current": args.current,
-        "schema_version": EXPECTED_SCHEMA_VERSION,
-        "compared": len(comparisons),
-        "missing": len(missing),
-        "added": len(added),
-        "failures": len(failures),
-        "max_slowdown": args.max_slowdown,
-        "geomean_speedup": geomean(speedups),
-        "min_speedup": min(speedups) if speedups else 0.0,
-        "max_speedup": max(speedups) if speedups else 0.0,
-        "top_regressions": comparisons[:20],
-        "missing_cases": [short_case(row) for row in missing[:50]],
-        "added_cases": [short_case(row) for row in added[:50]],
-    }
 
+def write_internal(args: argparse.Namespace, summary: dict) -> None:
+    if args.output_md:
+        validation, exact = summary["validation"], summary["exact"]
+        lines = [
+            f"# Internal Benchmark Regression: {args.suite}", "",
+            f"- Baseline CSV: `{args.baseline}`",
+            f"- Current CSV: `{args.current}`",
+            f"- Revisions: `{summary['revisions'][0]}` → `{summary['revisions'][1]}`",
+            f"- Data: `{validation['status']}`",
+            f"- Checksum changes requiring review: `{len(validation['checksum_changes'])}`",
+            f"- Gate exit code: `{summary['exit_code']}`",
+            f"- Schema version: `{summary['schema_version']}`",
+            f"- Max slowdown gate: `{summary['max_slowdown']:.2%}`",
+            f"- Missing cases: `{summary['missing']}`",
+            f"- Added cases: `{summary['added']}`",
+            f"- Legacy failures / compared: `{summary['failures']} / {summary['compared']}`",
+            f"- Legacy exit code: `{summary['legacy_exit_code']}`",
+            f"- Exact failures / timed pairs (diagnostic): `{exact['failures']} / {exact['compared']}`",
+            f"- Geomean speedup: `{summary['geomean_speedup']:.4f}`",
+        ]
+        if validation["errors"]:
+            lines.extend(["", "## Invalid Evidence", ""])
+            lines.extend(f"- {error}" for error in validation["errors"])
+        for title, items in (("Checksum Changes", validation["checksum_changes"]),
+                             ("Dispatch Changes", validation["dispatch_changes"])):
+            if items:
+                lines.extend(["", "## " + title, "", markdown_table(["Case", "Baseline", "Current"],
+                              [[r["case"], r["baseline"], r["current"]] for r in items])])
+        if exact["differences"]:
+            lines.extend(["", "## Boundary Differences", "", markdown_table(
+                ["Case", "Baseline ms", "Current ms", "Legacy failed", "Exact failed"],
+                [[r["case"], r["baseline_ms"], r["current_ms"], str(r["legacy_failed"]),
+                  str(r["exact_failed"])] for r in exact["differences"]])])
+        if summary["top_regressions"]:
+            lines.extend(["", "## Top Regressions", "", markdown_table(
+                ["Case", "Baseline ms", "Current ms", "Speedup", "Slowdown"],
+                [[r["case"], f"{r['baseline_ms']:.6f}", f"{r['current_ms']:.6f}",
+                  f"{r['speedup']:.4f}", f"{r['slowdown']:.2%}"] for r in summary["top_regressions"]])])
+        out_md = Path(args.output_md)
+        out_md.parent.mkdir(parents=True, exist_ok=True)
+        out_md.write_text("\n".join(lines) + "\n", encoding="utf-8")
     if args.output_json:
         out_json = Path(args.output_json)
         out_json.parent.mkdir(parents=True, exist_ok=True)
-        out_json.write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        out_json.write_text(json.dumps(summary, indent=2, sort_keys=True, allow_nan=False) + "\n", encoding="utf-8")
 
-    if args.output_md:
-        out_md = Path(args.output_md)
-        out_md.parent.mkdir(parents=True, exist_ok=True)
-        lines = [
-            f"# Internal Benchmark Regression: {args.suite}",
-            "",
-            f"- Baseline CSV: `{args.baseline}`",
-            f"- Current CSV: `{args.current}`",
-            f"- Compared cases: `{summary['compared']}`",
-            f"- Missing cases: `{summary['missing']}`",
-            f"- Added cases: `{summary['added']}`",
-            f"- Failures: `{summary['failures']}`",
-            f"- Schema version: `{summary['schema_version']}`",
-            f"- Max slowdown gate: `{args.max_slowdown:.2%}`",
-            f"- Geomean speedup: `{summary['geomean_speedup']:.4f}`",
-            "",
-            "## Top Regressions",
-            "",
-        ]
-        table_rows = [
-            [
-                item["case"],
-                f"{item['baseline_ms']:.6f}",
-                f"{item['current_ms']:.6f}",
-                f"{item['speedup']:.4f}",
-                f"{item['slowdown']:.2%}",
-            ]
-            for item in comparisons[:20]
-        ]
-        lines.append(markdown_table(["Case", "Baseline ms", "Current ms", "Speedup", "Slowdown"], table_rows))
-        if missing:
-            lines.extend(["", "## Missing Cases", ""])
-            lines.extend(f"- {short_case(row)}" for row in missing[:50])
-        if added:
-            lines.extend(["", "## Added Cases", ""])
-            lines.extend(f"- {short_case(row)}" for row in added[:50])
-        out_md.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
+def compare_internal(args: argparse.Namespace) -> int:
+    limit = slowdown_limit(str(args.max_slowdown))
+    factor = 1 + Fraction(limit)
+    revisions = getattr(args, "revisions", ("unknown", "unknown"))
+    errors, checksums, dispatch = [], [], []
+    validation = {
+        "status": "invalid", "errors": errors, "checksum_changes": checksums, "dispatch_changes": dispatch,
+        "p8_stable": getattr(args, "p8_stable", False),
+        "reference_prefix": str(getattr(args, "reference_prefix", "")),
+    }
+    exact = {"version": 1, "max_slowdown": str(limit), "compared": 0, "failures": 0, "differences": []}
+    summary = {
+        "mode": "internal_regression", "suite": args.suite, "schema_version": EXPECTED_SCHEMA_VERSION,
+        "baseline": str(args.baseline), "current": str(args.current), "revisions": revisions,
+        "max_slowdown": float(limit), "compared": 0, "failures": 0, "missing": 0, "added": 0,
+        "geomean_speedup": 0.0, "top_regressions": [], "legacy_exit_code": 2, "exit_code": 2,
+        "validation": validation, "exact": exact,
+    }
+    policy = {}
+    if validation["p8_stable"]:
+        config = json.loads((Path(__file__).resolve().parents[1] / "gate_policy.json").read_text())
+        policy = config["benchmark_framework"]["modes"]["internal_regression"]["p8_stable"]
+        if limit != Decimal("0.08"):
+            errors.append("P8 stable requires max_slowdown=0.08")
+    try:
+        left = internal_rows(Path(args.baseline), args.suite, errors, policy)
+        right = internal_rows(Path(args.current), args.suite, errors, policy)
+        fields = ("status", *SAMPLING, *INPUT_SIZE)
+        check_pair(left, right, "baseline/current", fields, errors)
+        if validation["reference_prefix"]:
+            for side, rows in (("baseline", left), ("current", right)):
+                path = Path(f"{args.reference_prefix}_{side}.csv")
+                first = internal_rows(path, args.suite, errors, policy)
+                check_pair(first, rows, f"{side} vs first session", (*fields, "checksum", "dispatch_path"), errors)
+    except (ValueError, csv.Error, OSError) as exc:
+        summary["schema_error"] = str(exc)
+        errors.append(str(exc))
+        write_internal(args, summary)
+        print(f"benchmark_report: internal schema_error={exc}", file=sys.stderr)
+        return 2
+
+    baseline = {k: r for k, r in left.items() if r["status"] == "OK"}
+    current = {k: r for k, r in right.items() if r["status"] == "OK"}
+    missing = [short_case(r) for k, r in baseline.items() if k not in current]
+    added = [short_case(r) for k, r in current.items() if k not in baseline]
+    comparisons = []
+    for key, base in baseline.items():
+        if key not in current:
+            continue
+        cur = current[key]
+        summary["compared"] += 1
+        case = short_case(base)
+        for field, changes in (("checksum", checksums), ("dispatch_path", dispatch)):
+            if base.get(field) != cur.get(field):
+                changes.append({"case": case, "key": key, "baseline": base.get(field, ""),
+                                "current": cur.get(field, "")})
+                if revisions[0] != "unknown" and revisions[0] == revisions[1]:
+                    errors.append(f"{case} same revision changed {field}")
+
+        a, b = base.get("median_ms", ""), cur.get("median_ms", "")
+        try:
+            ams, bms = decimal_value(a), decimal_value(b)
+            if ams <= 0 or bms <= 0:
+                raise ValueError
+            base_ms, cur_ms = float(ams), float(bms)
+            speedup, slowdown = base_ms / cur_ms, cur_ms / base_ms - 1.0
+            if not math.isfinite(speedup) or not math.isfinite(slowdown):
+                raise ValueError
+        except ValueError:
+            errors.append(f"{case} invalid median_ms pair {a!r} -> {b!r}")
+            continue
+
+        # Preserve the historical binary-float expression, including its boundary behavior.
+        legacy_failed = slowdown > summary["max_slowdown"]
+        exact_failed = Fraction(bms) > factor * Fraction(ams)
+        summary["failures"] += int(legacy_failed)
+        exact["compared"] += 1
+        exact["failures"] += int(exact_failed)
+        if legacy_failed != exact_failed:
+            exact["differences"].append({"case": case, "key": key, "baseline_ms": a, "current_ms": b,
+                                         "legacy_failed": legacy_failed, "exact_failed": exact_failed})
+        comparisons.append({
+            "case": case, "baseline_ms": base_ms, "current_ms": cur_ms,
+            "speedup": speedup, "slowdown": slowdown,
+            "baseline_dispatch": base.get("dispatch_path", ""), "current_dispatch": cur.get("dispatch_path", ""),
+        })
+
+    if not summary["compared"]:
+        errors.append("no common supported cvh_headers cases")
+    comparisons.sort(key=lambda item: item["slowdown"], reverse=True)
+    speedups = [item["speedup"] for item in comparisons]
+    validation["status"] = "invalid" if errors else "valid"
+    legacy = int(bool(summary["failures"] or missing))
+    summary.update(
+        missing=len(missing), added=len(added), missing_cases=missing[:50], added_cases=added[:50],
+        geomean_speedup=geomean(speedups), min_speedup=min(speedups, default=0.0),
+        max_speedup=max(speedups, default=0.0), top_regressions=comparisons[:20], legacy_exit_code=legacy,
+        exit_code=2 if not summary["compared"] else int(bool(legacy or errors or checksums)),
+    )
+    write_internal(args, summary)
     print(
         "benchmark_report: internal "
         f"suite={args.suite} compared={summary['compared']} missing={summary['missing']} added={summary['added']} "
-        f"failures={summary['failures']} geomean_speedup={summary['geomean_speedup']:.4f}"
+        f"failures={summary['failures']} geomean_speedup={summary['geomean_speedup']:.4f} "
+        f"legacy={legacy} exact={exact['failures']}/{exact['compared']} differences={len(exact['differences'])} "
+        f"data={validation['status']} errors={len(errors)} checksum_review={len(checksums)} gate={summary['exit_code']}"
     )
-    return 1 if failures or missing else 0
+    return summary["exit_code"]
 
 
 def render_opencv_compare(args: argparse.Namespace) -> int:
@@ -287,7 +355,10 @@ def parse_args() -> argparse.Namespace:
     p_internal.add_argument("--current", required=True)
     p_internal.add_argument("--output-md", default="")
     p_internal.add_argument("--output-json", default="")
-    p_internal.add_argument("--max-slowdown", type=float, default=0.08)
+    p_internal.add_argument("--max-slowdown", type=slowdown_limit, default="0.08")
+    p_internal.add_argument("--p8-stable", action="store_true", help="Require the frozen P8 inventory and sampling.")
+    p_internal.add_argument("--revisions", nargs=2, metavar=("BASELINE", "CURRENT"), default=("unknown", "unknown"))
+    p_internal.add_argument("--reference-prefix", help="First session CSV prefix for same-side drift checks.")
 
     p_opencv = sub.add_parser("opencv-compare", help="Render an OpenCV compare CSV.")
     p_opencv.add_argument("--suite", required=True)
@@ -301,7 +372,11 @@ def parse_args() -> argparse.Namespace:
 def main() -> int:
     args = parse_args()
     if args.mode == "internal":
-        return compare_internal(args)
+        try:
+            return compare_internal(args)
+        except (OSError, ValueError) as exc:
+            print(f"benchmark_report: {exc}", file=sys.stderr)
+            return 2
     if args.mode == "opencv-compare":
         return render_opencv_compare(args)
     raise SystemExit(f"unsupported mode: {args.mode}")

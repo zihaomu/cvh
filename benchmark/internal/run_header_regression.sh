@@ -16,6 +16,7 @@ ITERS=""
 REPEATS=""
 MAX_SLOWDOWN="0.08"
 KEEP_WORKTREE=0
+P8_STABLE=0
 
 usage() {
   cat <<USAGE
@@ -30,6 +31,7 @@ Options:
   --iters N
   --repeats N
   --max-slowdown FLOAT
+  --p8-stable         Check the frozen P8 inventory and sampling
   --keep-worktree
   --help
 USAGE
@@ -77,6 +79,10 @@ while [[ $# -gt 0 ]]; do
       KEEP_WORKTREE=1
       shift
       ;;
+    --p8-stable)
+      P8_STABLE=1
+      shift
+      ;;
     --help)
       usage
       exit 0
@@ -114,6 +120,15 @@ if [[ -n "$(git -C "${ROOT_DIR}" status --porcelain)" ]]; then
   CURRENT_LABEL="${CURRENT_COMMIT}-dirty"
 fi
 BASELINE_COMMIT="$(git -C "${ROOT_DIR}" rev-parse --short "${BASELINE_REF}")"
+report_args=(--revisions "${BASELINE_COMMIT}" "${CURRENT_LABEL}")
+if (( P8_STABLE )); then
+  if [[ "$BENCH_PROFILE" != stable || "$BUILD_TYPE" != Release || "$CURRENT_DIRTY_JSON" != false ]]; then
+    echo 'P8 evidence requires a clean Release build and the stable profile.' >&2
+    exit 2
+  fi
+  report_args=(--p8-stable --revisions "$(git -C "$ROOT_DIR" rev-parse "$BASELINE_REF^{commit}")" \
+               "$(git -C "$ROOT_DIR" rev-parse HEAD)")
+fi
 RUN_ID="${BASELINE_COMMIT}_to_${CURRENT_LABEL}_${BENCH_PROFILE}_headers"
 RUN_DIR="${OUTPUT_DIR}/${RUN_ID}"
 BASELINE_WORKTREE="${RUN_DIR}/baseline-worktree"
@@ -171,6 +186,7 @@ run_suite() {
   "${CURRENT_BUILD}/${target}" "${args[@]}" --output "${current_csv}" >/dev/null
 
   python3 "${REPORT_SCRIPT}" internal \
+    "${report_args[@]}" \
     --suite "${suite}" \
     --baseline "${baseline_csv}" \
     --current "${current_csv}" \
@@ -178,7 +194,8 @@ run_suite() {
     --output-json "${summary_json}" \
     --max-slowdown "${MAX_SLOWDOWN}" || {
       local gate=$?
-      if (( gate > overall_status )); then overall_status=$gate; fi
+      if (( gate > 1 )) || [[ ! -s "$summary_json" || ! -s "$report_md" ]]; then exit 2; fi
+      overall_status=1
     }
 }
 

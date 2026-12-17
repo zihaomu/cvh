@@ -67,18 +67,28 @@ elif [[ -z "$scope" ]]; then
     done
 fi
 if [[ "$scope" != --pipeline-only ]]; then
-    # The internal runner returns 1 for regressions. Preserve the result while
-    # continuing through both suites and every diagnostic.
+    # A completed report can block the gate (1). An incomplete run must fail collection.
     status=0
     benchmark/internal/run_header_regression.sh --baseline-ref "$ref" --suite all \
-        --profile stable --warmup 2 --iters 20 --repeats 5 \
+        --profile stable --p8-stable --warmup 2 --iters 20 --repeats 5 \
         --keep-worktree --output-dir "$out/internal" || status=$?
     if (( status > 1 )); then exit "$status"; fi
-    test -s "$out"/internal/*/meta.json
+    runs=("$out"/internal/*)
+    if (( ${#runs[@]} != 1 )) || [[ ! -s "${runs[0]}/meta.json" ]]; then
+        echo 'Missing completed internal run metadata.' >&2
+        exit 2
+    fi
+    internal="${runs[0]}"
+    for suite in core_mat imgproc; do
+        if [[ ! -s "$internal/${suite}_summary.json" || ! -s "$internal/${suite}_report.md" ]]; then
+            echo "Missing first-session $suite report." >&2
+            exit 2
+        fi
+    done
+    shasum -a 256 "$internal"/build-{baseline,current}/cvh_benchmark_{core_mat,imgproc}_header > "$out/binaries.sha256"
     echo "internal gate=$status" >> "$out/environment.txt"
     # Reuse the two Release binaries. Alternate execution order and retain the
     # original gate for each pair, including noisy runs and changed checksums.
-    internal=("$out"/internal/*)
     for session in 2 3; do
         order=(current baseline)
         if [[ $session == 3 ]]; then order=(baseline current); fi
@@ -90,17 +100,21 @@ if [[ "$scope" != --pipeline-only ]]; then
             done
             status=0
             python3 benchmark/common/benchmark_report.py internal --suite "$suite" \
+                --p8-stable --reference-prefix "$internal/$suite" \
+                --revisions "$ref" "$CVH_BENCHMARK_CVH_COMMIT" \
                 --baseline "${prefix}_baseline.csv" --current "${prefix}_current.csv" \
                 --output-md "${prefix}_report.md" --output-json "${prefix}_summary.json" \
                 --max-slowdown 0.08 || status=$?
             if (( status > 1 )); then exit "$status"; fi
+            if [[ ! -s "${prefix}_summary.json" || ! -s "${prefix}_report.md" ]]; then
+                echo "Missing session $session $suite report." >&2
+                exit 2
+            fi
             echo "$suite session $session gate=$status" >> "$out/environment.txt"
         done
     done
-    if [[ "$scope" == --internal-only ]]; then
-        shasum -a 256 "$internal"/build-{baseline,current}/cvh_benchmark_{core_mat,imgproc}_header > "$out/binaries.sha256"
-        exit 0
-    fi
+    shasum -a 256 -c "$out/binaries.sha256"
+    if [[ "$scope" == --internal-only ]]; then exit 0; fi
 fi
 cmake --build "$build" --target cvh_benchmark_pipeline_compare --parallel 2
 bin="$build/cvh_benchmark_pipeline_compare"

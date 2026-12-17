@@ -173,6 +173,30 @@ benchmark/internal/run_header_regression.sh --baseline-ref <git-ref> --suite cor
 benchmark/internal/run_header_regression.sh --baseline-ref <git-ref> --suite imgproc --profile quick
 ```
 
+### Internal Report Validation
+
+`benchmark/common/benchmark_report.py internal` 保留 schema v2 的原始比较数、超限数、增删项、
+前 20 项和加速比。`legacy_exit_code` 记录原浮点公式的结果。对非正或无效的 `median_ms`，
+保留配对计数，记录错误，不计算比值。`exact` 按 CSV 的十进制原值计算，列出与原公式不同的键和原值。
+精确判定只用于诊断，不能抵消原有的超限。
+
+`validation` 单独记录数据错误、校验和变化和调度变化。校验和允许为零。跨版本变化需要逐键复核，
+同一版本的校验和或调度漂移直接标为无效。`dispatch_path` 是 CSV 的路径标签，无法证明实际使用的 ISA。
+报告器退出 0 表示数据检查与原门槛均通过且没有待核对的校验和。退出 1 表示报告已生成，但存在超限、
+数据错误或待核对的结果。退出 2 表示参数、文件、结构异常或没有共同支持的用例。
+`scripts/measure_candidate.sh` 保留退出 1 的报告并继续采集。采集成功仍需逐份查看门槛结果。
+
+P8 采集显式启用 `--p8-stable`。用例清单取自四版 144 份原始 CSV，按完整键、状态、像素数、
+元素数组成的元组排序，以紧凑 JSON 编码后取 SHA-256，见 [gate_policy.json](gate_policy.json)。
+清单包含 716 个 Core 键、204 个支持的 Imgproc 键和 1 个明确不支持的键。两侧同时删项也会报错。
+后续各轮通过 `--reference-prefix` 分别与首轮同侧检查。使用新目录输出，避免改写原始归档。
+
+在仓库根目录运行以下命令可验证报告器并回放 72 份历史摘要。
+
+```bash
+python3 -B -m unittest discover -s test/ci -p 'test_benchmark_report.py'
+```
+
 ## Mode B: OpenCV Upstream Compare
 
 OpenCV 对比模式回答的问题是：当前 `cvh` header-only 实现和官方 OpenCV 主仓库还有多大差距？
