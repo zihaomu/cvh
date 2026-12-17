@@ -159,6 +159,8 @@ binary dependency of the normal cvh package.
 
 - [P8 G6f 从默认构建中隔离诊断计时](cvh-p8-g6f.md)
 
+- [P8 G6g M5 三通道重复超限复核](cvh-p8-g6g.md)
+
 ## Project Reviews
 
 - [2026-12-14 · cvh v0.1 project review](cvh-v0.1-project-review-2026-12-14.md)
