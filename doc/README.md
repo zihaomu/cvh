@@ -143,6 +143,8 @@ binary dependency of the normal cvh package.
 
 - [P8 G5c Linux 小图与创建复验](cvh-p8-g5c.md)
 
+- [P8 G3c 撤回 x86 扫描改动](cvh-p8-g3c.md)
+
 ## Project Reviews
 
 - [2026-12-14 · cvh v0.1 project review](cvh-v0.1-project-review-2026-12-14.md)

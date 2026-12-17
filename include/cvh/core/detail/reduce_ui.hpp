@@ -2907,11 +2907,14 @@ inline bool find_nonzero_rows(const Mat& src,
         return false;
     }
 
+#if defined(__aarch64__) || defined(_M_ARM64)
     // The emitter never changes the source layout. Avoid repeating step()
     // and its empty/total checks for each short row.
     const size_t row_step = src.step(0);
+#endif
     for (size_t row = 0; row < rows; ++row)
     {
+#if defined(__aarch64__) || defined(_M_ARM64)
         const T* row_data = reinterpret_cast<const T*>(
             src.data + row * row_step);
         size_t column = 0;
@@ -2928,6 +2931,13 @@ inline bool find_nonzero_rows(const Mat& src,
                     break;
             }
         }
+#else
+        // Keep the original loop on x86 where the paired scan and cached
+        // stride regress short rows and dense output respectively.
+        const T* row_data = reinterpret_cast<const T*>(
+            src.data + row * src.step(0));
+        size_t column = 0;
+#endif
         size_t consecutive_hit_blocks = 0;
         for (; column + lanes <= cols; column += lanes)
         {
