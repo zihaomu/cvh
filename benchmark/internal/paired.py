@@ -33,6 +33,20 @@ def key(row):
 
 
 def inventory(suite):
+    if suite == "layout":
+        rows = []
+        for row in inventory("core_mat"):
+            if row["op"] != "MAT_RESHAPE":
+                continue
+            if row["shape"] == "32x32C1":
+                variants = ("prepare", "kernel", "public")
+            elif row["shape"].startswith("1920x1080"):
+                variants = ("vector_construct", "pointer_construct", "vector_assign",
+                            "pointer_assign", "assign_only")
+            else:
+                continue
+            rows.extend(dict(row, op="LAYOUT_COST", variant=v, allocation_mode="reuse") for v in variants)
+        return rows
     config = json.loads((HERE.parent / "gate_policy.json").read_text())
     policy = config["benchmark_framework"]["modes"]["internal_regression"]["p8_stable"]
     errors = []
@@ -83,7 +97,8 @@ def execute(binary, rows, calls, repeats, folder):
                             for i, r in enumerate(supported)))
     env = dict(os.environ, CVH_PAIRED_PLAN=str(plan), OMP_NUM_THREADS="1",
                OPENBLAS_NUM_THREADS="1", VECLIB_MAXIMUM_THREADS="1")
-    subprocess.run([binary, "--profile", "stable", "--warmup", "2", "--iters", "20",
+    extra = ["--ops", "LAYOUT"] if rows[0]["op"] == "LAYOUT_COST" else []
+    subprocess.run([binary, *extra, "--profile", "stable", "--warmup", "2", "--iters", "20",
                     "--repeats", str(repeats), "--output", table], env=env,
                    stdout=subprocess.DEVNULL, check=True)
     measured = report.read_csv(table)
@@ -118,7 +133,7 @@ def collect(args):
     supported = [r for r in rows if r["status"] == "OK"]
     keys = [key(r) for r in supported]
     indices = [i for i, k in enumerate(keys) if k in selected]
-    calibrated = bool(args.groups)
+    calibrated = bool(args.groups) or args.suite == "layout"
     if calibrated and any(supported[i]["op"] in STATEFUL for i in indices):
         raise ValueError("stateful cases require stable call counts")
     out = args.output
@@ -129,7 +144,8 @@ def collect(args):
                 binary_sha256=hashes, binaries={s: p.name for s, p in binaries.items()},
                 platform=platform.platform(), groups=args.groups, group_size=args.group_size,
                 threads=1, warmup=2, target_ns=TARGET_NS if calibrated else None,
-                inventory_sha256=digest(INVENTORY / f"{args.suite}_baseline.csv"),
+                inventory_sha256=(hashlib.sha256("\n".join(keys).encode()).hexdigest()
+                                  if args.suite == "layout" else digest(INVENTORY / f"{args.suite}_baseline.csv")),
                 cases=len(indices), collection="incomplete", release="diagnostic_only")
     meta_path = out / "meta.json"
     meta_path.write_text(json.dumps(meta, indent=2) + "\n")
@@ -213,7 +229,7 @@ def collect(args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--suite", choices=("core_mat", "imgproc"), required=True)
+    parser.add_argument("--suite", choices=("core_mat", "imgproc", "layout"), required=True)
     parser.add_argument("--baseline", type=Path, required=True)
     parser.add_argument("--current", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)

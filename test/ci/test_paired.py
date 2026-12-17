@@ -25,6 +25,16 @@ class PairedTiming(unittest.TestCase):
             with self.assertRaises(ValueError):
                 paired.select(core, groups)
 
+    def test_layout_is_separate_from_release_inventory(self):
+        rows = paired.inventory("layout")
+        self.assertEqual(len(rows), 18)
+        keys = paired.select(rows, [])
+        self.assertEqual(len(keys), 18)
+        self.assertTrue(keys.isdisjoint(paired.select(paired.inventory("core_mat"), [])))
+        self.assertEqual(sum(r["variant"] == "pointer_assign" for r in rows), 3)
+        self.assertEqual({r["variant"] for r in rows if r["shape"] == "32x32C1"},
+                         {"prepare", "kernel", "public"})
+
     def test_frozen_threshold(self):
         self.assertEqual(paired.resize(64, 0), 1024)
         self.assertEqual(paired.resize(64, 2_000_000), 64)

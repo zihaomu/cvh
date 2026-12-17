@@ -76,7 +76,7 @@ void usage()
     std::cout
         << "Usage: cvh_benchmark_core_mat_header "
         << "[--profile quick|stable|full] [--dispatch auto|scalar] "
-        << "[--ops GEMM] [--threads N] [--warmup N] [--iters N] [--repeats N] [--output path]\n";
+        << "[--ops GEMM|LAYOUT] [--threads N] [--warmup N] [--iters N] [--repeats N] [--output path]\n";
 }
 
 Args parse_args(int argc, char** argv)
@@ -149,10 +149,10 @@ Args parse_args(int argc, char** argv)
                   << " (expected auto/scalar)\n";
         std::exit(2);
     }
-    if (!args.ops.empty() && args.ops != "GEMM")
+    if (!args.ops.empty() && args.ops != "GEMM" && args.ops != "LAYOUT")
     {
         std::cerr << "Unsupported --ops value: " << args.ops
-                  << " (currently supported: GEMM)\n";
+                  << " (currently supported: GEMM, LAYOUT)\n";
         std::exit(2);
     }
     return args;
@@ -1300,6 +1300,45 @@ void print_csv(const std::vector<ResultRow>& rows, std::ostream& os)
     }
 }
 
+// Opt-in decomposition only. Keep these rows outside the stable inventory.
+void append_layout_costs(const Args& args, const ShapeCase& shape, std::vector<ResultRow>& rows)
+{
+    if (shape.rows != 1080 && shape.rows != 32)
+        return;
+    cvh::Mat src({shape.rows, shape.cols}, shape.type);
+    fill_mat(src, static_cast<std::uint32_t>(shape.rows * 131 + shape.cols * 17 + CV_MAT_CN(shape.type)));
+    const auto append = [&](const char* variant, auto run, auto checksum) {
+        auto row = make_row(args, shape, "LAYOUT_COST", variant, "continuous", "reuse", 0,
+                            measure(run, checksum, args));
+        row.mode = "diagnostic";
+        rows.push_back(std::move(row));
+    };
+    if (shape.rows == 32)
+    {
+        cvh::Mat dst({shape.rows, shape.cols}, shape.type);
+        dst.setTo(cvh::Scalar::all(0));
+        const auto checksum = [&]() { return common::checksum_mat_bytes(dst); };
+        append("prepare", [&]() {
+            cvh::math_detail::prepare_dst(src, dst, CV_8U, "convertScaleAbs");
+        }, checksum);
+        append("kernel", [&]() {
+            cvh::math_detail::apply_convert_scale_abs<unsigned char>(src, dst, 1.25, 3.0);
+        }, checksum);
+        append("public", [&]() { cvh::convertScaleAbs(src, dst, 1.25, 3.0); }, checksum);
+        return;
+    }
+    const std::vector<int> dims{shape.rows * shape.cols, 1};
+    cvh::Mat view = src.reshape(dims);
+    const cvh::Mat ready = src.reshape(dims);
+    std::size_t count = 0;
+    const auto checksum = [&]() { return common::fnv1a64_mix_u64(common::fnv1a64_basis(), count); };
+    append("vector_construct", [&]() { count = src.reshape(dims).total(); }, checksum);
+    append("pointer_construct", [&]() { count = src.reshape(2, dims.data()).total(); }, checksum);
+    append("vector_assign", [&]() { view = src.reshape(dims); count = view.total(); }, checksum);
+    append("pointer_assign", [&]() { view = src.reshape(2, dims.data()); count = view.total(); }, checksum);
+    append("assign_only", [&]() { view = ready; count = view.total(); }, checksum);
+}
+
 void append_shape_rows(const Args& args, const ShapeCase& shape, std::vector<ResultRow>& rows)
 {
     const std::vector<int> dims {shape.rows, shape.cols};
@@ -2038,7 +2077,13 @@ int main(int argc, char** argv)
         }
         cvh_bench::append_v01_operator_rows(args, rows);
     }
-    cvh_bench::append_gemm_rows(args, rows);
+    if (args.ops == "LAYOUT")
+    {
+        for (const auto& shape : shapes)
+            cvh_bench::append_layout_costs(args, shape, rows);
+    }
+    else
+        cvh_bench::append_gemm_rows(args, rows);
 
     cvh_bench::paired::finish(rows, args.output_csv);
     cvh_bench::print_csv(rows, std::cout);

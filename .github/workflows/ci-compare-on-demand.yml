@@ -173,6 +173,8 @@ jobs:
           b=$(benchmark/internal/build_revision.sh HEAD)
           cp "$a.built" build-controls/baseline.txt
           cp "$b.built" build-controls/current.txt
+          python3 -B benchmark/internal/paired.py --suite layout \
+            --baseline "$a" --current "$b" --output build-controls/layout
           python3 -B benchmark/internal/paired.py --suite core_mat --groups norm reshape \
             --baseline "$b" --current "$b" --output build-controls/self
           python3 -B benchmark/internal/paired.py --suite core_mat --groups norm reshape scan small squares \
@@ -187,7 +189,7 @@ jobs:
         if: always()
         run: |
           echo '### Paired controls (diagnostic only)' >> "$GITHUB_STEP_SUMMARY"
-          for f in build-controls/{self,compare}/meta.json; do
+          for f in build-controls/{layout,self,compare}/meta.json; do
             if [[ ! -s "$f" ]]; then echo "Collection incomplete at $f" >> "$GITHUB_STEP_SUMMARY"; exit 2; fi
             jq -er 'select(.collection == "complete") | "\(.cases) cases, \(.rounds) pairs, \(.over) over 8%, \(.invalid) invalid, \(.checksum_changes) checksum changes."' "$f" >> "$GITHUB_STEP_SUMMARY"
           done
