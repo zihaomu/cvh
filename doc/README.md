@@ -155,6 +155,8 @@ Each step has its own commit and experiment record. The last row links to the hi
 
 - [G7 U8 矩阵除法](cvh-p8-g7.md)
 
+- [G8 x86 YUV 解码](cvh-p8-g8.md)
+
 ## Project Reviews
 
 - [2026-12-14 · cvh v0.1 project review](cvh-v0.1-project-review-2026-12-14.md)

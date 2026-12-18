@@ -2,6 +2,7 @@
 #define CVH_IMGPROC_DETAIL_CVTCOLOR_YUV420_HPP
 
 #include "fastpath_common.hpp"
+#include "cvtcolor_yuv_ui.hpp"
 
 namespace cvh
 {
@@ -32,13 +33,34 @@ inline void cvtcolor_yuv420sp_to_3ch_u8(const uchar* src_data,
                                  bool nv21_layout,
                                  bool rgb_order)
 {
+#if CVH_DETAIL_HAVE_OPENCV_UI && CV_SSE2
+    const bool use_ui = yuv_ui::enabled(cols);
+    if (use_ui)
+    {
+        cpu::set_last_dispatch_tag(cpu::DispatchTag::OpenCVUI);
+        cpu::set_last_kernel_route("cvtcolor_yuv420sp:decode=opencv_ui;tail=scalar");
+    }
+#endif
     const bool do_parallel = should_parallelize_cvtcolor(rows, cols, 1);
     parallel_for_index_if(do_parallel, rows, [&](int y) {
         const uchar* y_row = src_data + static_cast<std::size_t>(y) * src_step;
         const uchar* uv_row = src_data + static_cast<std::size_t>(rows + y / 2) * src_step;
         uchar* dst_row = dst_data + static_cast<std::size_t>(y) * dst_step;
 
-        for (int x = 0; x < cols; x += 2)
+        int x = 0;
+#if CVH_DETAIL_HAVE_OPENCV_UI && CV_SSE2
+        if (use_ui)
+            for (; x <= cols - 16; x += 16)
+            {
+                const auto uv = cv::v_reinterpret_as_u16(cv::v_load(uv_row + x));
+                const auto first = yuv_ui::duplicate(cv::v_and(uv, cv::v_setall_u16(255)));
+                const auto second = yuv_ui::duplicate(cv::v_shr<8>(uv));
+                yuv_ui::store<true>(dst_row + 3 * x, cv::v_load(y_row + x),
+                                    nv21_layout ? second : first,
+                                    nv21_layout ? first : second, rgb_order);
+            }
+#endif
+        for (; x < cols; x += 2)
         {
             const int first = static_cast<int>(uv_row[x + 0]);
             const int second = static_cast<int>(uv_row[x + 1]);
@@ -196,12 +218,40 @@ inline void cvtcolor_yuv420p_to_3ch_u8(const uchar* src_data,
     const int uv_size = rows * cols / 4;
     const int u_plane_offset = yv12_layout ? uv_size : 0;
     const int v_plane_offset = yv12_layout ? 0 : uv_size;
+#if CVH_DETAIL_HAVE_OPENCV_UI && CV_SSE2
+    const bool use_ui = yuv_ui::enabled(cols);
+    if (use_ui)
+    {
+        cpu::set_last_dispatch_tag(cpu::DispatchTag::OpenCVUI);
+        cpu::set_last_kernel_route("cvtcolor_yuv420p:decode=opencv_ui;tail=scalar");
+    }
+#endif
     const bool do_parallel = should_parallelize_cvtcolor(rows, cols, 1);
     parallel_for_index_if(do_parallel, rows, [&](int y) {
         const uchar* y_row = src_data + static_cast<std::size_t>(y) * src_step;
         uchar* dst_row = dst_data + static_cast<std::size_t>(y) * dst_step;
 
-        for (int x = 0; x < cols; ++x)
+        int x = 0;
+#if CVH_DETAIL_HAVE_OPENCV_UI && CV_SSE2
+        if (use_ui)
+        {
+            // A logical chroma row occupies half a physical row. For heights
+            // congruent to 2 mod 4 the second plane starts mid-row.
+            const auto plane_row = [&](int offset) {
+                const int pos = offset + (y / 2) * (cols / 2);
+                return src_data + static_cast<std::size_t>(rows + pos / cols) * src_step + pos % cols;
+            };
+            const uchar* u = plane_row(u_plane_offset);
+            const uchar* v = plane_row(v_plane_offset);
+            for (; x <= cols - 16; x += 16)
+            {
+                yuv_ui::store<true>(dst_row + 3 * x, cv::v_load(y_row + x),
+                                    yuv_ui::duplicate(cv::v_load_expand(u + x / 2)),
+                                    yuv_ui::duplicate(cv::v_load_expand(v + x / 2)), rgb_order);
+            }
+        }
+#endif
+        for (; x < cols; ++x)
         {
             const int yy = static_cast<int>(y_row[x]);
             const int chroma_index = (y / 2) * (cols / 2) + (x / 2);

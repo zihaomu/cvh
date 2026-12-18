@@ -194,7 +194,8 @@ TEST(CvtColorDispatchInternalTest,
             cpu::last_dispatch_tag(),
             cpu::neon_runtime_available()
                 ? cpu::DispatchTag::NEON
-                : cpu::DispatchTag::Scalar);
+                : (decode_code != COLOR_YUV2BGR_YUY2 && detail::yuv_ui::enabled(34)
+                  ? cpu::DispatchTag::OpenCVUI : cpu::DispatchTag::Scalar));
         if (cpu::neon_runtime_available())
         {
             EXPECT_NE(
@@ -291,9 +292,41 @@ TEST(CvtColorDispatchInternalTest,
         cpu::last_dispatch_tag(),
         cpu::neon_runtime_available()
             ? cpu::DispatchTag::NEON
-            : cpu::DispatchTag::Scalar);
+            : (detail::yuv_ui::enabled(257)
+                  ? cpu::DispatchTag::OpenCVUI : cpu::DispatchTag::Scalar));
     {
         SCOPED_TRACE("YUV2BGR");
         expect_u8_mat_equal(scalar_bgr, neon_bgr);
+    }
+}
+
+TEST(CvtColorDispatchInternalTest, yuv_decode_ui_plane_offsets_channel_order_and_tail)
+{
+    const cvh::test::DispatchModeGuard guard;
+    for (const int width : {14, 16, 34, 66})
+    {
+        for (const int code : {COLOR_YUV2BGR_NV12, COLOR_YUV2RGB_NV12,
+                               COLOR_YUV2BGR_NV21, COLOR_YUV2RGB_NV21,
+                               COLOR_YUV2BGR_I420, COLOR_YUV2RGB_I420,
+                               COLOR_YUV2BGR_YV12, COLOR_YUV2RGB_YV12,
+                               COLOR_YUV2BGR, COLOR_YUV2RGB})
+        {
+            const bool packed = code == COLOR_YUV2BGR || code == COLOR_YUV2RGB;
+            Mat parent({packed ? 18 : 27, width + 7}, packed ? CV_8UC3 : CV_8UC1);
+            fill_color_pattern(parent);
+            Mat src = parent(Range::all(), Range(1, width + 1));
+            Mat ref;
+            cpu::set_dispatch_mode(cpu::DispatchMode::ScalarOnly);
+            cvtColor(src, ref, code);
+            for (auto mode : {cpu::DispatchMode::OpenCVUIOnly, cpu::DispatchMode::Avx2Only})
+            {
+                cpu::set_dispatch_mode(mode);
+                Mat actual;
+                cvtColor(src, actual, code);
+                EXPECT_EQ(cpu::last_dispatch_tag(), detail::yuv_ui::enabled(width)
+                          ? cpu::DispatchTag::OpenCVUI : cpu::DispatchTag::Scalar);
+                expect_u8_mat_equal(ref, actual);
+            }
+        }
     }
 }
