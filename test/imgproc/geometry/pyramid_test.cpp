@@ -14,6 +14,30 @@ TEST(PyramidTest, downsample_indices_match_border_mapping_for_tiny_and_odd_input
     }
 }
 
+TEST(PyramidTest, upsample_pairs_and_borders_match_expanded_grid)
+{
+    for (int n : {1, 2, 3, 4, 5, 8, 13, 31, 640})
+        for (int delta : {-1, 0, 1})
+            for (int border : {BORDER_REFLECT_101, BORDER_WRAP, BORDER_REPLICATE, BORDER_REFLECT})
+            {
+                const int width = 2 * n + delta;
+                const int height = 2 * (n + 1) - delta;
+                const auto table = pyramid_detail::make_upsample_indices(
+                    n + 1, n, height, width, border);
+                auto check = [&](const std::vector<int>& axis, int input, int output) {
+                    ASSERT_EQ(axis.size(), static_cast<size_t>(output) * 5u);
+                    for (int i = 0; i < output; ++i)
+                        for (int k = 0; k < 5; ++k)
+                        {
+                            const int x = borderInterpolate(i + k - 2, 2 * input, border);
+                            ASSERT_EQ(axis[5 * i + k], (x & 1) ? -1 : x / 2);
+                        }
+                };
+                check(table.x, n, width);
+                check(table.y, n + 1, height);
+            }
+}
+
 TEST(PyramidTest, pyramid_sizes_constants_and_build_contract)
 {
     Mat constant({7, 9}, CV_8UC3);
