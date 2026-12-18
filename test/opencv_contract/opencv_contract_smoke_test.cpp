@@ -972,6 +972,40 @@ TEST(OpenCVContractSmoke_TEST, core_math_functions_match_upstream_tolerance)
     }
 }
 
+TEST(OpenCVContractSmoke_TEST, find_nonzero_f32_points_match_upstream_on_offset_views)
+{
+    for (int width : {15, 16, 17, 31, 32, 33, 63, 64, 65, 259, 640, 1920})
+    {
+        Mat parent({5, width + 7}, CV_32FC1);
+        parent.setTo(Scalar::all(1));
+        Mat view = parent.colRange(1, width + 1);
+        view.setTo(Scalar::all(-0.0));
+        view.at<float>(1, width - 1) = 0.25f;
+        view.at<float>(2, width / 2) = std::numeric_limits<float>::quiet_NaN();
+        view.at<float>(2, width - 1) = -std::numeric_limits<float>::infinity();
+        for (int x = 0; x < width; ++x)
+        {
+            view.at<float>(3, x) = (x % 16 == 15 || x % 16 == 0) ? 1.0f : 0.0f;
+            view.at<float>(4, x) = -0.5f;
+        }
+        for (auto mode : {cpu::DispatchMode::Auto, cpu::DispatchMode::ScalarOnly,
+                          cpu::DispatchMode::OpenCVUIOnly})
+        {
+            cvh::test::DispatchModeGuard guard(mode);
+            std::vector<Point> points;
+            findNonZero(view, points);
+            std::vector<int> xy;
+            for (const auto& point : points)
+            {
+                xy.push_back(point.x);
+                xy.push_back(point.y);
+            }
+            EXPECT_TRUE(cvh_test_opencv_contract::validate_f32_nonzero_view(
+                5, width, view.data, view.step(0), xy.data(), points.size()));
+        }
+    }
+}
+
 TEST(OpenCVContractSmoke_TEST, find_nonzero_u8_matches_every_point_in_offset_views)
 {
     for (int width : {31, 32, 33, 63, 64, 65, 127, 128, 129, 259, 1920})

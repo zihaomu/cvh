@@ -197,3 +197,38 @@ TEST(ReductionNonZeroDispatchInternalTest, dense_runs_preserve_row_order_on_padd
         EXPECT_EQ(actual, expected);
     }
 }
+
+TEST(ReductionNonZeroDispatchInternalTest, float_prefix_keeps_negative_zero_nan_and_order)
+{
+    const auto previous = cpu::dispatch_mode();
+    for (const int width : {15, 16, 17, 31, 32, 33, 63, 64, 65, 643})
+    {
+        Mat parent({4, width + 5}, CV_32FC1);
+        parent.setTo(Scalar::all(2));
+        Mat view = parent.colRange(1, 1 + width);
+        view.setTo(Scalar::all(-0.0));
+        const int mid = width / 2;
+        view.at<float>(1, width - 1) = std::numeric_limits<float>::infinity();
+        view.at<float>(2, mid) = std::numeric_limits<float>::quiet_NaN();
+        for (int i = 0; i < width; ++i)
+            view.at<float>(3, i) = 1.0f;
+        for (auto mode : {cpu::DispatchMode::Auto, cpu::DispatchMode::ScalarOnly,
+                          cpu::DispatchMode::OpenCVUIOnly})
+        {
+            cpu::set_dispatch_mode(mode);
+            std::vector<Point> points;
+            findNonZero(view, points);
+            cpu::set_dispatch_mode(previous);
+            ASSERT_EQ(points.size(), static_cast<size_t>(width + 2));
+            EXPECT_EQ(points[0].x, width - 1);
+            EXPECT_EQ(points[0].y, 1);
+            EXPECT_EQ(points[1].x, mid);
+            EXPECT_EQ(points[1].y, 2);
+            for (int i = 0; i < width; ++i)
+            {
+                ASSERT_EQ(points[i + 2].x, i);
+                ASSERT_EQ(points[i + 2].y, 3);
+            }
+        }
+    }
+}

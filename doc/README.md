@@ -159,6 +159,8 @@ Each step has its own commit and experiment record. The last row links to the hi
 
 - [G9 透视变换坐标与三通道采样](cvh-p8-g9.md)
 
+- [G10 F32 非零扫描](cvh-p8-g10.md)
+
 ## Project Reviews
 
 - [2026-12-14 · cvh v0.1 project review](cvh-v0.1-project-review-2026-12-14.md)

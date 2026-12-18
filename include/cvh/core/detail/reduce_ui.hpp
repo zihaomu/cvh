@@ -2937,6 +2937,25 @@ inline bool find_nonzero_rows(const Mat& src,
         const T* row_data = reinterpret_cast<const T*>(
             src.data + row * src.step(0));
         size_t column = 0;
+#if CV_SSE2
+        if constexpr (std::is_same<T, float>::value)
+        {
+            // Test four vectors of a zero prefix at once. Ignore only the
+            // sign bit so both zeros compare equal and NaNs remain hits.
+            const size_t block = 4 * lanes;
+            for (; column + block <= cols; column += block)
+            {
+                const float* p = row_data + column;
+                const auto a = cv::v_or(cv::v_reinterpret_as_u32(cv::vx_load(p)),
+                                        cv::v_reinterpret_as_u32(cv::vx_load(p + lanes)));
+                const auto b = cv::v_or(cv::v_reinterpret_as_u32(cv::vx_load(p + 2 * lanes)),
+                                        cv::v_reinterpret_as_u32(cv::vx_load(p + 3 * lanes)));
+                const auto bits = cv::v_shl<1>(cv::v_or(a, b));
+                if (!cv::v_check_all(cv::v_eq(bits, cv::vx_setzero_u32())))
+                    break;
+            }
+        }
+#endif
 #endif
         size_t consecutive_hit_blocks = 0;
         for (; column + lanes <= cols; column += lanes)

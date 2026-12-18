@@ -657,6 +657,13 @@ static bool compare_nonzero_points(const cv::Mat& src, const int* actual_xy, std
     return true;
 }
 
+bool validate_f32_nonzero_view(int rows, int cols, const unsigned char* data, std::size_t stride,
+                              const int* actual_xy, std::size_t actual_count)
+{
+    const cv::Mat src(rows, cols, CV_32FC1, const_cast<unsigned char*>(data), stride);
+    return compare_nonzero_points(src, actual_xy, actual_count);
+}
+
 bool validate_u8_nonzero_view(int rows, int cols, const unsigned char* data, std::size_t stride,
                               const int* actual_xy, std::size_t actual_count)
 {
