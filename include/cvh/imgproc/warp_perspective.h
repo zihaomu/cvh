@@ -83,6 +83,15 @@ inline void invert_perspective_matrix(double values[9])
     std::copy(inverse, inverse + 9, values);
 }
 
+// Retain lrint and its rounding mode. A power-of-two table lets us
+// recover the nonnegative fraction even for negative source coordinates.
+inline void perspective_fixed_coordinate(double value, int& integer, int& fraction)
+{
+    const long scaled = std::lrint(value * INTER_TAB_SIZE);
+    fraction = static_cast<int>(static_cast<unsigned long>(scaled) & (INTER_TAB_SIZE - 1));
+    integer = static_cast<int>((scaled - fraction) / INTER_TAB_SIZE);
+}
+
 template<typename T>
 inline void warp_perspective_typed(const Mat& source,
                                    Mat& destination,
@@ -101,6 +110,9 @@ inline void warp_perspective_typed(const Mat& source,
             if (interpolation == INTER_LINEAR)
             {
                 constexpr int block_size = 64;
+                const int channels = source.channels();
+                const int width = source.size[1];
+                const int height = source.size[0];
                 int coordinates[block_size * 2];
                 ushort fractions[block_size];
                 for (int block_start = 0;
@@ -133,11 +145,11 @@ inline void warp_perspective_typed(const Mat& source,
                             reciprocal;
                         int fraction_x = 0;
                         int fraction_y = 0;
-                        geometric_fixed_linear_coordinate(
+                        perspective_fixed_coordinate(
                             source_x,
                             coordinates[index * 2],
                             fraction_x);
-                        geometric_fixed_linear_coordinate(
+                        perspective_fixed_coordinate(
                             source_y,
                             coordinates[index * 2 + 1],
                             fraction_y);
@@ -146,16 +158,29 @@ inline void warp_perspective_typed(const Mat& source,
                                 fraction_x,
                                 fraction_y);
                     }
-                    geometric_write_linear_u8_fixed_row(
-                        source,
-                        output +
-                            static_cast<size_t>(block_start) *
-                                source.channels(),
-                        coordinates,
-                        fractions,
-                        count,
-                        border_type,
-                        border_value);
+                    uchar* block = output + static_cast<size_t>(block_start) * channels;
+                    if (channels == 3 && (matrix[6] != 0.0 || matrix[7] != 0.0))
+                    {
+                        // A projective block rarely maps to a contiguous span.
+                        // Hoist the channel selection, retaining the border sampler.
+                        for (int i = 0; i < count; ++i)
+                        {
+                            const int x = coordinates[2 * i];
+                            const int y = coordinates[2 * i + 1];
+                            const int fx = fractions[i] & (INTER_TAB_SIZE - 1);
+                            const int fy = fractions[i] >> INTER_BITS;
+                            if (static_cast<unsigned>(x) < static_cast<unsigned>(width - 1) &&
+                                static_cast<unsigned>(y) < static_cast<unsigned>(height - 1))
+                                geometric_write_linear_u8_fixed_interior<3>(
+                                    source, block + 3 * i, x, y, fx, fy);
+                            else
+                                geometric_write_linear_u8_fixed(
+                                    source, block + 3 * i, x, y, fx, fy, border_type, border_value);
+                        }
+                    }
+                    else
+                        geometric_write_linear_u8_fixed_row(
+                            source, block, coordinates, fractions, count, border_type, border_value);
                 }
                 continue;
             }

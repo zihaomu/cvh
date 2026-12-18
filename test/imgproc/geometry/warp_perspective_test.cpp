@@ -95,3 +95,39 @@ TEST(WarpPerspectiveTest, rejects_singular_transform)
             Size(5, 4)),
         Exception);
 }
+
+TEST(WarpPerspectiveTest, c3_blocks_match_reference_coordinates_in_padded_roi)
+{
+    Mat parent({21, 147}, CV_8UC3);
+    fill_u8(parent);
+    const Mat input = parent(Range(1, 20), Range(3, 138));
+    Mat transform = identity_perspective(CV_64F);
+    transform.at<double>(0, 2) = -1.015625;
+    transform.at<double>(1, 2) = -0.984375;
+    // The second map has an exact zero denominator at column 64.
+    for (const double slope : {0.0009765625, -0.015625})
+    {
+        transform.at<double>(2, 0) = slope;
+        for (const int border : {BORDER_CONSTANT, BORDER_REPLICATE, BORDER_REFLECT_101})
+        {
+            Mat actual;
+            const Scalar fill(17, 42, 99);
+            warpPerspective(input, actual, transform, Size(131, 18),
+                            INTER_LINEAR | WARP_INVERSE_MAP, border, fill);
+            for (int y = 0; y < 18; ++y)
+                for (int x = 0; x < 131; ++x)
+                {
+                    const double denom = 1.0 + slope * x;
+                    const double inv = denom == 0 ? 0.0 : 1.0 / denom;
+                    int ix, iy, fx, fy;
+                    cvh::detail::geometric_fixed_linear_coordinate((x - 1.015625) * inv, ix, fx);
+                    cvh::detail::geometric_fixed_linear_coordinate((y - 0.984375) * inv, iy, fy);
+                    uchar pixel[3];
+                    cvh::detail::geometric_write_linear_u8_fixed(
+                        input, pixel, ix, iy, fx, fy, border, fill);
+                    for (int c = 0; c < 3; ++c)
+                        ASSERT_EQ(actual.at<uchar>(y, x, c), pixel[c]);
+                }
+        }
+    }
+}

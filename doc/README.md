@@ -157,6 +157,8 @@ Each step has its own commit and experiment record. The last row links to the hi
 
 - [G8 x86 YUV 解码](cvh-p8-g8.md)
 
+- [G9 透视变换坐标与三通道采样](cvh-p8-g9.md)
+
 ## Project Reviews
 
 - [2026-12-14 · cvh v0.1 project review](cvh-v0.1-project-review-2026-12-14.md)
