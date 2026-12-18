@@ -6,6 +6,9 @@ binary dependency of the normal cvh package.
 
 ## Getting started and release
 
+- [P8 operator and Pipeline measurements](../benchmark/opencv_compare/results/2026-12-18-p8-five/README.md)
+  cover 8b100a2 on Apple M5, Xeon 6973P-C and the two historical EPYC controls.
+
 - [P8 Core follow-up and the two-platform gate decision](../benchmark/opencv_compare/results/2026-12-17-p8-followup/README.md)
   covers the 6117e29 candidate, remaining regressions and corrected Pipeline reports.
 - [P8 internal timing controls and short-call calibration](../benchmark/opencv_compare/results/2026-12-17-p8-gate/README.md)
@@ -153,17 +156,15 @@ Each step has its own commit and experiment record. The last row links to the hi
 
 ### P8 December 18
 
-- [G7 U8 矩阵除法](cvh-p8-g7.md)
-
-- [G8 x86 YUV 解码](cvh-p8-g8.md)
-
-- [G9 透视变换坐标与三通道采样](cvh-p8-g9.md)
-
-- [G10 F32 非零扫描](cvh-p8-g10.md)
-
-- [G16 x86 融合预处理](cvh-p8-g16.md)
-
-- [G17a 同机对照](cvh-p8-g17a.md)
+| Step | Commit |
+| --- | --- |
+| [G7 U8 矩阵除法](cvh-p8-g7.md) | [ccce877](https://github.com/zihaomu/cvh/commit/ccce87773567726be781c7a36617b40ed45ba146) |
+| [G8 x86 YUV 解码](cvh-p8-g8.md) | [a4a49e4](https://github.com/zihaomu/cvh/commit/a4a49e44bf902781efd5e2ded03cfd5386d86d5b) |
+| [G9 透视变换坐标与三通道采样](cvh-p8-g9.md) | [b867fb2](https://github.com/zihaomu/cvh/commit/b867fb2555d8fd21fbc65bf35fbc4bc650dc698d) |
+| [G10 F32 非零扫描](cvh-p8-g10.md) | [cec3ff9](https://github.com/zihaomu/cvh/commit/cec3ff9480f3dbeae523b2ecae97d65177197412) |
+| [G16 x86 融合预处理](cvh-p8-g16.md) | [8597482](https://github.com/zihaomu/cvh/commit/85974829cc3aa72cb9b905f66ce81e3e562d8b67) |
+| [G17a 同机对照](cvh-p8-g17a.md) | [8b100a2](https://github.com/zihaomu/cvh/commit/8b100a290d6f50a32e35d359cf3a8464d433e813) |
+| [G17 双平台复核与剩余问题](cvh-p8-g17.md) | [G17 history](https://github.com/zihaomu/cvh/commits/codex/p8-correctness-release/doc/cvh-p8-g17.md) |
 
 ## Project Reviews
 

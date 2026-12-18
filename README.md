@@ -14,16 +14,16 @@ affiliated with or endorsed by the OpenCV project.
 
 Repository: [github.com/zihaomu/cvh](https://github.com/zihaomu/cvh)
 
-> **Latest performance report:** [Apple M5 vs OpenCV, P8 Core follow-up · 2026-12-17](benchmark/opencv_compare/results/2026-12-17-p8-followup-apple-m5-opencv-upstream-performance.en.md)
+> **Latest performance report:** [Apple M5 vs OpenCV, P8 operator and Pipeline results · 2026-12-18](benchmark/opencv_compare/results/2026-12-18-p8-five-apple-m5-opencv-upstream-performance.en.md)
 >
-> [Linux x86-64 vs OpenCV](benchmark/opencv_compare/results/2026-12-17-p8-followup-linux-x86-64-opencv-upstream-performance.en.md) · [Two-platform review](benchmark/opencv_compare/results/2026-12-17-p8-followup/README.md) · [Result archive](benchmark/opencv_compare/results/README.md)
+> [Linux x86-64 vs OpenCV](benchmark/opencv_compare/results/2026-12-18-p8-five-linux-x86-64-opencv-upstream-performance.en.md) · [Two-platform review](benchmark/opencv_compare/results/2026-12-18-p8-five/README.md) · [Result archive](benchmark/opencv_compare/results/README.md)
 >
 > [Internal timing controls and short-call calibration · 2026-12-17](benchmark/opencv_compare/results/2026-12-17-p8-gate/README.md)
 >
 > Across 369 supported single-threaded Auto cases, the geometric mean of
-> OpenCV time divided by cvh time was 0.8755 on Apple M5 and 0.6655 on
-> Linux AMD EPYC 9V45. U8 conversion and reshape improved. Both hosts
-> still exceeded the internal regression limit.
+> OpenCV time divided by cvh time was 0.8951 on Apple M5 and 0.8035 on
+> Intel Xeon 6973P-C. Both hosts improved U8 division and perspective
+> warping against 075df85. The internal regression gate remains closed.
 >
 > [Previous ARM64 row reductions](benchmark/opencv_compare/results/2026-12-15-p8-arm64/README.md)
 >

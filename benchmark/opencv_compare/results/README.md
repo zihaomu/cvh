@@ -8,6 +8,17 @@ a short-call diagnostic.
 
 ## Current Snapshot
 
+[2026-12-18 P8 operator and Pipeline review](2026-12-18-p8-five/README.md) covers byte division,
+YUV decoding, projective sampling, F32 scans and AVX2 preprocessing. The review
+includes the six-pair regression results and historical checks on two EPYC runners.
+
+| Host | Product Auto | Raw data | Configuration |
+| --- | --- | --- | --- |
+| Apple M5 | [English report](2026-12-18-p8-five-apple-m5-opencv-upstream-performance.en.md) | [CSV](2026-12-18-p8-five-apple-m5-opencv-upstream-performance.csv) | [Metadata](2026-12-18-p8-five-apple-m5-opencv-upstream-performance.meta.json) |
+| Linux Intel Xeon 6973P-C | [English report](2026-12-18-p8-five-linux-x86-64-opencv-upstream-performance.en.md) | [CSV](2026-12-18-p8-five-linux-x86-64-opencv-upstream-performance.csv) | [Metadata](2026-12-18-p8-five-linux-x86-64-opencv-upstream-performance.meta.json) |
+
+## Previous Core follow-up
+
 [2026-12-17 P8 performance follow-up](2026-12-17-p8-followup/README.md) compares
 `6117e29` with `5aded64` in six pairs per host. Both hosts exceeded
 the 8% regression limit. The review covers the ARM64 scan, shared views,
