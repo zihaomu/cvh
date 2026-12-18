@@ -337,7 +337,12 @@ bool apply_mat_mat_divide_ui(const Mat& a,
         dst_step0,
         row_scalars,
         outer,
-        [](const auto& lhs, const auto& rhs) { return cv::v_div(lhs, rhs); },
+        [](const auto& lhs, const auto& rhs) {
+            if constexpr (std::is_same<T, uchar>::value)
+                return detail::arithm_ui::divide_u8(lhs, rhs);
+            else
+                return cv::v_div(lhs, rhs);
+        },
         scalar_op);
 #else
     (void)a;
@@ -401,6 +406,9 @@ bool try_apply_mat_mat_arithmetic_ui(const Mat& a,
     {
         switch (a.depth())
         {
+            case CV_8U:
+                applied = apply_mat_mat_divide_ui<uchar>(a, b, dst, scalar_op);
+                break;
             case CV_32F:
                 applied = apply_mat_mat_divide_ui<float>(a, b, dst, scalar_op);
                 break;

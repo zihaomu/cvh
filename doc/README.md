@@ -151,6 +151,10 @@ Each step has its own commit and experiment record. The last row links to the hi
 | [P8 G6h 修正 Pipeline 自动报告的结论](cvh-p8-g6h.md) | [5848edb](https://github.com/zihaomu/cvh/commit/5848edbf04bc9c5c0660d7104a834c8daea1e6ea) |
 | [P8 G6 双平台验收与发布判定](cvh-p8-g6.md) | [G6 history](https://github.com/zihaomu/cvh/commits/codex/p8-correctness-release/doc/cvh-p8-g6.md) |
 
+### P8 December 18
+
+- [G7 U8 矩阵除法](cvh-p8-g7.md)
+
 ## Project Reviews
 
 - [2026-12-14 · cvh v0.1 project review](cvh-v0.1-project-review-2026-12-14.md)

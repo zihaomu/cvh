@@ -26,6 +26,25 @@ inline bool enabled()
 #if CVH_DETAIL_HAVE_OPENCV_UI && (CV_SIMD || CV_SIMD_SCALABLE) && \
     (CV_NEON || CV_SSE2 || CV_AVX2 || CV_AVX512_SKX)
 
+inline cv::v_uint8 divide_u8(const cv::v_uint8& a, const cv::v_uint8& b)
+{
+    // U8 division rounds positive ties up, as in safe_div_value. Half-integers
+    // are exact in float and every non-tie is at least 1/510 from a tie.
+    const auto quotient = [](const cv::v_uint32& x, const cv::v_uint32& y) {
+        const auto q = cv::v_div(cv::v_cvt_f32(cv::v_reinterpret_as_s32(x)),
+                                 cv::v_cvt_f32(cv::v_reinterpret_as_s32(y)));
+        return cv::v_trunc(cv::v_add(q, cv::vx_setall_f32(0.5f)));
+    };
+    const auto half = [&](const cv::v_uint16& x, const cv::v_uint16& y) {
+        return cv::v_pack_u(quotient(cv::v_expand_low(x), cv::v_expand_low(y)),
+                            quotient(cv::v_expand_high(x), cv::v_expand_high(y)));
+    };
+    const auto safe = cv::v_max(b, cv::vx_setall_u8(1));
+    const auto result = cv::v_pack(half(cv::v_expand_low(a), cv::v_expand_low(safe)),
+                                   half(cv::v_expand_high(a), cv::v_expand_high(safe)));
+    return cv::v_and(result, cv::v_ne(b, cv::vx_setzero_u8()));
+}
+
 template<typename T, typename VectorOp, typename ScalarOp>
 inline bool apply_binary_rows(const T* src1,
                               size_t src1_step,
