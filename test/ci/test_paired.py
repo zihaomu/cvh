@@ -41,6 +41,16 @@ class PairedTiming(unittest.TestCase):
             "imgproc|imgproc|PYR_UP|PRECOMPUTE_GAUSSIAN5_U8C1|CV_8U|1|continuous|640x480|precompute"
         })
 
+    def test_g22_linux_filters(self):
+        # The historical C3/C4 keys say 3x3, but the Gaussian call uses 5x5.
+        keys = paired.select(paired.inventory("imgproc"), ["g22_filters"])
+        self.assertEqual(keys, {
+            "imgproc|imgproc|GAUSSIANBLUR|5x5_U8C1|CV_8U|1|continuous|640x480|reuse",
+            "imgproc|imgproc|GAUSSIANBLUR|3x3_U8C3|CV_8U|3|continuous|640x480|reuse",
+            "imgproc|imgproc|GAUSSIANBLUR|3x3_U8C4|CV_8U|4|continuous|640x480|reuse",
+            "imgproc|imgproc|SQR_BOX_FILTER|3x3_U8C1_TO_F64|CV_64F|1|continuous|640x480|reuse",
+        })
+
     def test_layout_is_separate_from_release_inventory(self):
         rows = paired.inventory("layout")
         self.assertEqual(len(rows), 18)

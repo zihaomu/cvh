@@ -172,6 +172,7 @@ Each step has its own commit and experiment record. The last row links to the hi
 - [G20 融合预处理的常量补边](cvh-p8-g20.md)
 - [G21a 六个重复超限用例的同程序对照](cvh-p8-g21a.md)
 - [G21 金字塔上采样索引与内部回退复核](cvh-p8-g21.md)
+- [G22a Linux 滤波重复超限专项](cvh-p8-g22a.md)
 
 ## Project Reviews
 
