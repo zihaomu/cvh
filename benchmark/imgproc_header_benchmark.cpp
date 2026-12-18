@@ -1661,9 +1661,8 @@ void append_shape_rows(const Args& args, const ShapeCase& shape, std::vector<Res
             shape.cols,
             bgr_bytes + logical_bytes(dst),
             result);
-        row.dispatch_path = "fixed_coordinate_block";
-        row.note =
-            "component=public_reuse;sampler=shared_fixed_bilinear";
+        row.dispatch_path = cvh::cpu::dispatch_tag_name(cvh::cpu::last_dispatch_tag());
+        row.note = std::string("component=public_reuse;") + cvh::cpu::last_kernel_route();
         rows.push_back(row);
     }
 

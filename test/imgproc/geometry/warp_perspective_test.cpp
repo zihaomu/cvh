@@ -1,4 +1,5 @@
 #include "test/imgproc/support/geometric_sampling_test_utils.hpp"
+#include "test/support/dispatch_mode_guard.hpp"
 
 TEST(WarpPerspectiveTest, warp_perspective_identity_inverse_and_alias)
 {
@@ -125,6 +126,55 @@ TEST(WarpPerspectiveTest, c3_blocks_match_reference_coordinates_in_padded_roi)
                     uchar pixel[3];
                     cvh::detail::geometric_write_linear_u8_fixed(
                         input, pixel, ix, iy, fx, fy, border, fill);
+                    for (int c = 0; c < 3; ++c)
+                        ASSERT_EQ(actual.at<uchar>(y, x, c), pixel[c]);
+                }
+        }
+    }
+}
+
+TEST(WarpPerspectiveTest, c3_projective_dispatch_preserves_all_weights_and_large_coordinates)
+{
+    Mat storage({39, 43}, CV_8UC3);
+    fill_u8(storage);
+    const Mat src = storage(Range(1, 38), Range(1, 41));
+    for (int y = 0; y < INTER_TAB_SIZE; ++y)
+        for (int x = 0; x < INTER_TAB_SIZE; ++x)
+        {
+            const auto& w = cvh::detail::perspective_weights[y * INTER_TAB_SIZE + x];
+            ASSERT_EQ(w.w00, (32 - x) * (32 - y));
+            ASSERT_EQ(w.w01, x * (32 - y));
+            ASSERT_EQ(w.w10, (32 - x) * y);
+            ASSERT_EQ(w.w11, x * y);
+        }
+    for (double offset : {-1.015625, 0.984375, 68000000.0, -68000000.0})
+    {
+        Mat transform = identity_perspective(CV_64F);
+        transform.at<double>(0, 2) = offset;
+        transform.at<double>(2, 0) = -0.0625;
+        for (auto mode : {cpu::DispatchMode::ScalarOnly, cpu::DispatchMode::Auto,
+                          cpu::DispatchMode::OpenCVUIOnly})
+        {
+            cvh::test::DispatchModeGuard guard(mode);
+            Mat actual;
+            warpPerspective(src, actual, transform, Size(67, 13),
+                            INTER_LINEAR | WARP_INVERSE_MAP, BORDER_CONSTANT);
+            auto tag = cpu::DispatchTag::Scalar;
+#if CVH_DETAIL_HAVE_OPENCV_UI && CV_SSE2
+            if (mode != cpu::DispatchMode::ScalarOnly)
+                tag = cpu::DispatchTag::OpenCVUI;
+#endif
+            EXPECT_EQ(cpu::last_dispatch_tag(), tag);
+            for (int y = 0; y < 13; ++y)
+                for (int x = 0; x < 67; ++x)
+                {
+                    const double inv = x == 16 ? 0.0 : 1.0 / (1.0 - x * 0.0625);
+                    int ix, iy, fx, fy;
+                    cvh::detail::perspective_fixed_coordinate((x + offset) * inv, ix, fx);
+                    cvh::detail::perspective_fixed_coordinate(y * inv, iy, fy);
+                    uchar pixel[3];
+                    cvh::detail::geometric_write_linear_u8_fixed(
+                        src, pixel, ix, iy, fx, fy, BORDER_CONSTANT, Scalar());
                     for (int c = 0; c < 3; ++c)
                         ASSERT_EQ(actual.at<uchar>(y, x, c), pixel[c]);
                 }

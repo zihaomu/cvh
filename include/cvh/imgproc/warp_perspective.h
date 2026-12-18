@@ -3,6 +3,9 @@
 
 #include "../core/detail/dispatch_control.h"
 #include "detail/geometric_sampling.hpp"
+#include "../core/simd/opencv_ui.h"
+
+#include <array>
 
 #include <algorithm>
 #include <cmath>
@@ -92,6 +95,89 @@ inline void perspective_fixed_coordinate(double value, int& integer, int& fracti
     integer = static_cast<int>((scaled - fraction) / INTER_TAB_SIZE);
 }
 
+struct PerspectiveWeights
+{
+    ushort w00, w01, w10, w11;
+};
+
+inline constexpr auto perspective_weights = []() constexpr {
+    std::array<PerspectiveWeights, INTER_TAB_SIZE2> table{};
+    for (int y = 0; y < INTER_TAB_SIZE; ++y)
+        for (int x = 0; x < INTER_TAB_SIZE; ++x)
+        {
+            const int u = INTER_TAB_SIZE - x;
+            const int v = INTER_TAB_SIZE - y;
+            table[y * INTER_TAB_SIZE + x] = {
+                static_cast<ushort>(u * v), static_cast<ushort>(x * v),
+                static_cast<ushort>(u * y), static_cast<ushort>(x * y)};
+        }
+    return table;
+}();
+
+template<bool UseUI>
+inline void perspective_linear_c3_row(
+    const Mat& src, uchar* output, int count, int row, const double m[9],
+    int border_type, const Scalar& border_value)
+{
+    const size_t stride = src.step(0);
+    const unsigned xmax = static_cast<unsigned>(src.size[1] - 1);
+    const unsigned ymax = static_cast<unsigned>(src.size[0] - 1);
+    for (int col = 0; col < count; ++col, output += 3)
+    {
+        const double denominator = m[6] * col + m[7] * row + m[8];
+        const double inv = denominator != 0.0 ? 1.0 / denominator : 0.0;
+        const double sx = (m[0] * col + m[1] * row + m[2]) * inv;
+        const double sy = (m[3] * col + m[4] * row + m[5]) * inv;
+        int x, y, fx, fy;
+#if CVH_DETAIL_HAVE_OPENCV_UI && CV_SSE2
+        if constexpr (UseUI)
+        {
+            // Round x and y together with the current rounding mode. SSE2
+            // returns INT_MIN for overflow, so retry that pair at long width.
+            const auto xy = cv::v_round(cv::v_float64x2(
+                sx * INTER_TAB_SIZE, sy * INTER_TAB_SIZE));
+            int fixed[2];
+            cv::v_store_low(fixed, xy);
+            if (fixed[0] != (std::numeric_limits<int>::min)() &&
+                fixed[1] != (std::numeric_limits<int>::min)())
+            {
+                fx = static_cast<unsigned>(fixed[0]) & (INTER_TAB_SIZE - 1);
+                fy = static_cast<unsigned>(fixed[1]) & (INTER_TAB_SIZE - 1);
+                x = (fixed[0] - fx) / INTER_TAB_SIZE;
+                y = (fixed[1] - fy) / INTER_TAB_SIZE;
+            }
+            else
+            {
+                perspective_fixed_coordinate(sx, x, fx);
+                perspective_fixed_coordinate(sy, y, fy);
+            }
+        }
+        else
+#endif
+        {
+            perspective_fixed_coordinate(sx, x, fx);
+            perspective_fixed_coordinate(sy, y, fy);
+        }
+
+        if (static_cast<unsigned>(x) >= xmax || static_cast<unsigned>(y) >= ymax)
+        {
+            geometric_write_linear_u8_fixed(src, output, x, y, fx, fy,
+                                            border_type, border_value);
+            continue;
+        }
+        const auto& w = perspective_weights[fy * INTER_TAB_SIZE + fx];
+        const uchar* a = src.data + static_cast<size_t>(y) * stride +
+                         static_cast<size_t>(x) * 3;
+        const uchar* b = a + stride;
+        // Nonnegative weights sum to INTER_TAB_SIZE2, bounding the result to U8.
+        for (int c = 0; c < 3; ++c)
+            output[c] = static_cast<uchar>(
+                (a[c] * w.w00 + a[c + 3] * w.w01 +
+                 b[c] * w.w10 + b[c + 3] * w.w11 + INTER_TAB_SIZE2 / 2) /
+                INTER_TAB_SIZE2);
+    }
+}
+
 template<typename T>
 inline void warp_perspective_typed(const Mat& source,
                                    Mat& destination,
@@ -111,8 +197,23 @@ inline void warp_perspective_typed(const Mat& source,
             {
                 constexpr int block_size = 64;
                 const int channels = source.channels();
-                const int width = source.size[1];
-                const int height = source.size[0];
+                if (channels == 3 && (matrix[6] != 0.0 || matrix[7] != 0.0))
+                {
+#if CVH_DETAIL_HAVE_OPENCV_UI && CV_SSE2
+                    if (cpu::opencv_ui_allowed())
+                    {
+                        cpu::set_last_dispatch_tag(cpu::DispatchTag::OpenCVUI);
+                        cpu::set_last_kernel_route("perspective:xy=ui;sample=c3_table");
+                        perspective_linear_c3_row<true>(
+                            source, output, destination.size[1], row, matrix, border_type, border_value);
+                        continue;
+                    }
+#endif
+                    cpu::set_last_kernel_route("perspective:xy=scalar;sample=c3_table");
+                    perspective_linear_c3_row<false>(
+                        source, output, destination.size[1], row, matrix, border_type, border_value);
+                    continue;
+                }
                 int coordinates[block_size * 2];
                 ushort fractions[block_size];
                 for (int block_start = 0;
@@ -159,28 +260,8 @@ inline void warp_perspective_typed(const Mat& source,
                                 fraction_y);
                     }
                     uchar* block = output + static_cast<size_t>(block_start) * channels;
-                    if (channels == 3 && (matrix[6] != 0.0 || matrix[7] != 0.0))
-                    {
-                        // A projective block rarely maps to a contiguous span.
-                        // Hoist the channel selection, retaining the border sampler.
-                        for (int i = 0; i < count; ++i)
-                        {
-                            const int x = coordinates[2 * i];
-                            const int y = coordinates[2 * i + 1];
-                            const int fx = fractions[i] & (INTER_TAB_SIZE - 1);
-                            const int fy = fractions[i] >> INTER_BITS;
-                            if (static_cast<unsigned>(x) < static_cast<unsigned>(width - 1) &&
-                                static_cast<unsigned>(y) < static_cast<unsigned>(height - 1))
-                                geometric_write_linear_u8_fixed_interior<3>(
-                                    source, block + 3 * i, x, y, fx, fy);
-                            else
-                                geometric_write_linear_u8_fixed(
-                                    source, block + 3 * i, x, y, fx, fy, border_type, border_value);
-                        }
-                    }
-                    else
-                        geometric_write_linear_u8_fixed_row(
-                            source, block, coordinates, fractions, count, border_type, border_value);
+                    geometric_write_linear_u8_fixed_row(
+                        source, block, coordinates, fractions, count, border_type, border_value);
                 }
                 continue;
             }
@@ -252,6 +333,7 @@ inline void warpPerspective(const Mat& src,
                             const Scalar& borderValue = Scalar())
 {
     cpu::set_last_dispatch_tag(cpu::DispatchTag::Scalar);
+    cpu::set_last_kernel_route("perspective:scalar");
     if (src.empty() || src.dims != 2)
     {
         CV_Error(

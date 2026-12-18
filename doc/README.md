@@ -166,6 +166,9 @@ Each step has its own commit and experiment record. The last row links to the hi
 | [G17a 同机对照](cvh-p8-g17a.md) | [8b100a2](https://github.com/zihaomu/cvh/commit/8b100a290d6f50a32e35d359cf3a8464d433e813) |
 | [G17 双平台复核与剩余问题](cvh-p8-g17.md) | [G17 history](https://github.com/zihaomu/cvh/commits/codex/p8-correctness-release/doc/cvh-p8-g17.md) |
 
+### P8 geometry and video
+- [G18 真透视三通道采样](cvh-p8-g18.md)
+
 ## Project Reviews
 
 - [2026-12-14 · cvh v0.1 project review](cvh-v0.1-project-review-2026-12-14.md)
