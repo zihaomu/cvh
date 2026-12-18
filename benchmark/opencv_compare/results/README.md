@@ -8,6 +8,18 @@ a short-call diagnostic.
 
 ## Current Snapshot
 
+[2026-12-18 P8 geometry, video and preprocessing](2026-12-18-p8-video/README.md)
+compares 12a6998 with aca6f66. It includes the two-plane and packed YUV results,
+PF6 padding, pyrUp index generation, the isolated M5 Pipeline repeat and
+the remaining Linux filter regressions. Both release timing checks remain open.
+
+| Host | Product Auto | Raw data | Configuration |
+| --- | --- | --- | --- |
+| Apple M5 | [English report](2026-12-18-p8-video-apple-m5-opencv-upstream-performance.en.md) | [CSV](2026-12-18-p8-video-apple-m5-opencv-upstream-performance.csv) | [Metadata](2026-12-18-p8-video-apple-m5-opencv-upstream-performance.meta.json) |
+| Linux AMD EPYC 9V74 | [English report](2026-12-18-p8-video-linux-x86-64-opencv-upstream-performance.en.md) | [CSV](2026-12-18-p8-video-linux-x86-64-opencv-upstream-performance.csv) | [Metadata](2026-12-18-p8-video-linux-x86-64-opencv-upstream-performance.meta.json) |
+
+## Previous operator and Pipeline results
+
 [2026-12-18 P8 operator and Pipeline review](2026-12-18-p8-five/README.md) covers byte division,
 YUV decoding, projective sampling, F32 scans and AVX2 preprocessing. The review
 includes the six-pair regression results and historical checks on two EPYC runners.

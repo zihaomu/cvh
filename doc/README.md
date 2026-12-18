@@ -6,6 +6,8 @@ binary dependency of the normal cvh package.
 
 ## Getting started and release
 
+- [P8 geometry, video and preprocessing](../benchmark/opencv_compare/results/2026-12-18-p8-video/README.md)
+  covers aca6f66 on Apple M5 and EPYC 9V74 with independent timing controls.
 - [P8 operator and Pipeline measurements](../benchmark/opencv_compare/results/2026-12-18-p8-five/README.md)
   cover 8b100a2 on Apple M5, Xeon 6973P-C and the two historical EPYC controls.
 
@@ -173,6 +175,7 @@ Each step has its own commit and experiment record. The last row links to the hi
 - [G21a 六个重复超限用例的同程序对照](cvh-p8-g21a.md)
 - [G21 金字塔上采样索引与内部回退复核](cvh-p8-g21.md)
 - [G22a Linux 滤波重复超限专项](cvh-p8-g22a.md)
+- [G22 双平台实测、剩余回退和后续顺序](cvh-p8-g22.md)
 
 ## Project Reviews
 

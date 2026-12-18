@@ -1,0 +1,42 @@
+{
+  "mode": "calibrated",
+  "suite": "core_mat",
+  "binary_sha256": {
+    "A": "9179210397b675e355c206113f8d2714f4b6e87eb8fadb08c5bd0d64f6b18405",
+    "B": "8b4240ae28a7e25398bb90d4f2ea1c849fa1d580938173d8250430efbf4fdd05"
+  },
+  "binaries": {
+    "A": "cvh_benchmark_core_mat_header",
+    "B": "cvh_benchmark_core_mat_header"
+  },
+  "platform": "Linux-7.0.0-1024-azure-x86_64-with-glibc2.43",
+  "groups": [
+    "g17_core_mat"
+  ],
+  "group_size": 0,
+  "threads": 1,
+  "warmup": 2,
+  "target_ns": 1000000,
+  "inventory_sha256": "04e71c3929847d5093ffd25d752697ab84771343e0010fa689e95686acd7abe6",
+  "cases": 5,
+  "collection": "complete",
+  "release": "diagnostic_only",
+  "iterations": {
+    "core_mat|core|MAT_CREATE|reuse_same_shape|CV_8U|1|none|640x480C1|reuse": 131072,
+    "core_mat|core|IN_RANGE|mat_bounds|CV_8U|1|continuous|640x480C1|reuse": 256,
+    "core_mat|core|MAT_CREATE|reuse_same_shape|CV_8U|1|none|1920x1080C1|reuse": 131072,
+    "core_mat|core|MAT_CREATE|reuse_same_shape|CV_32F|1|none|1920x1080C1|reuse": 131072,
+    "core_mat|core|GEMM|fp32_pack_b_only_square_128|CV_32F|1|continuous|128x128C1|precompute": 1024
+  },
+  "rounds": 6,
+  "repeats": 15,
+  "seconds": 52.18073574999994,
+  "invalid": 0,
+  "over": 2,
+  "checksum_changes": 0,
+  "files": {
+    "batches.csv": "0def676e1e21c25b3840d2fd31ac24b9485918d190bab39c076193cd36bdf4cd",
+    "inventory.csv": "1c234f79eb86aa7cf22eebd901f9ef08b7008dd20efea8cced3ba5a2d7d7e562",
+    "pairs.csv": "73904da1f4698c2a254888fda4a8e68884f997ab462f0be4d95dde5eb86ca667"
+  }
+}

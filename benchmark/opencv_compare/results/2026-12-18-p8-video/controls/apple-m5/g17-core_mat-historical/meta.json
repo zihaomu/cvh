@@ -1,0 +1,42 @@
+{
+  "mode": "calibrated",
+  "suite": "core_mat",
+  "binary_sha256": {
+    "A": "15839ed1ede325c7a739c14dd7933084c9eadc3da2deb066b0d253df9507c78f",
+    "B": "477e1239c7834b7693bb5348ebe1206c36d382362a4bb2a2ffb519f530a36847"
+  },
+  "binaries": {
+    "A": "cvh_benchmark_core_mat_header",
+    "B": "cvh_benchmark_core_mat_header"
+  },
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "groups": [
+    "g17_core_mat"
+  ],
+  "group_size": 0,
+  "threads": 1,
+  "warmup": 2,
+  "target_ns": 1000000,
+  "inventory_sha256": "04e71c3929847d5093ffd25d752697ab84771343e0010fa689e95686acd7abe6",
+  "cases": 5,
+  "collection": "complete",
+  "release": "diagnostic_only",
+  "iterations": {
+    "core_mat|core|MAT_CREATE|reuse_same_shape|CV_8U|1|none|640x480C1|reuse": 262144,
+    "core_mat|core|IN_RANGE|mat_bounds|CV_8U|1|continuous|640x480C1|reuse": 256,
+    "core_mat|core|MAT_CREATE|reuse_same_shape|CV_8U|1|none|1920x1080C1|reuse": 262144,
+    "core_mat|core|MAT_CREATE|reuse_same_shape|CV_32F|1|none|1920x1080C1|reuse": 262144,
+    "core_mat|core|GEMM|fp32_pack_b_only_square_128|CV_32F|1|continuous|128x128C1|precompute": 1024
+  },
+  "rounds": 6,
+  "repeats": 15,
+  "seconds": 32.845797709,
+  "invalid": 0,
+  "over": 4,
+  "checksum_changes": 0,
+  "files": {
+    "pairs.csv": "a79be7830e1ecf3a04f3433d7694c60db15648a09728e53bf68b9b8d4ccc7dd3",
+    "batches.csv": "047c3d8f56c1223e7c43b9ef1a0891e32e6e5106c315c339fdd30669e0b129c2",
+    "inventory.csv": "daf707fd0d3a146b328f47b869d0db8107fee0dbe45bc0d4f2cc1b8c718298bd"
+  }
+}
