@@ -163,6 +163,8 @@ Each step has its own commit and experiment record. The last row links to the hi
 
 - [G16 x86 融合预处理](cvh-p8-g16.md)
 
+- [G17a 同机对照](cvh-p8-g17a.md)
+
 ## Project Reviews
 
 - [2026-12-14 · cvh v0.1 project review](cvh-v0.1-project-review-2026-12-14.md)
