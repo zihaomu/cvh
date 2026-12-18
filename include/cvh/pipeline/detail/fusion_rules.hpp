@@ -18,6 +18,20 @@ inline bool isModelInputGeometry(const PipelinePlannedStage& stage)
     return interpolation == INTER_NEAREST || interpolation == INTER_LINEAR;
 }
 
+// Called only for a validated packed F32 fusion. Require at least eight
+// vector blocks per row and full-width content for padded output.
+inline bool isPackedF32Avx2Candidate(const PipelinePlanImpl& plan)
+{
+    const auto& geometry = plan.stages[plan.stages.size() == 4 ? 1 : 0];
+    const int width = plan.input.image.width;
+    return width >= 2 && width <= 0x7fffffff / 3 &&
+           geometry.output.image.width >= 64 &&
+           (geometry.operation.kind != PipelineOperationKind::Letterbox ||
+            (geometry.transform.pad_left == 0 &&
+             geometry.transform.resized_width == geometry.output.image.width &&
+             geometry.transform.resized_height > 0));
+}
+
 inline bool isPackedF32ModelInputFusion(
     const PipelinePlanImpl& plan)
 {

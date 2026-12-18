@@ -161,6 +161,8 @@ Each step has its own commit and experiment record. The last row links to the hi
 
 - [G10 F32 非零扫描](cvh-p8-g10.md)
 
+- [G16 x86 融合预处理](cvh-p8-g16.md)
+
 ## Project Reviews
 
 - [2026-12-14 · cvh v0.1 project review](cvh-v0.1-project-review-2026-12-14.md)

@@ -1115,6 +1115,12 @@ inline std::shared_ptr<PipelinePlanImpl> buildPipelinePlan(
             group.model_input_kernel =
                 PipelineModelInputKernelKind::NearestX2NchwNeon;
         }
+        else if (cpu::avx2_fma_runtime_available() &&
+                 isPackedF32Avx2Candidate(*plan))
+        {
+            group.candidate_route = PipelineRoute::Avx2;
+            group.model_input_kernel = PipelineModelInputKernelKind::PackedF32Avx2;
+        }
         else
         {
             group.candidate_route = PipelineRoute::Scalar;

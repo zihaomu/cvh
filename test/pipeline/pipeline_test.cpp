@@ -1197,6 +1197,73 @@ TEST(PipelinePreparedTest,
     EXPECT_STREQ(cvh::cpu::last_kernel_route(), "staged-scalar");
 }
 
+TEST(PipelineDispatchTest, packed_avx2_matches_scalar_on_full_rows_edges_and_tails)
+{
+    using cvh::cpu::DispatchMode;
+    for (const int width : {63, 64, 71, 224})
+    {
+        for (const int source_width : {1, 47, 2 * width, 3 * width, 640})
+        {
+            for (auto layout : {cvh::Layout::NCHW, cvh::Layout::NHWC})
+            {
+                SCOPED_TRACE(::testing::Message() << source_width << " to " << width);
+                const auto storage = makeLinearDispatchInput(source_width + 1, 23);
+                const auto input = storage(cvh::Range::all(), cvh::Range(1, source_width + 1));
+                const auto plan = prepareLinearDispatchPlan(
+                    source_width, 23, width, 17, layout, cvh::PixelFormat::BGR8, width != 71);
+                const auto scalar = runLinearDispatch(
+                    plan, input, width, 17, DispatchMode::ScalarOnly, layout);
+                const bool enabled = cvh::cpu::avx2_fma_runtime_available() &&
+                    width >= 64 && source_width > 1;
+                for (auto mode : {DispatchMode::Avx2Only, DispatchMode::Auto})
+                {
+                    const auto result = runLinearDispatch(plan, input, width, 17, mode, layout);
+                    expectSameFloatMatBits(scalar.output, result.output);
+                    EXPECT_EQ(result.info.observed_isa == cvh::PipelineRoute::Avx2, enabled);
+                    if (enabled)
+                    {
+                        EXPECT_EQ(result.dispatch_tag, cvh::cpu::DispatchTag::AVX2);
+                        EXPECT_STREQ(plan.info().candidate_kernel, "packed-f32-avx2-gather");
+                        EXPECT_EQ(result.info.actual_route, cvh::PipelineRoute::Avx2);
+                    }
+                    else if (mode == DispatchMode::Avx2Only)
+                    {
+                        EXPECT_EQ(result.info.actual_route, cvh::PipelineRoute::Scalar);
+                        EXPECT_TRUE(result.info.used_fallback);
+                    }
+                }
+            }
+        }
+    }
+}
+
+TEST(PipelineDispatchTest, packed_avx2_letterbox_handles_padding_and_last_source_pixel)
+{
+    for (int h : {19, 97})
+    {
+        const auto input = makeLinearDispatchInput(53, h);
+        for (auto interpolation : {cvh::Interpolation::Nearest, cvh::Interpolation::Linear})
+        {
+            const auto plan = cvh::pipe(
+                cvh::imageDesc(53, h, cvh::PixelFormat::BGR8),
+                cvh::tensorDesc<float>({1, 3, 64, 64}, cvh::Layout::NCHW))
+                .color(cvh::Color::RGB)
+                .letterbox(64, 64, 114.0f, interpolation)
+                .normalize({123.675f, 116.28f, 103.53f}, {58.395f, 57.12f, 57.375f})
+                .layout(cvh::Layout::NCHW).prepare();
+            const auto scalar = runLinearDispatch(
+                plan, input, 64, 64, cvh::cpu::DispatchMode::ScalarOnly);
+            for (auto mode : {cvh::cpu::DispatchMode::Auto, cvh::cpu::DispatchMode::Avx2Only})
+            {
+                const auto result = runLinearDispatch(plan, input, 64, 64, mode);
+                expectSameFloatMatBits(scalar.output, result.output);
+                EXPECT_EQ(result.info.observed_isa == cvh::PipelineRoute::Avx2,
+                          h == 19 && cvh::cpu::avx2_fma_runtime_available());
+            }
+        }
+    }
+}
+
 TEST(PipelineDispatchTest, nearest_half_width_neon_matches_forced_scalar)
 {
     cvh::Mat storage({24, 24}, CV_8UC3);

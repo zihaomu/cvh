@@ -2,6 +2,7 @@
 #define CVH_PIPELINE_DETAIL_SCALAR_MODEL_INPUT_FUSED_HPP
 
 #include "ir.hpp"
+#include "avx2_model_input_fused.hpp"
 #include "linear_interpolation.hpp"
 #include "../../core/mat.h"
 #include "../../core/saturate.h"
@@ -11,7 +12,8 @@
 namespace cvh {
 namespace detail {
 
-inline PipelineStatus executeScalarModelInputFused(
+template<bool UseAvx2 = false>
+inline PipelineStatus executePackedModelInputFused(
     const PipelinePlanImpl& plan,
     const PipelineExecutionGroup& group,
     const Mat& source,
@@ -65,6 +67,16 @@ inline PipelineStatus executeScalarModelInputFused(
         }
     }
 
+#if CVH_DETAIL_HAVE_AVX2_KERNEL
+    const auto vector_prefix = [&](const uchar* row0, const uchar* row1, float wy, int y) {
+        const bool nchw = layout.operation.layout.target == Layout::NCHW;
+        return nearest
+            ? packedF32RowAvx2<true>(geometry, row0, row1, wy, swap_channels,
+                                     normalized_lut, target_data, y, nchw)
+            : packedF32RowAvx2<false>(geometry, row0, row1, wy, swap_channels,
+                                      normalized_lut, target_data, y, nchw);
+    };
+#endif
     if (!letterbox)
     {
         for (int y = 0; y < rows; ++y)
@@ -81,7 +93,12 @@ inline PipelineStatus executeScalarModelInputFused(
             const float weight_y = nearest
                 ? 0.0f
                 : geometry.wy[static_cast<std::size_t>(y)];
-            for (int x = 0; x < cols; ++x)
+            int x = 0;
+#if CVH_DETAIL_HAVE_AVX2_KERNEL
+            if constexpr (UseAvx2)
+                x = vector_prefix(source_row0, source_row1, weight_y, y);
+#endif
+            for (; x < cols; ++x)
             {
                 const int source_x0 =
                     geometry.x0[static_cast<std::size_t>(x)];
@@ -155,7 +172,13 @@ inline PipelineStatus executeScalarModelInputFused(
             ? 0.0f
             : geometry.wy[static_cast<std::size_t>(geometry_y)];
 
-        for (int x = 0; x < cols; ++x)
+        int x = 0;
+#if CVH_DETAIL_HAVE_AVX2_KERNEL
+        if constexpr (UseAvx2)
+            if (!padded_y)
+                x = vector_prefix(source_row0, source_row1, weight_y, y);
+#endif
+        for (; x < cols; ++x)
         {
             const bool padded = padded_y ||
                 (letterbox &&

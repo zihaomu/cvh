@@ -63,6 +63,7 @@ enum class PipelineModelInputKernelKind : std::uint8_t
     LinearX2NchwNeonLd3Uaddlp,
     LinearX2NhwcNeonLd3Uaddlp,
     LinearX3NchwNeonTbl3,
+    PackedF32Avx2,
 };
 
 inline const char* pipelineModelInputKernelName(
@@ -80,6 +81,8 @@ inline const char* pipelineModelInputKernelName(
         return "packed-f32-linear-x2-nhwc-neon-ld3-uaddlp";
     case PipelineModelInputKernelKind::LinearX3NchwNeonTbl3:
         return "packed-f32-linear-x3-nchw-neon-tbl3";
+    case PipelineModelInputKernelKind::PackedF32Avx2:
+        return "packed-f32-avx2-gather";
     }
     return "packed-f32-unknown";
 }

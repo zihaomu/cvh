@@ -977,6 +977,22 @@ private:
                         detail::PipelineModelInputKernelKind::Scalar &&
                     group.candidate_route == PipelineRoute::Neon &&
                     detail::neonModelInputRuntimeAllowed();
+#if CVH_DETAIL_HAVE_AVX2_KERNEL
+                if (group.candidate_route == PipelineRoute::Avx2 &&
+                    (mode == cpu::DispatchMode::Auto ||
+                     mode == cpu::DispatchMode::Avx2Only) &&
+                    cpu::avx2_fma_runtime_available())
+                {
+                    status = detail::executePackedModelInputFused<true>(
+                        *impl_, group, *current, *target);
+                    actual_route = PipelineRoute::Avx2;
+                    observed_isa = PipelineRoute::Avx2;
+                    actual_kernel = group.candidate_kernel;
+                    cpu::set_last_dispatch_tag(cpu::DispatchTag::AVX2);
+                    cpu::set_last_kernel_route("map=prepared;load=gather3;tail=scalar");
+                }
+                else
+#endif
                 if (use_neon)
                 {
                     if (group.model_input_kernel ==
@@ -1019,14 +1035,23 @@ private:
                 }
                 else
                 {
-                    status = detail::executeScalarModelInputFused(
+                    status = detail::executePackedModelInputFused(
                         *impl_, group, *current, *target);
                     actual_kernel = detail::pipelineModelInputKernelName(
                         detail::PipelineModelInputKernelKind::Scalar);
                     cpu::set_last_kernel_route("pipeline-scalar");
-                    if (mode == cpu::DispatchMode::NeonOnly ||
+                    if (mode == cpu::DispatchMode::Avx2Only ||
                         (mode == cpu::DispatchMode::Auto &&
-                         group.candidate_route == PipelineRoute::Neon))
+                         group.candidate_route == PipelineRoute::Avx2))
+                    {
+                        used_fallback = true;
+                        fallback_reason = group.candidate_route == PipelineRoute::Avx2
+                            ? "AVX2 runtime capability is unavailable"
+                            : "prepared plan has no AVX2 predicate";
+                    }
+                    else if (mode == cpu::DispatchMode::NeonOnly ||
+                             (mode == cpu::DispatchMode::Auto &&
+                              group.candidate_route == PipelineRoute::Neon))
                     {
                         used_fallback = true;
                         fallback_reason =
