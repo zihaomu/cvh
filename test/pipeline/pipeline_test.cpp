@@ -1237,6 +1237,47 @@ TEST(PipelineDispatchTest, packed_avx2_matches_scalar_on_full_rows_edges_and_tai
     }
 }
 
+TEST(PipelineDispatchTest, letterbox_fill_uses_output_channel_and_u8_rounding)
+{
+    for (int h : {20, 258})
+    {
+        const auto input = makeLinearDispatchInput(128, h);
+        for (auto layout : {cvh::Layout::NCHW, cvh::Layout::NHWC})
+        {
+            const auto descriptor = layout == cvh::Layout::NCHW
+                ? cvh::tensorDesc<float>({1, 3, 65, 64}, layout)
+                : cvh::tensorDesc<float>({1, 65, 64, 3}, layout);
+            const auto plan = cvh::pipe(
+                cvh::imageDesc(128, h, cvh::PixelFormat::BGR8), descriptor)
+                .color(cvh::Color::RGB)
+                .letterbox(64, 65, {0.5f, 114.5f, 254.5f}, cvh::Interpolation::Nearest)
+                .normalize({1.0f, 10.0f, 7.0f}, {3.0f, 7.0f, 11.0f})
+                .layout(layout).prepare();
+            const auto scalar = runLinearDispatch(
+                plan, input, 64, 65, cvh::cpu::DispatchMode::ScalarOnly, layout);
+            const float expected[] = {0.0f, 105.0f / 7.0f, 248.0f / 11.0f};
+            for (auto mode : {cvh::cpu::DispatchMode::Auto, cvh::cpu::DispatchMode::Avx2Only,
+                              cvh::cpu::DispatchMode::NeonOnly})
+            {
+                const auto actual = runLinearDispatch(plan, input, 64, 65, mode, layout);
+                expectSameFloatMatBits(scalar.output, actual.output);
+                const auto* values = reinterpret_cast<const float*>(actual.output.data);
+                for (int i = 0; i < 65 * 64; ++i)
+                {
+                    const int x = i % 64, y = i / 64;
+                    if (h == 20 ? (y >= 25 && y < 40) : (x >= 15 && x < 49))
+                        continue;
+                    for (int c = 0; c < 3; ++c)
+                    {
+                        const int index = layout == cvh::Layout::NCHW ? c * 65 * 64 + i : 3 * i + c;
+                        ASSERT_EQ(values[index], expected[c]);
+                    }
+                }
+            }
+        }
+    }
+}
+
 TEST(PipelineDispatchTest, packed_avx2_letterbox_handles_padding_and_last_source_pixel)
 {
     for (int h : {19, 97})

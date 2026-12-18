@@ -169,6 +169,7 @@ Each step has its own commit and experiment record. The last row links to the hi
 ### P8 geometry and video
 - [G18 真透视三通道采样](cvh-p8-g18.md)
 - [G19 双行 YUV420 解码与双平面接口](cvh-p8-g19.md)
+- [G20 融合预处理的常量补边](cvh-p8-g20.md)
 
 ## Project Reviews
 

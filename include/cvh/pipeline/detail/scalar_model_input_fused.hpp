@@ -7,6 +7,7 @@
 #include "../../core/mat.h"
 #include "../../core/saturate.h"
 
+#include <algorithm>
 #include <cstddef>
 
 namespace cvh {
@@ -149,45 +150,56 @@ inline PipelineStatus executePackedModelInputFused(
         return PipelineStatus();
     }
 
+    const auto& op = geometry.operation.letterbox;
+    float padding[3];
+    for (int c = 0; c < 3; ++c)
+    {
+        const uchar value = saturate_cast<uchar>(op.pad_value[op.pad_count == 1 ? 0 : c]);
+        padding[c] = normalized_lut[c][value];
+    }
+    const bool nchw = layout.operation.layout.target == Layout::NCHW;
     for (int y = 0; y < rows; ++y)
     {
-        const bool padded_y = letterbox &&
-            (y < geometry.transform.pad_top ||
-             y >= geometry.transform.pad_top +
-                      geometry.transform.resized_height);
-        const int geometry_y = letterbox
-            ? y - geometry.transform.pad_top
-            : y;
-        const int source_y0 = padded_y
-            ? 0
-            : geometry.y0[static_cast<std::size_t>(geometry_y)];
+        const int geometry_y = y - geometry.transform.pad_top;
+        if (geometry_y < 0 || geometry_y >= geometry.transform.resized_height)
+        {
+            if (nchw)
+            {
+                for (int c = 0; c < 3; ++c)
+                {
+                    float* row = target_data + (static_cast<std::size_t>(c) * rows + y) * cols;
+                    std::fill_n(row, cols, padding[c]);
+                }
+            }
+            else
+            {
+                float* row = target_data + static_cast<std::size_t>(y) * cols * 3;
+                for (int x = 0; x < cols; ++x, row += 3)
+                    std::copy_n(padding, 3, row);
+            }
+            continue;
+        }
+        const int source_y0 = geometry.y0[static_cast<std::size_t>(geometry_y)];
         const uchar* source_row0 = source.data +
             static_cast<std::size_t>(source_y0) * source.step(0);
-        const int source_y1 = nearest || padded_y
+        const int source_y1 = nearest
             ? source_y0
             : geometry.y1[static_cast<std::size_t>(geometry_y)];
         const uchar* source_row1 = source.data +
             static_cast<std::size_t>(source_y1) * source.step(0);
-        const float weight_y = nearest || padded_y
+        const float weight_y = nearest
             ? 0.0f
             : geometry.wy[static_cast<std::size_t>(geometry_y)];
 
         int x = 0;
 #if CVH_DETAIL_HAVE_AVX2_KERNEL
         if constexpr (UseAvx2)
-            if (!padded_y)
-                x = vector_prefix(source_row0, source_row1, weight_y, y);
+            x = vector_prefix(source_row0, source_row1, weight_y, y);
 #endif
         for (; x < cols; ++x)
         {
-            const bool padded = padded_y ||
-                (letterbox &&
-                 (x < geometry.transform.pad_left ||
-                  x >= geometry.transform.pad_left +
-                           geometry.transform.resized_width));
-            const int geometry_x = letterbox
-                ? x - geometry.transform.pad_left
-                : x;
+            const int geometry_x = x - geometry.transform.pad_left;
+            const bool padded = geometry_x < 0 || geometry_x >= geometry.transform.resized_width;
             const int source_x0 = padded
                 ? 0
                 : geometry.x0[static_cast<std::size_t>(geometry_x)];
@@ -204,17 +216,7 @@ inline PipelineStatus executePackedModelInputFused(
                     ? 2 - channel
                     : channel;
                 uchar resized_value = 0;
-                if (padded)
-                {
-                    const PipelineLetterboxOperation& operation =
-                        geometry.operation.letterbox;
-                    const int pad_parameter =
-                        operation.pad_count == 1 ? 0 : channel;
-                    resized_value = saturate_cast<uchar>(
-                        operation.pad_value[
-                            static_cast<std::size_t>(pad_parameter)]);
-                }
-                else
+                if (!padded)
                 {
                     resized_value = source_row0[
                         source_x0 * 3 + source_channel];
@@ -238,8 +240,8 @@ inline PipelineStatus executePackedModelInputFused(
                     }
                 }
 
-                const float normalized =
-                    normalized_lut[channel][resized_value];
+                const float normalized = padded ? padding[channel]
+                                                : normalized_lut[channel][resized_value];
                 const std::size_t output_index =
                     layout.operation.layout.target == Layout::NCHW
                     ? (static_cast<std::size_t>(channel) * rows + y) *

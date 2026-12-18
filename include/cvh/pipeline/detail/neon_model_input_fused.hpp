@@ -8,6 +8,7 @@
 #include "../../core/mat.h"
 #include "../../core/saturate.h"
 
+#include <algorithm>
 #include <cstddef>
 
 namespace cvh {
@@ -293,25 +294,26 @@ inline PipelineStatus executeNeonModelInputFused(
         normalize.operation.normalize;
     float* target_data = reinterpret_cast<float*>(target.data);
 
-    const auto store_pad = [&](int y, int x) {
-        const PipelineLetterboxOperation& operation =
-            geometry.operation.letterbox;
-        for (int channel = 0; channel < 3; ++channel)
+    // Padding has the same U8 quantization and normalization for every
+    // pixel of an output channel, including when the source is BGR.
+    float padding[3] = {};
+    if (letterbox)
+    {
+        const auto& op = geometry.operation.letterbox;
+        for (int c = 0; c < 3; ++c)
         {
-            const int pad_parameter =
-                operation.pad_count == 1 ? 0 : channel;
-            const uchar pad_value = saturate_cast<uchar>(
-                operation.pad_value[
-                    static_cast<std::size_t>(pad_parameter)]);
-            const int normalize_parameter =
-                parameters.count == 1 ? 0 : channel;
-            target_data[
-                (static_cast<std::size_t>(channel) * rows + y) * cols + x] =
-                (static_cast<float>(pad_value) -
-                 parameters.mean[
-                     static_cast<std::size_t>(normalize_parameter)]) /
-                parameters.stddev[
-                    static_cast<std::size_t>(normalize_parameter)];
+            const int p = parameters.count == 1 ? 0 : c;
+            const uchar value = saturate_cast<uchar>(op.pad_value[op.pad_count == 1 ? 0 : c]);
+            padding[c] = (static_cast<float>(value) - parameters.mean[p]) / parameters.stddev[p];
+        }
+    }
+    const auto fill_pad = [&](int y, int begin, int end) {
+        if (begin == end)
+            return;
+        for (int c = 0; c < 3; ++c)
+        {
+            float* output = target_data + (static_cast<std::size_t>(c) * rows + y) * cols;
+            std::fill(output + begin, output + end, padding[c]);
         }
     };
 
@@ -321,16 +323,10 @@ inline PipelineStatus executeNeonModelInputFused(
             y < pad_top || y >= pad_top + content_height;
         if (padded_y)
         {
-            for (int x = 0; x < cols; ++x)
-            {
-                store_pad(y, x);
-            }
+            fill_pad(y, 0, cols);
             continue;
         }
-        for (int x = 0; x < pad_left; ++x)
-        {
-            store_pad(y, x);
-        }
+        fill_pad(y, 0, pad_left);
 
         const int geometry_y = y - pad_top;
         const int source_y =
@@ -406,12 +402,7 @@ inline PipelineStatus executeNeonModelInputFused(
                 target_data[output_index] = value;
             }
         }
-        for (int output_x = pad_left + content_width;
-             output_x < cols;
-             ++output_x)
-        {
-            store_pad(y, output_x);
-        }
+        fill_pad(y, pad_left + content_width, cols);
     }
     return PipelineStatus();
 }
