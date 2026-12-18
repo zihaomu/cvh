@@ -31,6 +31,16 @@ class PairedTiming(unittest.TestCase):
             with self.assertRaises(ValueError):
                 paired.select(core, groups)
 
+    def test_g17_repeat_regressions(self):
+        core = paired.select(paired.inventory("core_mat"), ["g17_core_mat"])
+        self.assertEqual(len(core), 5)
+        self.assertEqual(sum("|MAT_CREATE|reuse_same_shape|" in k for k in core), 3)
+        self.assertEqual(sum("|IN_RANGE|mat_bounds|" in k for k in core), 1)
+        self.assertEqual(sum("|GEMM|fp32_pack_b_only_square_128|" in k for k in core), 1)
+        self.assertEqual(paired.select(paired.inventory("imgproc"), ["g17_imgproc"]), {
+            "imgproc|imgproc|PYR_UP|PRECOMPUTE_GAUSSIAN5_U8C1|CV_8U|1|continuous|640x480|precompute"
+        })
+
     def test_layout_is_separate_from_release_inventory(self):
         rows = paired.inventory("layout")
         self.assertEqual(len(rows), 18)

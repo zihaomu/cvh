@@ -63,3 +63,9 @@ residual_core_mat,core_mat,core,REDUCE,axis_0_sum_f64_threads_1,CV_32F,1,continu
 residual_core_mat,core_mat,core,REDUCE,axis_0_sum_f64_threads_1,CV_32F,1,continuous,640x480C1,reuse
 residual_core_mat,core_mat,core,REPEAT,2x2,CV_8U,1,continuous,32x32C1,reuse
 residual_imgproc,imgproc,imgproc,MOMENTS,S32_POINTS,CV_32S,2,vector,4096 points,reuse
+g17_core_mat,core_mat,core,MAT_CREATE,reuse_same_shape,CV_8U,1,none,640x480C1,reuse
+g17_core_mat,core_mat,core,IN_RANGE,mat_bounds,CV_8U,1,continuous,640x480C1,reuse
+g17_core_mat,core_mat,core,MAT_CREATE,reuse_same_shape,CV_8U,1,none,1920x1080C1,reuse
+g17_core_mat,core_mat,core,MAT_CREATE,reuse_same_shape,CV_32F,1,none,1920x1080C1,reuse
+g17_core_mat,core_mat,core,GEMM,fp32_pack_b_only_square_128,CV_32F,1,continuous,128x128C1,precompute
+g17_imgproc,imgproc,imgproc,PYR_UP,PRECOMPUTE_GAUSSIAN5_U8C1,CV_8U,1,continuous,640x480,precompute

@@ -187,6 +187,15 @@ jobs:
             --baseline "$a" --current "$b" --output build-controls/residual-core
           python3 -B benchmark/internal/paired.py --suite imgproc --groups residual_imgproc \
             --baseline "$ia" --current "$ib" --output build-controls/residual-imgproc
+          for suite in core_mat imgproc; do
+            base="$a"
+            current="$b"
+            if [[ "$suite" == imgproc ]]; then base="$ia"; current="$ib"; fi
+            python3 -B benchmark/internal/paired.py --suite "$suite" --groups "g17_$suite" \
+              --baseline "$current" --current "$current" --output "build-controls/g17-$suite-self"
+            python3 -B benchmark/internal/paired.py --suite "$suite" --groups "g17_$suite" \
+              --baseline "$base" --current "$current" --output "build-controls/g17-$suite"
+          done
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -197,7 +206,7 @@ jobs:
         if: always()
         run: |
           echo '### Paired controls (diagnostic only)' >> "$GITHUB_STEP_SUMMARY"
-          for f in build-controls/{layout,self,compare,residual-core,residual-imgproc}/meta.json; do
+          for f in build-controls/{layout,self,compare,residual-core,residual-imgproc,g17-core_mat-self,g17-core_mat,g17-imgproc-self,g17-imgproc}/meta.json; do
             if [[ ! -s "$f" ]]; then echo "Collection incomplete at $f" >> "$GITHUB_STEP_SUMMARY"; exit 2; fi
             jq -er 'select(.collection == "complete") | "\(.cases) cases, \(.rounds) pairs, \(.over) over 8%, \(.invalid) invalid, \(.checksum_changes) checksum changes."' "$f" >> "$GITHUB_STEP_SUMMARY"
           done
