@@ -3,6 +3,7 @@
 
 #include "fastpath_common.hpp"
 #include "cvtcolor_yuv_ui.hpp"
+#include "cvtcolor_yuv420_avx2.hpp"
 
 namespace cvh
 {
@@ -33,6 +34,12 @@ inline void cvtcolor_yuv420sp_to_3ch_u8(const uchar* src_data,
                                  bool nv21_layout,
                                  bool rgb_order)
 {
+#if CVH_DETAIL_HAVE_AVX2_KERNEL
+    if (yuv420_avx2::try_decode<false>(
+            src_data, src_step, src_data + static_cast<size_t>(rows) * src_step, src_step,
+            dst_data, dst_step, rows, cols, nv21_layout, rgb_order))
+        return;
+#endif
 #if CVH_DETAIL_HAVE_OPENCV_UI && CV_SSE2
     const bool use_ui = yuv_ui::enabled(cols);
     if (use_ui)
@@ -215,6 +222,12 @@ inline void cvtcolor_yuv420p_to_3ch_u8(const uchar* src_data,
                                 bool yv12_layout,
                                 bool rgb_order)
 {
+#if CVH_DETAIL_HAVE_AVX2_KERNEL
+    if (yuv420_avx2::try_decode<true>(
+            src_data, src_step, src_data + static_cast<size_t>(rows) * src_step, src_step,
+            dst_data, dst_step, rows, cols, yv12_layout, rgb_order))
+        return;
+#endif
     const int uv_size = rows * cols / 4;
     const int u_plane_offset = yv12_layout ? uv_size : 0;
     const int v_plane_offset = yv12_layout ? 0 : uv_size;

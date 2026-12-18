@@ -1,4 +1,5 @@
 #include "test/imgproc/support/pyramid_color_test_utils.hpp"
+#include "test/support/dispatch_mode_guard.hpp"
 
 TEST(CvtColorTwoPlaneTest, two_plane_matches_existing_packed_nv12_and_nv21)
 {
@@ -60,5 +61,60 @@ TEST(CvtColorTwoPlaneTest, two_plane_matches_existing_packed_nv12_and_nv21)
                 actual.data,
                 actual.total() * actual.elemSize()),
             0);
+    }
+}
+
+TEST(CvtColorTwoPlaneTest, independent_steps_dispatch_and_alias_match_scalar)
+{
+    const int rows = 18;
+    for (int cols : {2, 14, 16, 18, 30, 32, 34, 64, 66, 642})
+    {
+        Mat luma({rows + 1, cols + 7}, CV_8UC1);
+        Mat chroma({rows / 2 + 2, cols / 2 + 9}, CV_8UC2);
+        Mat y = luma(Range(1, rows + 1), Range(1, cols + 1));
+        Mat uv = chroma(Range(1, rows / 2 + 1), Range(1, cols / 2 + 1));
+        for (int i = 0; i < rows; ++i)
+            for (int j = 0; j < cols; ++j)
+                y.at<uchar>(i, j) = static_cast<uchar>(i * 43 + j * 17);
+        for (int i = 0; i < rows / 2; ++i)
+            for (int j = 0; j < cols / 2; ++j)
+            {
+                uv.at<uchar>(i, j, 0) = static_cast<uchar>(i * 83 + j * 67);
+                uv.at<uchar>(i, j, 1) = static_cast<uchar>(255 - i * 11 - j * 13);
+            }
+        for (int code : {COLOR_YUV2BGR_NV12, COLOR_YUV2RGB_NV12,
+                         COLOR_YUV2BGR_NV21, COLOR_YUV2RGB_NV21})
+        {
+            Mat expected;
+            {
+                cvh::test::DispatchModeGuard guard(cpu::DispatchMode::ScalarOnly);
+                cvtColorTwoPlane(y, uv, expected, code);
+                ASSERT_EQ(cpu::last_dispatch_tag(), cpu::DispatchTag::Scalar);
+            }
+            for (auto mode : {cpu::DispatchMode::Auto, cpu::DispatchMode::NeonOnly,
+                              cpu::DispatchMode::OpenCVUIOnly, cpu::DispatchMode::Avx2Only})
+            {
+                cvh::test::DispatchModeGuard guard(mode);
+                Mat actual;
+                cvtColorTwoPlane(y, uv, actual, code);
+                auto tag = cpu::DispatchTag::Scalar;
+                if (cols >= 16 && cpu::neon_runtime_available() &&
+                    (mode == cpu::DispatchMode::Auto || mode == cpu::DispatchMode::NeonOnly))
+                    tag = cpu::DispatchTag::NEON;
+                else if (cols >= 16 && cpu::avx2_fma_runtime_available() &&
+                         (mode == cpu::DispatchMode::Auto || mode == cpu::DispatchMode::Avx2Only))
+                    tag = cpu::DispatchTag::AVX2;
+                else if (detail::yuv_ui::enabled(cols))
+                    tag = cpu::DispatchTag::OpenCVUI;
+                EXPECT_EQ(cpu::last_dispatch_tag(), tag);
+                ASSERT_EQ(std::memcmp(expected.data, actual.data, expected.total() * 3), 0);
+            }
+            Mat alias_y = y.clone();
+            cvtColorTwoPlane(alias_y, uv, alias_y, code);
+            ASSERT_EQ(std::memcmp(expected.data, alias_y.data, expected.total() * 3), 0);
+            Mat alias_uv = uv.clone();
+            cvtColorTwoPlane(y, alias_uv, alias_uv, code);
+            ASSERT_EQ(std::memcmp(expected.data, alias_uv.data, expected.total() * 3), 0);
+        }
     }
 }

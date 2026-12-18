@@ -194,8 +194,10 @@ TEST(CvtColorDispatchInternalTest,
             cpu::last_dispatch_tag(),
             cpu::neon_runtime_available()
                 ? cpu::DispatchTag::NEON
-                : (decode_code != COLOR_YUV2BGR_YUY2 && detail::yuv_ui::enabled(34)
-                  ? cpu::DispatchTag::OpenCVUI : cpu::DispatchTag::Scalar));
+                : decode_code == COLOR_YUV2BGR_YUY2 ? cpu::DispatchTag::Scalar
+                : cpu::avx2_fma_runtime_available() ? cpu::DispatchTag::AVX2
+                : detail::yuv_ui::enabled(34) ? cpu::DispatchTag::OpenCVUI
+                                              : cpu::DispatchTag::Scalar);
         if (cpu::neon_runtime_available())
         {
             EXPECT_NE(
@@ -323,8 +325,12 @@ TEST(CvtColorDispatchInternalTest, yuv_decode_ui_plane_offsets_channel_order_and
                 cpu::set_dispatch_mode(mode);
                 Mat actual;
                 cvtColor(src, actual, code);
-                EXPECT_EQ(cpu::last_dispatch_tag(), detail::yuv_ui::enabled(width)
-                          ? cpu::DispatchTag::OpenCVUI : cpu::DispatchTag::Scalar);
+                const bool avx2 = !packed && width >= 16 && cpu::avx2_fma_runtime_available() &&
+                                  mode == cpu::DispatchMode::Avx2Only;
+                EXPECT_EQ(cpu::last_dispatch_tag(),
+                          avx2 ? cpu::DispatchTag::AVX2
+                               : detail::yuv_ui::enabled(width) ? cpu::DispatchTag::OpenCVUI
+                                                               : cpu::DispatchTag::Scalar);
                 expect_u8_mat_equal(ref, actual);
             }
         }

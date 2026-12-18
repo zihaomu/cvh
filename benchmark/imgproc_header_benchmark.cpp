@@ -1472,8 +1472,8 @@ void append_shape_rows(const Args& args, const ShapeCase& shape, std::vector<Res
                 y_cols,
                 logical_bytes(y) + logical_bytes(uv) + logical_bytes(dst),
                 result);
-            row.dispatch_path = "scalar_baseline";
-            row.note = "Separate Y and UV planes; input dimensions rounded down to even";
+            row.dispatch_path = cvh::cpu::dispatch_tag_name(cvh::cpu::last_dispatch_tag());
+            row.note = std::string("layout=separate_y_uv;") + cvh::cpu::last_kernel_route();
             rows.push_back(row);
         }
     }
