@@ -164,6 +164,12 @@ def write_internal(args: argparse.Namespace, summary: dict) -> None:
             f"- Exact failures / timed pairs (diagnostic): `{exact['failures']} / {exact['compared']}`",
             f"- Geomean speedup: `{summary['geomean_speedup']:.4f}`",
         ]
+        if args.suite == "imgproc":
+            lines.extend([
+                "",
+                "The GAUSSIANBLUR matrix cases with historical `3x3_*` keys execute "
+                "a 5×5 Gaussian kernel. The CSV keys are preserved for comparison.",
+            ])
         if validation["errors"]:
             lines.extend(["", "## Invalid Evidence", ""])
             lines.extend(f"- {error}" for error in validation["errors"])

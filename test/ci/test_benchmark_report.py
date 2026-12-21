@@ -55,6 +55,15 @@ class InternalReport(unittest.TestCase):
             self.assertIn(f"Gate exit code: `{code}`", self.args.output_md.read_text())
         return result
 
+    def test_gaussian_display_retains_historical_key(self):
+        self.args.suite = "imgproc"
+        row = dict(ROW, suite="imgproc", module="imgproc", op="GAUSSIANBLUR",
+                   variant="3x3_U8C3", channels="3", shape="640x480", layout="continuous")
+        result = self.compare(1, [row], [dict(row, median_ms="1.1")])
+        self.assertIn("5×5 Gaussian", self.args.output_md.read_text())
+        self.assertIn("variant=3x3_U8C3", result["top_regressions"][0]["case"])
+        self.assertEqual(result["exact"]["failures"], 1)
+
     def test_threshold_and_exact_replay(self):
         for a, b, old, exact in [
             ("1", "1.0799", 0, 0), ("1", "1.0800", 1, 0), ("1", "1.0801", 1, 1),

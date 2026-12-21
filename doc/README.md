@@ -177,6 +177,9 @@ Each step has its own commit and experiment record. The last row links to the hi
 - [G22a Linux 滤波重复超限专项](cvh-p8-g22a.md)
 - [G22 双平台实测、剩余回退和后续顺序](cvh-p8-g22.md)
 
+### P8 filters and input
+- [G23 高斯核尺寸与滤波历史对照](cvh-p8-g23.md)
+
 ## Project Reviews
 
 - [2026-12-14 · cvh v0.1 project review](cvh-v0.1-project-review-2026-12-14.md)
