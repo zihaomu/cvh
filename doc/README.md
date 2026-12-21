@@ -185,6 +185,7 @@ Each step has its own commit and experiment record. The last row links to the hi
 - [G27 透视变换的四列投影与三通道采样](cvh-p8-g27.md)
 - [G28 YUY2 与 UYVY 的 x86 解码](cvh-p8-g28.md)
 - [G23b 5×5 U8 高斯的 AVX2 行处理](cvh-p8-g23b.md)
+- [G23c 平方盒式滤波的三行缓存](cvh-p8-g23c.md)
 
 ## Project Reviews
 

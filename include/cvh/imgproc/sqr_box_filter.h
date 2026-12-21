@@ -2,9 +2,12 @@
 #define CVH_IMGPROC_SQR_BOX_FILTER_H
 
 #include "../core/basic_op.h"
+#include "../core/detail/dispatch_control.h"
+#include "../detail/config.h"
 #include "box_filter.h"
 #include "detail/common.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <vector>
 
@@ -50,6 +53,59 @@ inline void write_value(Mat& dst,
     }
 }
 
+#if CVH_ENABLE_OPTIMIZATION
+// For a centered 3x3 window, 9 * 255^2 fits in a signed 32-bit sum.
+// Only three expanded rows are live, including repeated border rows.
+inline bool squared_box_3x3_u8_f64(const Mat& src, Mat& dst, bool normalize, int border_type)
+{
+    const int rows = src.size[0], cols = src.size[1];
+    dst.create(src.shape(), CV_64FC1);
+    const auto in = reinterpret_cast<std::uintptr_t>(src.data);
+    const auto out = reinterpret_cast<std::uintptr_t>(dst.data);
+    if (in < out + (rows - 1) * dst.step(0) + cols * sizeof(double) &&
+        out < in + (rows - 1) * src.step(0) + cols)
+        return false;  // The full-buffer path reads all input before writing.
+
+    const int left = detail::border_interpolate(-1, cols, border_type);
+    const int right = detail::border_interpolate(cols, cols, border_type);
+    const double scale = normalize ? 1.0 / 9.0 : 1.0;
+    std::vector<int> ring(static_cast<std::size_t>(cols) * 3);
+    int* a = ring.data();
+    int* b = a + cols;
+    int* c = b + cols;
+    const auto horizontal = [&](int y, int* sums) {
+        const int row = detail::border_interpolate(y, rows, border_type);
+        if (row < 0)
+        {
+            std::fill_n(sums, cols, 0);
+            return;
+        }
+        const uchar* input = src.data + static_cast<std::size_t>(row) * src.step(0);
+        const auto square = [&](int x) { return input[x] * input[x]; };
+        sums[0] = (left < 0 ? 0 : square(left)) + square(0) + square(1);
+        for (int x = 1; x < cols - 1; ++x)
+            sums[x] = square(x - 1) + square(x) + square(x + 1);
+        sums[cols - 1] = square(cols - 2) + square(cols - 1) + (right < 0 ? 0 : square(right));
+    };
+    horizontal(-1, a);
+    horizontal(0, b);
+    for (int y = 0; y < rows; ++y)
+    {
+        horizontal(y + 1, c);
+        auto* result = reinterpret_cast<double*>(dst.data + static_cast<std::size_t>(y) * dst.step(0));
+        for (int x = 0; x < cols; ++x)
+            result[x] = static_cast<double>(a[x] + b[x] + c[x]) * scale;
+        int* recycled = a;
+        a = b;
+        b = c;
+        c = recycled;
+    }
+    cpu::set_last_dispatch_tag(cpu::DispatchTag::Scalar);
+    cpu::set_last_kernel_route("squared_box_3x3_ring_s32");
+    return true;
+}
+#endif
+
 inline bool squared_box_u8_wide(const Mat& src,
                                 Mat& dst,
                                 int output_depth,
@@ -66,6 +122,15 @@ inline bool squared_box_u8_wide(const Mat& src,
     const int rows = src.size.p[0];
     const int cols = src.size.p[1];
     const int channels = src.channels();
+#if CVH_ENABLE_OPTIMIZATION
+    if (channels == 1 && output_depth == CV_64F && cols >= 2 &&
+        ksize.width == 3 && ksize.height == 3 && anchor.x == 1 && anchor.y == 1 &&
+        cpu::dispatch_mode() == cpu::DispatchMode::Auto &&
+        squared_box_3x3_u8_f64(src, dst, normalize, border_type))
+        return true;
+#endif
+    cpu::set_last_dispatch_tag(cpu::DispatchTag::Scalar);
+    cpu::set_last_kernel_route("sliding_wide_sum");
     const int row_elements = cols * channels;
     const int right = ksize.width - anchor.x - 1;
     const int bottom = ksize.height - anchor.y - 1;

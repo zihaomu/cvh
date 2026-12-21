@@ -1853,9 +1853,10 @@ void append_shape_rows(const Args& args, const ShapeCase& shape, std::vector<Res
             shape.cols,
             gray_bytes + logical_bytes(dst),
             result);
-        row.dispatch_path = "sliding_wide_sum";
-        row.note =
-            "square_u8;horizontal_vertical_rolling_sum;accumulator=s64";
+        row.dispatch_path = cvh::cpu::last_kernel_route();
+        row.note = row.dispatch_path == "squared_box_3x3_ring_s32"
+            ? "square_u8;rows=3;accumulator=s32"
+            : "square_u8;horizontal_vertical_rolling_sum;accumulator=s64";
         rows.push_back(std::move(row));
     }
 
