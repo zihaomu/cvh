@@ -8,6 +8,18 @@ a short-call diagnostic.
 
 ## Current Snapshot
 
+[2026-12-21 P8 filters and input](2026-12-21-p8-filters/README.md)
+compares 256c6f0 with 3e5687b. It includes the first build 3e6ab23,
+two historical controls, separate comparisons for filtering and YUV,
+the M5 layout experiment and the outstanding performance checks.
+
+| Host | Product Auto | Raw data | Configuration |
+| --- | --- | --- | --- |
+| Apple M5 | [English report](2026-12-21-p8-filters-apple-m5-opencv-upstream-performance.en.md) | [CSV](2026-12-21-p8-filters-apple-m5-opencv-upstream-performance.csv) | [Metadata](2026-12-21-p8-filters-apple-m5-opencv-upstream-performance.meta.json) |
+| Linux Intel Xeon Platinum 8573C | [English report](2026-12-21-p8-filters-linux-x86-64-opencv-upstream-performance.en.md) | [CSV](2026-12-21-p8-filters-linux-x86-64-opencv-upstream-performance.csv) | [Metadata](2026-12-21-p8-filters-linux-x86-64-opencv-upstream-performance.meta.json) |
+
+## Previous geometry and video measurements
+
 [2026-12-18 P8 geometry, video and preprocessing](2026-12-18-p8-video/README.md)
 compares 12a6998 with aca6f66. It includes the two-plane and packed YUV results,
 PF6 padding, pyrUp index generation, the isolated M5 Pipeline repeat and

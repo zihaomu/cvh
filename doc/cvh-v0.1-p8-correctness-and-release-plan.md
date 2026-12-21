@@ -1,14 +1,18 @@
 # cvh P8 工作计划：修复兼容性问题并交付 v0.1.0
 
-更新于 2026-12-18 · [五项优化](#14-五项性能优化)已启动。G6 双平台性能未达标，暂不发布
+更新于 2026-12-21 · [第 16 节](#16-滤波复核pf3-与图像输入热点)已完成双平台复核。性能未达标，暂不发布。
 
-**本轮结论**　`6117e29` 的[三平台 CI](https://github.com/zihaomu/cvh/actions/runs/50036692371)六个作业通过。
+**本轮结论**　`3e5687b` 的[三平台 CI](https://github.com/zihaomu/cvh/actions/runs/50754686053)通过。
+[G29](cvh-p8-g29.md) 与[原始数据](../benchmark/opencv_compare/results/2026-12-21-p8-filters/README.md)记录了三版实测。内部原判在 M5、Intel Xeon Platinum 8573C 上分别有 751 和 108 对超限。
+两机 Pipeline 分别通过 2/12、10/12。保留原有门槛。
+
+**G6 结论**　`6117e29` 的[三平台 CI](https://github.com/zihaomu/cvh/actions/runs/50036692371)六个作业通过。
 [双平台报告](../benchmark/opencv_compare/results/2026-12-17-p8-followup/README.md)保留原有逐轮 8% 限制。
 M5 有 451/5,520 对超限，另有两对无效，EPYC 9V45 有 249/5,520 对超限。
 [综合验收](cvh-p8-g6.md)记录接入、校验和、剩余回退与发布判定。
 [设计评审](cvh-v0.1-p8-performance-gate-design.md)与第 12 节记录规则和历史回放，第 13 节列出各步证据。
 
-**上轮候选**　`742cfe4` 的[三平台 CI](https://github.com/zihaomu/cvh/actions/runs/49505834569)、
+**历史候选**　`742cfe4` 的[三平台 CI](https://github.com/zihaomu/cvh/actions/runs/49505834569)、
 上游差分和三种接入方式通过。[双平台报告](../benchmark/opencv_compare/results/2026-12-15-p8-arm64/README.md)
 记录了两次平方和回退及修复。正式三轮中，M5 与 Xeon 的目标归约、掩码复制、NaN 替换和轮廓均达标。
 全量性能门槛仍未通过。第 11 节列出 Linux 的 reshape、M5 的 findNonZero 和创建回退。
@@ -591,13 +595,13 @@ G2b1 [Linux 双机复验](https://github.com/zihaomu/cvh/actions/runs/5001964410
 | 步骤 | 状态 | 验收依据 |
 | --- | --- | --- |
 | [G23](cvh-p8-g23.md) 滤波历史复核 | EPYC 9V74 复现四项，Xeon 8370C 复现 C3 | 使用原基线复测完整程序，保留历史键并标明真实核尺寸 |
-| [G24](cvh-p8-g24.md) PF3 | 实现完成，待双平台复核 | RGB8 线性缩放、NCHW、逐位校验、分派与零分配 |
-| [G25](cvh-p8-g25.md) Canny | 实现完成，待双平台复核 | L1、梯度方向、边界、滞后跟踪及上游差分 |
-| [G26](cvh-p8-g26.md) matchTemplate | 实现完成，待双平台复核 | U8 CCORR、步长、尾部和数值合同 |
-| [G27](cvh-p8-g27.md) 透视变换 | 实现完成，待双平台复核 | U8 C3 投影采样、边界及舍入，双平台对照 |
-| [G28](cvh-p8-g28.md) YUY2 | 实现完成，待双平台复核 | 交织 4:2:2 解码、步长与尾部、真实 ISA |
-| [G23b](cvh-p8-g23b.md) 高斯滤波 | 实现完成，待双平台复核 | 5×5 U8 C1、C3、C4，步长、边界、等值及实际分派 |
-| [G23c](cvh-p8-g23c.md) 平方盒式滤波 | 实现完成，待双平台复核 | 3×3 U8 C1 转 F64，归一化、边界、别名和校验和 |
-| [G29a](cvh-p8-g29a.md) 高斯 ROI 分派断言 | 本地通过，待远程复核 | 核对父图像扩展、隔离 ROI 及向量阈值，保留逐字节比较 |
-| [G29b](cvh-p8-g29b.md) AVX2 双平面复核 | 实现完成，待双平台复核 | 两台 Linux 的 NV12、NV21 六组各 6/6 超限，复查 YUY2 及 I420 |
-| G29 双平台复核 | 实施中 | 校验和、上游、CI、内部逐轮与 Pipeline 稳定性 |
+| [G24](cvh-p8-g24.md) PF3 | 双平台已测，M5 流式波动未通过 | RGB8 线性缩放、NCHW、逐位校验、分派与零分配 |
+| [G25](cvh-p8-g25.md) Canny | 双平台验证通过 | L1、梯度方向、边界、滞后跟踪及上游差分 |
+| [G26](cvh-p8-g26.md) matchTemplate | Linux AVX2 已测，M5 保留原路径 | U8 CCORR、步长、尾部和数值合同 |
+| [G27](cvh-p8-g27.md) 透视变换 | Linux 提速，M5 待复核 | U8 C3 投影采样、边界及舍入，双平台对照 |
+| [G28](cvh-p8-g28.md) YUY2 | 交织解码提速，双平面问题由 G29b 修复 | 交织 4:2:2 解码、步长与尾部、真实 ISA |
+| [G23b](cvh-p8-g23b.md) 高斯滤波 | 两机直接对照均通过 | 5×5 U8 C1、C3、C4，步长、边界、等值及实际分派 |
+| [G23c](cvh-p8-g23c.md) 平方盒式滤波 | 双平台目标耗时下降 | 3×3 U8 C1 转 F64，归一化、边界、别名和校验和 |
+| [G29a](cvh-p8-g29a.md) 高斯 ROI 分派断言 | 修正后六个 CI 作业全部通过 | 核对父图像扩展、隔离 ROI 及向量阈值，保留逐字节比较 |
+| [G29b](cvh-p8-g29b.md) AVX2 双平面复核 | 两机 72 对及最终 36 对均未超限 | 两台 Linux 的 NV12、NV21 六组各 6/6 超限，复查 YUY2 及 I420 |
+| [G29](cvh-p8-g29.md) 双平台复核 | 复核完成，正确性通过，性能未达标 | 校验和、上游、CI、内部逐轮与 Pipeline 稳定性 |

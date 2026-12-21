@@ -6,6 +6,9 @@ binary dependency of the normal cvh package.
 
 ## Getting started and release
 
+- [P8 filters and input](../benchmark/opencv_compare/results/2026-12-21-p8-filters/README.md)
+  covers 3e5687b on Apple M5 and Intel Xeon Platinum 8573C. The [G29 review](cvh-p8-g29.md)
+  explains the remaining regressions and Pipeline stability results.
 - [P8 geometry, video and preprocessing](../benchmark/opencv_compare/results/2026-12-18-p8-video/README.md)
   covers aca6f66 on Apple M5 and EPYC 9V74 with independent timing controls.
 - [P8 operator and Pipeline measurements](../benchmark/opencv_compare/results/2026-12-18-p8-five/README.md)
@@ -178,6 +181,7 @@ Each step has its own commit and experiment record. The last row links to the hi
 - [G22 双平台实测、剩余回退和后续顺序](cvh-p8-g22.md)
 
 ### P8 filters and input
+
 - [G23 高斯核尺寸与滤波历史对照](cvh-p8-g23.md)
 - [G24 按通道处理线性缩小与相邻像素载入](cvh-p8-g24.md)
 - [G25 Canny 方向比较与弱边跟踪](cvh-p8-g25.md)
@@ -188,6 +192,7 @@ Each step has its own commit and experiment record. The last row links to the hi
 - [G23c 平方盒式滤波的三行缓存](cvh-p8-g23c.md)
 - [G29a 高斯 ROI 分派断言复核](cvh-p8-g29a.md)
 - [G29b AVX2 双行 4:2:0 颜色转换](cvh-p8-g29b.md)
+- [G29 双平台复核和剩余性能问题](cvh-p8-g29.md)
 
 ## Project Reviews
 

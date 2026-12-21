@@ -14,16 +14,16 @@ affiliated with or endorsed by the OpenCV project.
 
 Repository: [github.com/zihaomu/cvh](https://github.com/zihaomu/cvh)
 
-> **Latest performance report:** [Apple M5 vs OpenCV, P8 geometry and YUV · 2026-12-18](benchmark/opencv_compare/results/2026-12-18-p8-video-apple-m5-opencv-upstream-performance.en.md)
+> **Latest performance report:** [Apple M5 vs OpenCV, P8 filters and input · 2026-12-21](benchmark/opencv_compare/results/2026-12-21-p8-filters-apple-m5-opencv-upstream-performance.en.md)
 >
-> [Linux x86-64 vs OpenCV](benchmark/opencv_compare/results/2026-12-18-p8-video-linux-x86-64-opencv-upstream-performance.en.md) · [Two-platform review](benchmark/opencv_compare/results/2026-12-18-p8-video/README.md) · [Result archive](benchmark/opencv_compare/results/README.md)
+> [Linux x86-64 vs OpenCV](benchmark/opencv_compare/results/2026-12-21-p8-filters-linux-x86-64-opencv-upstream-performance.en.md) · [Two-platform review](benchmark/opencv_compare/results/2026-12-21-p8-filters/README.md) · [Result archive](benchmark/opencv_compare/results/README.md)
 >
 > Across 369 supported single-threaded Auto cases, the geometric mean of
-> OpenCV time divided by cvh time was 0.8941 on Apple M5 and 0.7694 on
-> AMD EPYC 9V74. Against 12a6998, both hosts cut 1080p U8 C3 perspective
-> warp time by about 45%. The internal and Pipeline gates remain blocked.
+> OpenCV time divided by cvh time was 0.9130 on Apple M5 and 0.8783 on
+> Intel Xeon Platinum 8573C. Against 256c6f0, 1080p Canny time fell by 79% on M5 and
+> 91% on Linux. Internal timing and Pipeline checks remain open.
 >
-> [Previous P8 operator and Pipeline results](benchmark/opencv_compare/results/2026-12-18-p8-five/README.md) · [Internal timing controls](benchmark/opencv_compare/results/2026-12-17-p8-gate/README.md)
+> [Previous geometry and video results](benchmark/opencv_compare/results/2026-12-18-p8-video/README.md) · [Previous operator and Pipeline results](benchmark/opencv_compare/results/2026-12-18-p8-five/README.md) · [Internal timing controls](benchmark/opencv_compare/results/2026-12-17-p8-gate/README.md)
 >
 > [Previous ARM64 row reductions](benchmark/opencv_compare/results/2026-12-15-p8-arm64/README.md)
 >
