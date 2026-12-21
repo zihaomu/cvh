@@ -329,6 +329,8 @@ std::vector<Phase1BenchmarkResult> run_phase1_benchmarks(
                 ? "public_header_baseline"
                 : cvh::cpu::dispatch_tag_name(cvh_dispatch_tag);
         result.kernel_route = cvh::cpu::last_kernel_route();
+        if (spec.id == Phase1OpId::ApplyColorMap)
+            result.algorithm_path = result.kernel_route;
         if (result.kernel_route.empty() || result.kernel_route == "unknown")
         {
             result.kernel_route = result.dispatch_path;

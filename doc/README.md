@@ -194,6 +194,9 @@ Each step has its own commit and experiment record. The last row links to the hi
 - [G29b AVX2 双行 4:2:0 颜色转换](cvh-p8-g29b.md)
 - [G29 双平台复核和剩余性能问题](cvh-p8-g29.md)
 
+### P8 pixel operations and stability
+- [G30 内置色表查表转换](cvh-p8-g30.md)
+
 ## Project Reviews
 
 - [2026-12-14 · cvh v0.1 project review](cvh-v0.1-project-review-2026-12-14.md)
