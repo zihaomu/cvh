@@ -24,6 +24,76 @@ inline bool neonModelInputRuntimeAllowed()
 
 #if CVH_DETAIL_HAVE_NEON_KERNEL
 
+inline uint8x16_t linearChannelIndices(const int* indices, int base)
+{
+    // Narrow modulo 256 before subtracting the window origin. The plan
+    // guarantees that the final indices are in [0, 46].
+    const auto first = vcombine_u16(vmovn_u32(vreinterpretq_u32_s32(vld1q_s32(indices))),
+                                    vmovn_u32(vreinterpretq_u32_s32(vld1q_s32(indices + 4))));
+    const auto last = vcombine_u16(vmovn_u32(vreinterpretq_u32_s32(vld1q_s32(indices + 8))),
+                                   vmovn_u32(vreinterpretq_u32_s32(vld1q_s32(indices + 12))));
+    return vsubq_u8(vcombine_u8(vmovn_u16(first), vmovn_u16(last)),
+                    vdupq_n_u8(static_cast<uint8_t>(base)));
+}
+
+inline float32x4_t linearChannelTapNeon(uint16x4_t left, uint16x4_t right, float32x4_t weight)
+{
+    const auto delta = vreinterpret_s16_u16(vsub_u16(right, left));
+    return vfmaq_f32(vcvtq_f32_u32(vmovl_u16(left)), vcvtq_f32_s32(vmovl_s16(delta)), weight);
+}
+
+inline int linearChannelsRowNeon(
+    const PipelinePlannedStage& g, const uchar* top, const uchar* bottom, float weight_y,
+    bool swap, const PipelineNormalizeOperation& params, float* output, int y)
+{
+    const int cols = g.output.image.width;
+    const std::size_t plane = static_cast<std::size_t>(cols) * g.output.image.height;
+    const auto wy = vdupq_n_f32(weight_y);
+    int x = 0;
+    for (; x <= cols - 16; x += 16)
+    {
+        const int base = std::min(g.x0[x], g.input.image.width - 48);
+        const auto left = linearChannelIndices(g.x0.data() + x, base);
+        const auto right = vaddq_u8(left, vdupq_n_u8(1));
+        const auto t0 = vld3q_u8(top + base * 3);
+        const auto t1 = vld3q_u8(top + base * 3 + 48);
+        const auto t2 = vld3q_u8(top + base * 3 + 96);
+        const auto b0 = vld3q_u8(bottom + base * 3);
+        const auto b1 = vld3q_u8(bottom + base * 3 + 48);
+        const auto b2 = vld3q_u8(bottom + base * 3 + 96);
+        for (int c = 0; c < 3; ++c)
+        {
+            const uint8x16x3_t t = {{t0.val[c], t1.val[c], t2.val[c]}};
+            const uint8x16x3_t b = {{b0.val[c], b1.val[c], b2.val[c]}};
+            const auto a = vqtbl3q_u8(t, left);
+            const auto z = vqtbl3q_u8(t, right);
+            const auto u = vqtbl3q_u8(b, left);
+            const auto v = vqtbl3q_u8(b, right);
+            const int dst = swap ? 2 - c : c;
+            const int p = params.count == 1 ? 0 : dst;
+            float* out = output + dst * plane + static_cast<std::size_t>(cols) * y + x;
+            const auto store4 = [&](int offset, uint16x4_t tl, uint16x4_t tr,
+                                    uint16x4_t bl, uint16x4_t br) {
+                const auto wx = vld1q_f32(g.wx.data() + x + offset);
+                const auto first = linearChannelTapNeon(tl, tr, wx);
+                const auto second = linearChannelTapNeon(bl, br, wx);
+                const auto value = vrndaq_f32(vfmaq_f32(first, vsubq_f32(second, first), wy));
+                vst1q_f32(out + offset, vdivq_f32(vsubq_f32(value, vdupq_n_f32(params.mean[p])),
+                                                   vdupq_n_f32(params.stddev[p])));
+            };
+            const auto store8 = [&](int offset, uint16x8_t tl, uint16x8_t tr,
+                                    uint16x8_t bl, uint16x8_t br) {
+                store4(offset, vget_low_u16(tl), vget_low_u16(tr), vget_low_u16(bl), vget_low_u16(br));
+                store4(offset + 4, vget_high_u16(tl), vget_high_u16(tr), vget_high_u16(bl), vget_high_u16(br));
+            };
+            store8(0, vmovl_u8(vget_low_u8(a)), vmovl_u8(vget_low_u8(z)),
+                   vmovl_u8(vget_low_u8(u)), vmovl_u8(vget_low_u8(v)));
+            store8(8, vmovl_high_u8(a), vmovl_high_u8(z), vmovl_high_u8(u), vmovl_high_u8(v));
+        }
+    }
+    return x;
+}
+
 inline float32x4_t normalizeModelInputU8x4(
     uint16x4_t values,
     float mean,

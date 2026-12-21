@@ -3,6 +3,7 @@
 
 #include "ir.hpp"
 #include "avx2_model_input_fused.hpp"
+#include "neon_model_input_fused.hpp"
 #include "linear_interpolation.hpp"
 #include "../../core/mat.h"
 #include "../../core/saturate.h"
@@ -13,7 +14,7 @@
 namespace cvh {
 namespace detail {
 
-template<bool UseAvx2 = false>
+template<bool UseAvx2 = false, bool UseNeonChannels = false>
 inline PipelineStatus executePackedModelInputFused(
     const PipelinePlanImpl& plan,
     const PipelineExecutionGroup& group,
@@ -71,6 +72,8 @@ inline PipelineStatus executePackedModelInputFused(
 #if CVH_DETAIL_HAVE_AVX2_KERNEL
     const auto vector_prefix = [&](const uchar* row0, const uchar* row1, float wy, int y) {
         const bool nchw = layout.operation.layout.target == Layout::NCHW;
+        if (group.model_input_kernel == PipelineModelInputKernelKind::LinearNchwAvx2Pairs)
+            return linearPairsRowAvx2(geometry, row0, row1, wy, swap_channels, parameters, target_data, y);
         return nearest
             ? packedF32RowAvx2<true>(geometry, row0, row1, wy, swap_channels,
                                      normalized_lut, target_data, y, nchw)
@@ -98,6 +101,11 @@ inline PipelineStatus executePackedModelInputFused(
 #if CVH_DETAIL_HAVE_AVX2_KERNEL
             if constexpr (UseAvx2)
                 x = vector_prefix(source_row0, source_row1, weight_y, y);
+#endif
+#if CVH_DETAIL_HAVE_NEON_KERNEL
+            if constexpr (UseNeonChannels)
+                x = linearChannelsRowNeon(geometry, source_row0, source_row1, weight_y,
+                                          swap_channels, parameters, target_data, y);
 #endif
             for (; x < cols; ++x)
             {

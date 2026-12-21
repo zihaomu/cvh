@@ -77,6 +77,28 @@ inline bool isPackedF32ModelInputFusion(
            pipelineColorChannels(geometry.output.image.color) == 3;
 }
 
+// A fractional horizontal reduction between 2x and 3x fits sixteen
+// adjacent output samples (both taps) into a 48-pixel source window.
+inline bool isLinearChannelReduction(const PipelinePlanImpl& plan)
+{
+    const auto& g = plan.stages[plan.stages.size() == 4 ? 1 : 0];
+    const int width = g.input.image.width;
+    const int cols = g.output.image.width;
+    if (plan.output.tensor.layout != Layout::NCHW ||
+        g.operation.kind != PipelineOperationKind::Resize ||
+        g.operation.resize.interpolation != INTER_LINEAR ||
+        cols < 64 || width > 0x7fffffff / 3 ||
+        width <= 2LL * cols || width >= 3LL * cols)
+        return false;
+    for (int x = 0; x < cols; ++x)
+    {
+        if (g.x1[x] != g.x0[x] + 1 ||
+            (x && (g.x0[x] < g.x0[x - 1] || g.x0[x] - g.x0[x - 1] > 3)))
+            return false;
+    }
+    return true;
+}
+
 inline bool isPackedF32NeonCandidate(const PipelinePlanImpl& plan)
 {
 #if CVH_DETAIL_HAVE_NEON_KERNEL

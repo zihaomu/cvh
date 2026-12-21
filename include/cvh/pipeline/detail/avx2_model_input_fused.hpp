@@ -2,6 +2,7 @@
 #define CVH_PIPELINE_DETAIL_AVX2_MODEL_INPUT_FUSED_HPP
 
 #include "ir.hpp"
+#include <cstring>
 #include "../../core/detail/cpu_features.hpp"
 
 #if CVH_DETAIL_HAVE_AVX2_KERNEL
@@ -41,6 +42,69 @@ CVH_DETAIL_TARGET_AVX2 inline __m256i roundPackedAvx2(__m256 value)
     const __m256 fraction = _mm256_sub_ps(value, _mm256_cvtepi32_ps(whole));
     return _mm256_sub_epi32(whole, _mm256_castps_si256(
         _mm256_cmp_ps(fraction, _mm256_set1_ps(0.5f), _CMP_GE_OQ)));
+}
+
+// Each 64-bit load contains two adjacent packed pixels. Interleave
+// the halves so one shuffle per tap restores increasing output order.
+inline long long loadLinearPair(const unsigned char* row, int x)
+{
+    long long pair;
+    std::memcpy(&pair, row + 3 * x, sizeof(pair));
+    return pair;
+}
+
+CVH_DETAIL_TARGET_AVX2 inline void linearPairTapsAvx2(
+    const unsigned char* row, const int* ix, __m256i& left, __m256i& right)
+{
+    const auto a = _mm256_setr_epi64x(loadLinearPair(row, ix[0]), loadLinearPair(row, ix[1]),
+                                      loadLinearPair(row, ix[4]), loadLinearPair(row, ix[5]));
+    const auto b = _mm256_setr_epi64x(loadLinearPair(row, ix[2]), loadLinearPair(row, ix[3]),
+                                      loadLinearPair(row, ix[6]), loadLinearPair(row, ix[7]));
+    left = _mm256_castps_si256(_mm256_shuffle_ps(_mm256_castsi256_ps(a),
+                                                 _mm256_castsi256_ps(b), 0x88));
+    right = _mm256_castps_si256(_mm256_shuffle_ps(_mm256_castsi256_ps(_mm256_srli_epi64(a, 24)),
+                                                  _mm256_castsi256_ps(_mm256_srli_epi64(b, 24)), 0x88));
+}
+
+CVH_DETAIL_TARGET_AVX2 inline int linearPairsRowAvx2(
+    const PipelinePlannedStage& g, const unsigned char* top, const unsigned char* bottom,
+    float weight_y, bool swap, const PipelineNormalizeOperation& params, float* output, int y)
+{
+    const int cols = g.output.image.width;
+    const std::size_t plane = static_cast<std::size_t>(cols) * g.output.image.height;
+    const auto wy = _mm256_set1_ps(weight_y);
+    const auto mask = _mm256_set1_epi32(255);
+    int x = 0;
+    // Leave a final batch to the scalar tail if either spare byte of
+    // the last 64-bit load would cross the logical end of the row.
+    for (; x <= cols - 8 && g.x0[x + 7] <= g.input.image.width - 3; x += 8)
+    {
+        __m256i a, b, c, d;
+        linearPairTapsAvx2(top, g.x0.data() + x, a, b);
+        linearPairTapsAvx2(bottom, g.x0.data() + x, c, d);
+        const auto wx = _mm256_loadu_ps(g.wx.data() + x);
+        for (int channel = 0; channel < 3; ++channel)
+        {
+            const auto upper = interpolatePackedAvx2(
+                _mm256_cvtepi32_ps(_mm256_and_si256(a, mask)),
+                _mm256_cvtepi32_ps(_mm256_and_si256(b, mask)), wx);
+            const auto lower = interpolatePackedAvx2(
+                _mm256_cvtepi32_ps(_mm256_and_si256(c, mask)),
+                _mm256_cvtepi32_ps(_mm256_and_si256(d, mask)), wx);
+            const auto sample = _mm256_cvtepi32_ps(roundPackedAvx2(
+                interpolatePackedAvx2(upper, lower, wy)));
+            const int dst = swap ? 2 - channel : channel;
+            const int p = params.count == 1 ? 0 : dst;
+            const auto value = _mm256_div_ps(_mm256_sub_ps(sample, _mm256_set1_ps(params.mean[p])),
+                                             _mm256_set1_ps(params.stddev[p]));
+            _mm256_storeu_ps(output + dst * plane + static_cast<std::size_t>(cols) * y + x, value);
+            a = _mm256_srli_epi32(a, 8);
+            b = _mm256_srli_epi32(b, 8);
+            c = _mm256_srli_epi32(c, 8);
+            d = _mm256_srli_epi32(d, 8);
+        }
+    }
+    return x;
 }
 
 template<bool Nearest>

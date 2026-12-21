@@ -1108,6 +1108,11 @@ inline std::shared_ptr<PipelinePlanImpl> buildPipelinePlan(
                 : PipelineModelInputKernelKind::
                       LinearX2NhwcNeonLd3Uaddlp;
         }
+        else if (cpu::neon_runtime_available() && isLinearChannelReduction(*plan))
+        {
+            group.candidate_route = PipelineRoute::Neon;
+            group.model_input_kernel = PipelineModelInputKernelKind::LinearNchwNeonChannels;
+        }
         else if (cpu::neon_runtime_available() &&
                  isPackedF32NeonCandidate(*plan))
         {
@@ -1119,7 +1124,9 @@ inline std::shared_ptr<PipelinePlanImpl> buildPipelinePlan(
                  isPackedF32Avx2Candidate(*plan))
         {
             group.candidate_route = PipelineRoute::Avx2;
-            group.model_input_kernel = PipelineModelInputKernelKind::PackedF32Avx2;
+            group.model_input_kernel = isLinearChannelReduction(*plan)
+                ? PipelineModelInputKernelKind::LinearNchwAvx2Pairs
+                : PipelineModelInputKernelKind::PackedF32Avx2;
         }
         else
         {

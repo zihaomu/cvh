@@ -1197,6 +1197,38 @@ TEST(PipelinePreparedTest,
     EXPECT_STREQ(cvh::cpu::last_kernel_route(), "staged-scalar");
 }
 
+TEST(PipelineDispatchTest, linear_channel_reduction_matches_exact_scalar_with_roi_and_tail)
+{
+    using cvh::cpu::DispatchMode;
+    using cvh::PipelineRoute;
+    for (const int cols : {64, 71, 224})
+    {
+        for (const int width : {cols * 2 + 1, cols * 20 / 7, cols * 3 - 1})
+        {
+            const auto storage = makeLinearDispatchInput(width + 5, 39);
+            const auto input = storage(cvh::Range(1, 38), cvh::Range(1, width + 1));
+            for (const bool swap : {false, true})
+            {
+                const auto plan = prepareLinearDispatchPlan(
+                    width, 37, cols, 19, cvh::Layout::NCHW,
+                    swap ? cvh::PixelFormat::BGR8 : cvh::PixelFormat::RGB8, swap, swap);
+                const auto scalar = runLinearDispatch(plan, input, cols, 19, DispatchMode::ScalarOnly);
+                for (const auto mode : {DispatchMode::NeonOnly, DispatchMode::Avx2Only, DispatchMode::Auto})
+                {
+                    const auto result = runLinearDispatch(plan, input, cols, 19, mode);
+                    expectSameFloatMatBits(scalar.output, result.output);
+                    const bool neon = mode != DispatchMode::Avx2Only && cvh::cpu::neon_runtime_available();
+                    const bool avx = mode != DispatchMode::NeonOnly && cvh::cpu::avx2_fma_runtime_available();
+                    EXPECT_EQ(result.info.observed_isa, neon ? PipelineRoute::Neon :
+                              avx ? PipelineRoute::Avx2 : PipelineRoute::Scalar);
+                    EXPECT_STREQ(result.info.actual_kernel, neon ? "packed-f32-linear-nchw-neon-channels" :
+                                 avx ? "packed-f32-linear-nchw-avx2-pairs" : "packed-f32-scalar");
+                }
+            }
+        }
+    }
+}
+
 TEST(PipelineDispatchTest, packed_avx2_matches_scalar_on_full_rows_edges_and_tails)
 {
     using cvh::cpu::DispatchMode;
@@ -1223,7 +1255,10 @@ TEST(PipelineDispatchTest, packed_avx2_matches_scalar_on_full_rows_edges_and_tai
                     if (enabled)
                     {
                         EXPECT_EQ(result.dispatch_tag, cvh::cpu::DispatchTag::AVX2);
-                        EXPECT_STREQ(plan.info().candidate_kernel, "packed-f32-avx2-gather");
+                        const bool pairs = layout == cvh::Layout::NCHW &&
+                            2 * width < source_width && source_width < 3 * width;
+                        EXPECT_STREQ(plan.info().candidate_kernel, pairs
+                            ? "packed-f32-linear-nchw-avx2-pairs" : "packed-f32-avx2-gather");
                         EXPECT_EQ(result.info.actual_route, cvh::PipelineRoute::Avx2);
                     }
                     else if (mode == DispatchMode::Avx2Only)

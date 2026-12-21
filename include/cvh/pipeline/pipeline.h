@@ -989,13 +989,23 @@ private:
                     observed_isa = PipelineRoute::Avx2;
                     actual_kernel = group.candidate_kernel;
                     cpu::set_last_dispatch_tag(cpu::DispatchTag::AVX2);
-                    cpu::set_last_kernel_route("map=prepared;load=gather3;tail=scalar");
+                    cpu::set_last_kernel_route(
+                        group.model_input_kernel == detail::PipelineModelInputKernelKind::LinearNchwAvx2Pairs
+                        ? "map=prepared;load=pair64;tail=scalar"
+                        : "map=prepared;load=gather3;tail=scalar");
                 }
                 else
 #endif
                 if (use_neon)
                 {
                     if (group.model_input_kernel ==
+                        detail::PipelineModelInputKernelKind::LinearNchwNeonChannels)
+                    {
+                        status = detail::executePackedModelInputFused<false, true>(
+                            *impl_, group, *current, *target);
+                        cpu::set_last_kernel_route("map=prepared;load=ld3;select=tbl3;tail=scalar");
+                    }
+                    else if (group.model_input_kernel ==
                         detail::PipelineModelInputKernelKind::
                             LinearX3NchwNeonTbl3)
                     {
