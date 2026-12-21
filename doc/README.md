@@ -180,6 +180,7 @@ Each step has its own commit and experiment record. The last row links to the hi
 ### P8 filters and input
 - [G23 高斯核尺寸与滤波历史对照](cvh-p8-g23.md)
 - [G24 按通道处理线性缩小与相邻像素载入](cvh-p8-g24.md)
+- [G25 Canny 方向比较与弱边跟踪](cvh-p8-g25.md)
 
 ## Project Reviews
 

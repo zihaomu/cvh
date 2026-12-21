@@ -78,3 +78,38 @@ TEST(CannyTest, invalid_arguments_throw)
     EXPECT_THROW(Canny(dx, dy_bad_size, out, 10.0, 20.0, false), Exception);
     EXPECT_THROW(Canny(dx_c3, dx, out, 10.0, 20.0, false), Exception);
 }
+
+TEST(CannyTest, direction_boundaries_and_weak_components_match_reference)
+{
+    for (int x = 0; x <= 32768; ++x)
+    {
+        const double boundary = std::tan(CV_PI / 8.0) * x;
+        for (int y = static_cast<int>(boundary); y <= static_cast<int>(boundary) + 1; ++y)
+            ASSERT_EQ(y * 33461 < x * 13860, y < boundary);
+    }
+    for (int width : {1, 3, 17, 67})
+    {
+        Mat xs({7, width + 3}, CV_16SC1);
+        Mat ys({7, width + 3}, CV_16SC1);
+        std::fill_n(reinterpret_cast<short*>(xs.data), xs.total(), 0);
+        std::fill_n(reinterpret_cast<short*>(ys.data), ys.total(), 0);
+        Mat dx = xs(Range(1, 6), Range(1, width + 1));
+        Mat dy = ys(Range(1, 6), Range(1, width + 1));
+        for (int x = 0; x < width; ++x)
+        {
+            dy.at<short>(0, x) = x == width - 1 ? 200 : 80;
+            dy.at<short>(2, x) = 80;
+            dx.at<short>(4, x) = x % 2 ? -32768 : 32767;
+            dy.at<short>(4, x) = x % 3 ? 13573 : -13574;
+        }
+        for (bool l2 : {false, true})
+        {
+            Mat actual;
+            Canny(dx, dy, actual, 120, 40, l2);
+            const auto expected = canny_reference_from_derivatives(dx, dy, 120, 40, l2);
+            EXPECT_EQ(max_abs_diff_u8(actual, expected), 0);
+            EXPECT_EQ(actual.at<uchar>(0, 0), 255);
+            EXPECT_EQ(actual.at<uchar>(2, 0), 0);
+        }
+    }
+}
