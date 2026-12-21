@@ -153,7 +153,7 @@ TEST(WarpPerspectiveTest, c3_projective_dispatch_preserves_all_weights_and_large
         transform.at<double>(0, 2) = offset;
         transform.at<double>(2, 0) = -0.0625;
         for (auto mode : {cpu::DispatchMode::ScalarOnly, cpu::DispatchMode::Auto,
-                          cpu::DispatchMode::OpenCVUIOnly})
+                          cpu::DispatchMode::OpenCVUIOnly, cpu::DispatchMode::Avx2Only})
         {
             cvh::test::DispatchModeGuard guard(mode);
             Mat actual;
@@ -161,9 +161,12 @@ TEST(WarpPerspectiveTest, c3_projective_dispatch_preserves_all_weights_and_large
                             INTER_LINEAR | WARP_INVERSE_MAP, BORDER_CONSTANT);
             auto tag = cpu::DispatchTag::Scalar;
 #if CVH_DETAIL_HAVE_OPENCV_UI && CV_SSE2
-            if (mode != cpu::DispatchMode::ScalarOnly)
+            if (mode == cpu::DispatchMode::Auto || mode == cpu::DispatchMode::OpenCVUIOnly)
                 tag = cpu::DispatchTag::OpenCVUI;
 #endif
+            if ((mode == cpu::DispatchMode::Auto || mode == cpu::DispatchMode::Avx2Only) &&
+                cpu::avx2_fma_runtime_available())
+                tag = cpu::DispatchTag::AVX2;
             EXPECT_EQ(cpu::last_dispatch_tag(), tag);
             for (int y = 0; y < 13; ++y)
                 for (int x = 0; x < 67; ++x)
@@ -179,5 +182,31 @@ TEST(WarpPerspectiveTest, c3_projective_dispatch_preserves_all_weights_and_large
                         ASSERT_EQ(actual.at<uchar>(y, x, c), pixel[c]);
                 }
         }
+    }
+}
+
+TEST(WarpPerspectiveTest, avx2_projective_batches_preserve_roi_edges_and_rounding)
+{
+    Mat storage({38, 105}, CV_8UC3);
+    fill_u8(storage);
+    const Mat src = storage(Range(1, 37), Range(3, 105));
+    Mat matrix = identity_perspective(CV_64F);
+    matrix.at<double>(1, 0) = -0.013;
+    matrix.at<double>(0, 2) = 0.984375;
+    matrix.at<double>(2, 1) = 0.00025;
+    for (int width : {3, 4, 99, 100, 101, 102, 103})
+    {
+        Mat scalar, actual;
+        {
+            cvh::test::DispatchModeGuard guard(cpu::DispatchMode::ScalarOnly);
+            warpPerspective(src, scalar, matrix, Size(width, 37),
+                            INTER_LINEAR | WARP_INVERSE_MAP, BORDER_REPLICATE);
+        }
+        cvh::test::DispatchModeGuard guard(cpu::DispatchMode::Avx2Only);
+        warpPerspective(src, actual, matrix, Size(width, 37),
+                        INTER_LINEAR | WARP_INVERSE_MAP, BORDER_REPLICATE);
+        for (int y = 0; y < 37; ++y)
+            ASSERT_EQ(std::memcmp(scalar.data + y * scalar.step(0), actual.data + y * actual.step(0),
+                                  static_cast<size_t>(width) * 3), 0);
     }
 }

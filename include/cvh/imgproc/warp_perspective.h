@@ -2,6 +2,8 @@
 #define CVH_IMGPROC_WARP_PERSPECTIVE_H
 
 #include "../core/detail/dispatch_control.h"
+#include "../core/detail/cpu_features.hpp"
+#include <cstring>
 #include "detail/geometric_sampling.hpp"
 #include "../core/simd/opencv_ui.h"
 
@@ -117,12 +119,12 @@ inline constexpr auto perspective_weights = []() constexpr {
 template<bool UseUI>
 inline void perspective_linear_c3_row(
     const Mat& src, uchar* output, int count, int row, const double m[9],
-    int border_type, const Scalar& border_value)
+    int border_type, const Scalar& border_value, int begin = 0)
 {
     const size_t stride = src.step(0);
     const unsigned xmax = static_cast<unsigned>(src.size[1] - 1);
     const unsigned ymax = static_cast<unsigned>(src.size[0] - 1);
-    for (int col = 0; col < count; ++col, output += 3)
+    for (int col = begin; col < count; ++col, output += 3)
     {
         const double denominator = m[6] * col + m[7] * row + m[8];
         const double inv = denominator != 0.0 ? 1.0 / denominator : 0.0;
@@ -178,6 +180,76 @@ inline void perspective_linear_c3_row(
     }
 }
 
+#if CVH_DETAIL_HAVE_AVX2_KERNEL
+CVH_DETAIL_TARGET_AVX2 inline void perspective_c3_sample_avx2(
+    const uchar* top, size_t stride, const PerspectiveWeights& weights, uchar* dst)
+{
+    // Put each channel's four taps in table order, then accumulate adjacent
+    // pairs into 32-bit integers. Both 8-byte reads stay inside the ROI.
+    const auto rows = _mm_unpacklo_epi64(
+        _mm_loadl_epi64(reinterpret_cast<const __m128i*>(top)),
+        _mm_loadl_epi64(reinterpret_cast<const __m128i*>(top + stride)));
+    const auto taps = _mm_shuffle_epi8(rows, _mm_setr_epi8(
+        0, 3, 8, 11, 1, 4, 9, 12, 2, 5, 10, 13, -1, -1, -1, -1));
+    const auto w = _mm_loadl_epi64(reinterpret_cast<const __m128i*>(&weights));
+    const auto products = _mm256_madd_epi16(_mm256_cvtepu8_epi16(taps), _mm256_broadcastq_epi64(w));
+    const auto total = _mm_hadd_epi32(_mm256_castsi256_si128(products),
+                                      _mm256_extracti128_si256(products, 1));
+    const auto biased = _mm_add_epi32(total, _mm_set1_epi32(INTER_TAB_SIZE2 / 2));
+    const auto rounded = _mm_srli_epi32(biased, INTER_BITS * 2);
+    const auto bytes = _mm_packus_epi16(_mm_packs_epi32(rounded, rounded), rounded);
+    const int pixel = _mm_cvtsi128_si32(bytes);
+    std::memcpy(dst, &pixel, 3);
+}
+
+CVH_DETAIL_TARGET_AVX2 inline void perspective_linear_c3_row_avx2(
+    const Mat& src, uchar* dst, int count, int row, const double m[9],
+    int border_type, const Scalar& border_value)
+{
+    const size_t stride = src.step(0);
+    const auto xmax = _mm_set1_epi32(src.size[1] - 2);
+    const auto ymax = _mm_set1_epi32(src.size[0] - 1);
+    const auto one = _mm256_set1_pd(1.0);
+    const auto scale = _mm256_set1_pd(INTER_TAB_SIZE);
+    int col = 0;
+    for (; col <= count - 4; col += 4, dst += 12)
+    {
+        const auto x = _mm256_setr_pd(col, col + 1, col + 2, col + 3);
+        const auto denom = _mm256_add_pd(_mm256_add_pd(
+            _mm256_mul_pd(_mm256_set1_pd(m[6]), x), _mm256_set1_pd(m[7] * row)), _mm256_set1_pd(m[8]));
+        const auto zero = _mm256_cmp_pd(denom, _mm256_setzero_pd(), _CMP_EQ_OQ);
+        const auto inv = _mm256_andnot_pd(zero, _mm256_div_pd(one, _mm256_blendv_pd(denom, one, zero)));
+        const auto sx = _mm256_add_pd(_mm256_add_pd(
+            _mm256_mul_pd(_mm256_set1_pd(m[0]), x), _mm256_set1_pd(m[1] * row)), _mm256_set1_pd(m[2]));
+        const auto sy = _mm256_add_pd(_mm256_add_pd(
+            _mm256_mul_pd(_mm256_set1_pd(m[3]), x), _mm256_set1_pd(m[4] * row)), _mm256_set1_pd(m[5]));
+        const auto fx = _mm256_cvtpd_epi32(_mm256_mul_pd(_mm256_mul_pd(sx, inv), scale));
+        const auto fy = _mm256_cvtpd_epi32(_mm256_mul_pd(_mm256_mul_pd(sy, inv), scale));
+        // Logical shifts also reject negative coordinates and INT_MIN overflow.
+        const auto ix = _mm_srli_epi32(fx, INTER_BITS);
+        const auto iy = _mm_srli_epi32(fy, INTER_BITS);
+        const auto interior = _mm_and_si128(_mm_cmpgt_epi32(xmax, ix), _mm_cmpgt_epi32(ymax, iy));
+        if (_mm_movemask_epi8(interior) != 0xffff)
+        {
+            perspective_linear_c3_row<false>(src, dst, col + 4, row, m, border_type, border_value, col);
+            continue;
+        }
+        const auto mask = _mm_set1_epi32(INTER_TAB_SIZE - 1);
+        const auto index = _mm_or_si128(_mm_and_si128(fx, mask),
+                                        _mm_slli_epi32(_mm_and_si128(fy, mask), INTER_BITS));
+        int xs[4], ys[4], ids[4];
+        _mm_storeu_si128(reinterpret_cast<__m128i*>(xs), ix);
+        _mm_storeu_si128(reinterpret_cast<__m128i*>(ys), iy);
+        _mm_storeu_si128(reinterpret_cast<__m128i*>(ids), index);
+        for (int i = 0; i < 4; ++i)
+            perspective_c3_sample_avx2(src.data + static_cast<size_t>(ys[i]) * stride +
+                                       static_cast<size_t>(xs[i]) * 3, stride,
+                                       perspective_weights[ids[i]], dst + i * 3);
+    }
+    perspective_linear_c3_row<false>(src, dst, count, row, m, border_type, border_value, col);
+}
+#endif
+
 template<typename T>
 inline void warp_perspective_typed(const Mat& source,
                                    Mat& destination,
@@ -199,6 +271,21 @@ inline void warp_perspective_typed(const Mat& source,
                 const int channels = source.channels();
                 if (channels == 3 && (matrix[6] != 0.0 || matrix[7] != 0.0))
                 {
+#if CVH_DETAIL_HAVE_AVX2_KERNEL
+                    const auto mode = cpu::dispatch_mode();
+                    if ((mode == cpu::DispatchMode::Auto || mode == cpu::DispatchMode::Avx2Only) &&
+                        destination.size[1] >= 4 && source.size[1] >= 3 &&
+                        source.size[1] <= (std::numeric_limits<int>::max)() / INTER_TAB_SIZE &&
+                        source.size[0] <= (std::numeric_limits<int>::max)() / INTER_TAB_SIZE &&
+                        cpu::avx2_fma_runtime_available())
+                    {
+                        cpu::set_last_dispatch_tag(cpu::DispatchTag::AVX2);
+                        cpu::set_last_kernel_route("perspective:xy4=avx2;sample=c3_table;edge=scalar");
+                        perspective_linear_c3_row_avx2(
+                            source, output, destination.size[1], row, matrix, border_type, border_value);
+                        continue;
+                    }
+#endif
 #if CVH_DETAIL_HAVE_OPENCV_UI && CV_SSE2
                     if (cpu::opencv_ui_allowed())
                     {
