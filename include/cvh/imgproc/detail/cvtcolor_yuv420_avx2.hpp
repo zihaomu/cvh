@@ -31,17 +31,30 @@ CVH_DETAIL_TARGET_AVX2 inline __m128i channel(
 
 // Each store is exactly 16 bytes. Rotate the three sources as the next
 // 16-byte span starts one channel later in the packed output.
-template<int Offset>
-CVH_DETAIL_TARGET_AVX2 inline __m128i interleave(__m128i a, __m128i b, __m128i c)
+template<int Offset, typename Vec>
+CVH_DETAIL_TARGET_AVX2 inline Vec interleave(Vec a, Vec b, Vec c)
 {
     constexpr int i = Offset / 3;
     constexpr int j = (Offset + 1) / 3;
     constexpr int k = (Offset + 2) / 3;
-    const auto ma = _mm_setr_epi8(i,-1,-1,i+1,-1,-1,i+2,-1,-1,i+3,-1,-1,i+4,-1,-1,i+5);
-    const auto mb = _mm_setr_epi8(-1,j,-1,-1,j+1,-1,-1,j+2,-1,-1,j+3,-1,-1,j+4,-1,-1);
-    const auto mc = _mm_setr_epi8(-1,-1,k,-1,-1,k+1,-1,-1,k+2,-1,-1,k+3,-1,-1,k+4,-1);
-    return _mm_or_si128(_mm_shuffle_epi8(a, ma),
-                        _mm_or_si128(_mm_shuffle_epi8(b, mb), _mm_shuffle_epi8(c, mc)));
+    // The two-row decoder packs four even pixels then four odd pixels
+    // per group of eight. Fold that permutation into the RGB store masks.
+    constexpr auto index = [](int x) {
+        return sizeof(Vec) == 16 ? x : (x & 8) + (x & 1) * 4 + (x & 6) / 2;
+    };
+    const auto ma = _mm_setr_epi8(index(i),-1,-1,index(i+1),-1,-1,index(i+2),-1,-1,
+                                  index(i+3),-1,-1,index(i+4),-1,-1,index(i+5));
+    const auto mb = _mm_setr_epi8(-1,index(j),-1,-1,index(j+1),-1,-1,index(j+2),-1,
+                                  -1,index(j+3),-1,-1,index(j+4),-1,-1);
+    const auto mc = _mm_setr_epi8(-1,-1,index(k),-1,-1,index(k+1),-1,-1,index(k+2),
+                                  -1,-1,index(k+3),-1,-1,index(k+4),-1);
+    if constexpr (sizeof(Vec) == 16)
+        return _mm_or_si128(_mm_shuffle_epi8(a, ma),
+                            _mm_or_si128(_mm_shuffle_epi8(b, mb), _mm_shuffle_epi8(c, mc)));
+    else
+        return _mm256_or_si256(_mm256_shuffle_epi8(a, _mm256_broadcastsi128_si256(ma)),
+            _mm256_or_si256(_mm256_shuffle_epi8(b, _mm256_broadcastsi128_si256(mb)),
+                            _mm256_shuffle_epi8(c, _mm256_broadcastsi128_si256(mc))));
 }
 
 CVH_DETAIL_TARGET_AVX2 inline Chroma chroma_products(__m256i a, __m256i b)
@@ -74,6 +87,41 @@ CVH_DETAIL_TARGET_AVX2 inline void store_row(
     _mm_storeu_si128(reinterpret_cast<__m128i*>(dst + 32), interleave<32>(c, a, green));
 }
 
+// One chroma lane covers a 2x2 square. Keep the four luma samples in
+// separate vectors so both rows can reuse the same eight chroma products.
+struct LumaPair
+{
+    __m256i even, odd;
+};
+
+CVH_DETAIL_TARGET_AVX2 inline LumaPair load_luma_pair(const uchar* src)
+{
+    const auto y = _mm_loadu_si128(reinterpret_cast<const __m128i*>(src));
+    const auto pairs = _mm256_cvtepu16_epi32(_mm_subs_epu8(y, _mm_set1_epi8(16)));
+    const auto scale = _mm256_set1_epi32(yuv_limited::y);
+    return {_mm256_mullo_epi32(_mm256_and_si256(pairs, _mm256_set1_epi32(255)), scale),
+            _mm256_mullo_epi32(_mm256_srli_epi32(pairs, 8), scale)};
+}
+
+CVH_DETAIL_TARGET_AVX2 inline __m256i channel_pair(
+    const LumaPair& top, const LumaPair& bottom, __m256i chroma)
+{
+    const auto a = _mm256_packs_epi32(
+        _mm256_srai_epi32(_mm256_add_epi32(top.even, chroma), yuv_limited::shift),
+        _mm256_srai_epi32(_mm256_add_epi32(top.odd, chroma), yuv_limited::shift));
+    const auto b = _mm256_packs_epi32(
+        _mm256_srai_epi32(_mm256_add_epi32(bottom.even, chroma), yuv_limited::shift),
+        _mm256_srai_epi32(_mm256_add_epi32(bottom.odd, chroma), yuv_limited::shift));
+    // Gather all 16 pixels of each row into a single 128-bit lane.
+    return _mm256_permute4x64_epi64(_mm256_packus_epi16(a, b), 0xd8);
+}
+
+CVH_DETAIL_TARGET_AVX2 inline void store_pair(uchar* top, uchar* bottom, __m256i pixels)
+{
+    _mm_storeu_si128(reinterpret_cast<__m128i*>(top), _mm256_castsi256_si128(pixels));
+    _mm_storeu_si128(reinterpret_cast<__m128i*>(bottom), _mm256_extracti128_si256(pixels, 1));
+}
+
 template<bool Planar>
 CVH_DETAIL_TARGET_AVX2 inline int decode_pair(
     const uchar* top, const uchar* bottom, const uchar* first, const uchar* second,
@@ -98,11 +146,15 @@ CVH_DETAIL_TARGET_AVX2 inline int decode_pair(
             b = _mm256_srli_epi32(uv, 8);
         }
         const auto chroma = chroma_products(vu ? b : a, vu ? a : b);
+        const auto upper = load_luma_pair(top + x);
+        const auto lower = load_luma_pair(bottom + x);
+        const auto c0 = channel_pair(upper, lower, rgb ? chroma.red : chroma.blue);
+        const auto c1 = channel_pair(upper, lower, chroma.green);
+        const auto c2 = channel_pair(upper, lower, rgb ? chroma.blue : chroma.red);
         const size_t offset = static_cast<size_t>(x) * 3;
-        store_row(_mm_loadu_si128(reinterpret_cast<const __m128i*>(top + x)),
-                  dst0 + offset, chroma, rgb);
-        store_row(_mm_loadu_si128(reinterpret_cast<const __m128i*>(bottom + x)),
-                  dst1 + offset, chroma, rgb);
+        store_pair(dst0 + offset, dst1 + offset, interleave<0>(c0, c1, c2));
+        store_pair(dst0 + offset + 16, dst1 + offset + 16, interleave<16>(c1, c2, c0));
+        store_pair(dst0 + offset + 32, dst1 + offset + 32, interleave<32>(c2, c0, c1));
     }
     return x;
 }
@@ -126,8 +178,8 @@ inline bool try_decode(
         return false;
 
     cpu::set_last_dispatch_tag(cpu::DispatchTag::AVX2);
-    cpu::set_last_kernel_route(Planar ? "yuv420p:decode=avx2;rows=2;tail=scalar"
-                                      : "yuv420sp:decode=avx2;rows=2;tail=scalar");
+    cpu::set_last_kernel_route(Planar ? "yuv420p:decode=avx2;rows=2;pack=even_odd;tail=scalar"
+                                      : "yuv420sp:decode=avx2;rows=2;pack=even_odd;tail=scalar");
     const bool parallel = should_parallelize_cvtcolor(rows, cols, 1);
     parallel_for_index_if_step(parallel, 0, rows, 2, [&](int row) {
         const uchar* top = y + static_cast<size_t>(row) * y_step;

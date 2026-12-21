@@ -67,7 +67,7 @@ TEST(CvtColorTwoPlaneTest, two_plane_matches_existing_packed_nv12_and_nv21)
 TEST(CvtColorTwoPlaneTest, independent_steps_dispatch_and_alias_match_scalar)
 {
     const int rows = 18;
-    for (int cols : {2, 14, 16, 18, 30, 32, 34, 64, 66, 642})
+    for (int cols : {2, 14, 16, 18, 30, 32, 34, 48, 50, 64, 66, 640, 642})
     {
         Mat luma({rows + 1, cols + 7}, CV_8UC1);
         Mat chroma({rows / 2 + 2, cols / 2 + 9}, CV_8UC2);
@@ -107,6 +107,8 @@ TEST(CvtColorTwoPlaneTest, independent_steps_dispatch_and_alias_match_scalar)
                 else if (detail::yuv_ui::enabled(cols))
                     tag = cpu::DispatchTag::OpenCVUI;
                 EXPECT_EQ(cpu::last_dispatch_tag(), tag);
+                if (tag == cpu::DispatchTag::AVX2)
+                    EXPECT_NE(std::strstr(cpu::last_kernel_route(), "pack=even_odd"), nullptr);
                 ASSERT_EQ(std::memcmp(expected.data, actual.data, expected.total() * 3), 0);
             }
             Mat alias_y = y.clone();

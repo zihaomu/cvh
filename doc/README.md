@@ -187,6 +187,7 @@ Each step has its own commit and experiment record. The last row links to the hi
 - [G23b 5×5 U8 高斯的 AVX2 行处理](cvh-p8-g23b.md)
 - [G23c 平方盒式滤波的三行缓存](cvh-p8-g23c.md)
 - [G29a 高斯 ROI 分派断言复核](cvh-p8-g29a.md)
+- [G29b AVX2 双行 4:2:0 颜色转换](cvh-p8-g29b.md)
 
 ## Project Reviews
 
