@@ -1,3 +1,4 @@
+#include "test/support/dispatch_mode_guard.hpp"
 #include "test/imgproc/support/filter_test_utils.hpp"
 
 TEST(GaussianBlurTest, gaussian_blur_roi_and_inplace_match_reference)
@@ -64,4 +65,37 @@ TEST(GaussianBlurTest, supports_cv32f_gaussian_roi_and_inplace)
     const Mat in_place_ref = gaussian_blur_reference_f32(in_place, Size(3, 3), 0.0, 0.0, BORDER_CONSTANT);
     GaussianBlur(in_place, in_place, Size(3, 3), 0.0, 0.0, BORDER_CONSTANT);
     EXPECT_LE(max_abs_diff_f32(in_place, in_place_ref), 2e-4f);
+}
+
+TEST(GaussianBlurTest, fixed5_simd_matches_scalar_at_ring_boundaries_and_tails)
+{
+    for (int channels : {1, 3, 4})
+        for (int cols : {5, 35, 36, 65, 640})
+        {
+            Mat storage({11, cols + 5}, CV_MAKETYPE(CV_8U, channels));
+            for (std::size_t x = 0; x < storage.total() * channels; ++x)
+                storage.data[x] = x % 5 ? 255 : static_cast<uchar>(x * 31);
+            const Mat src = storage(Range(1, 10), Range(1, cols + 1));
+            for (int border : {BORDER_CONSTANT, BORDER_REPLICATE, BORDER_REFLECT_101})
+            {
+                Mat scalar;
+                {
+                    cvh::test::DispatchModeGuard guard(cpu::DispatchMode::ScalarOnly);
+                    GaussianBlur(src, scalar, Size(5, 5), 0, 0, border);
+                }
+                for (auto mode : {cpu::DispatchMode::Auto, cpu::DispatchMode::OpenCVUIOnly,
+                                  cpu::DispatchMode::Avx2Only})
+                {
+                    cvh::test::DispatchModeGuard guard(mode);
+                    Mat actual;
+                    GaussianBlur(src, actual, Size(5, 5), 0, 0, border);
+                    EXPECT_EQ(cpu::last_dispatch_tag() == cpu::DispatchTag::AVX2,
+                              mode != cpu::DispatchMode::OpenCVUIOnly &&
+                              (cols - 4) * channels >= 32 && cpu::avx2_fma_runtime_available());
+                    for (int y = 0; y < 9; ++y)
+                        EXPECT_EQ(std::memcmp(scalar.data + y * scalar.step(0),
+                                              actual.data + y * actual.step(0), cols * channels), 0);
+                }
+            }
+        }
 }
