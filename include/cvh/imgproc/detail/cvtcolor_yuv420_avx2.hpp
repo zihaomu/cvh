@@ -44,11 +44,23 @@ CVH_DETAIL_TARGET_AVX2 inline __m128i interleave(__m128i a, __m128i b, __m128i c
                         _mm_or_si128(_mm_shuffle_epi8(b, mb), _mm_shuffle_epi8(c, mc)));
 }
 
-CVH_DETAIL_TARGET_AVX2 inline void store_row(
-    const uchar* y, uchar* dst, const Chroma& chroma, bool rgb)
+CVH_DETAIL_TARGET_AVX2 inline Chroma chroma_products(__m256i a, __m256i b)
 {
-    const auto luma = _mm_subs_epu8(
-        _mm_loadu_si128(reinterpret_cast<const __m128i*>(y)), _mm_set1_epi8(16));
+    const auto u = _mm256_sub_epi32(a, _mm256_set1_epi32(128));
+    const auto v = _mm256_sub_epi32(b, _mm256_set1_epi32(128));
+    const auto bias = _mm256_set1_epi32(yuv_limited::bias);
+    return {
+        _mm256_add_epi32(bias, _mm256_mullo_epi32(u, _mm256_set1_epi32(yuv_limited::ub))),
+        _mm256_add_epi32(bias, _mm256_add_epi32(
+            _mm256_mullo_epi32(u, _mm256_set1_epi32(yuv_limited::ug)),
+            _mm256_mullo_epi32(v, _mm256_set1_epi32(yuv_limited::vg)))),
+        _mm256_add_epi32(bias, _mm256_mullo_epi32(v, _mm256_set1_epi32(yuv_limited::vr)))};
+}
+
+CVH_DETAIL_TARGET_AVX2 inline void store_row(
+    __m128i y, uchar* dst, const Chroma& chroma, bool rgb)
+{
+    const auto luma = _mm_subs_epu8(y, _mm_set1_epi8(16));
     const auto scale = _mm256_set1_epi32(yuv_limited::y);
     const auto lo = _mm256_mullo_epi32(_mm256_cvtepu8_epi32(luma), scale);
     const auto hi = _mm256_mullo_epi32(_mm256_cvtepu8_epi32(_mm_srli_si128(luma, 8)), scale);
@@ -85,18 +97,12 @@ CVH_DETAIL_TARGET_AVX2 inline int decode_pair(
             a = _mm256_and_si256(uv, _mm256_set1_epi32(255));
             b = _mm256_srli_epi32(uv, 8);
         }
-        const auto u = _mm256_sub_epi32(vu ? b : a, _mm256_set1_epi32(128));
-        const auto v = _mm256_sub_epi32(vu ? a : b, _mm256_set1_epi32(128));
-        const auto bias = _mm256_set1_epi32(yuv_limited::bias);
-        const Chroma chroma = {
-            _mm256_add_epi32(bias, _mm256_mullo_epi32(u, _mm256_set1_epi32(yuv_limited::ub))),
-            _mm256_add_epi32(bias, _mm256_add_epi32(
-                _mm256_mullo_epi32(u, _mm256_set1_epi32(yuv_limited::ug)),
-                _mm256_mullo_epi32(v, _mm256_set1_epi32(yuv_limited::vg)))),
-            _mm256_add_epi32(bias, _mm256_mullo_epi32(v, _mm256_set1_epi32(yuv_limited::vr)))};
+        const auto chroma = chroma_products(vu ? b : a, vu ? a : b);
         const size_t offset = static_cast<size_t>(x) * 3;
-        store_row(top + x, dst0 + offset, chroma, rgb);
-        store_row(bottom + x, dst1 + offset, chroma, rgb);
+        store_row(_mm_loadu_si128(reinterpret_cast<const __m128i*>(top + x)),
+                  dst0 + offset, chroma, rgb);
+        store_row(_mm_loadu_si128(reinterpret_cast<const __m128i*>(bottom + x)),
+                  dst1 + offset, chroma, rgb);
     }
     return x;
 }

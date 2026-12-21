@@ -2,6 +2,8 @@
 #define CVH_IMGPROC_DETAIL_CVTCOLOR_YUV422_HPP
 
 #include "fastpath_common.hpp"
+#include "cvtcolor_yuv420_avx2.hpp"
+#include "cvtcolor_yuv_ui.hpp"
 
 namespace cvh
 {
@@ -169,6 +171,29 @@ inline uchar cvtcolor_yuv444sp_plane_byte_u8(const uchar* src_data,
              static_cast<std::size_t>(plane_index % cols));
 }
 
+#if CVH_DETAIL_HAVE_AVX2_KERNEL
+CVH_DETAIL_TARGET_AVX2 inline int decode_packed_row_avx2(
+    const uchar* src, uchar* dst, int cols, bool uyvy, bool rgb)
+{
+    const auto mask = _mm256_set1_epi16(255);
+    int x = 0;
+    for (; x <= cols - 16; x += 16)
+    {
+        const auto words = _mm256_loadu_si256(
+            reinterpret_cast<const __m256i*>(src + static_cast<std::size_t>(x) * 2));
+        const auto even = _mm256_and_si256(words, mask);
+        const auto odd = _mm256_srli_epi16(words, 8);
+        const auto yy = uyvy ? odd : even;
+        const auto uv = uyvy ? even : odd;
+        const auto y = _mm_packus_epi16(_mm256_castsi256_si128(yy), _mm256_extracti128_si256(yy, 1));
+        const auto chroma = yuv420_avx2::chroma_products(
+            _mm256_and_si256(uv, _mm256_set1_epi32(255)), _mm256_srli_epi32(uv, 16));
+        yuv420_avx2::store_row(y, dst + static_cast<std::size_t>(x) * 3, chroma, rgb);
+    }
+    return x;
+}
+#endif
+
 inline void cvtcolor_yuv422packed_to_3ch_u8(const uchar* src_data,
                                      std::size_t src_step,
                                      uchar* dst_data,
@@ -179,13 +204,39 @@ inline void cvtcolor_yuv422packed_to_3ch_u8(const uchar* src_data,
                                      bool rgb_order)
 {
     const bool do_parallel = should_parallelize_cvtcolor(rows, cols, 2);
+    const bool avx2 = yuv420_avx2::allowed(cols);
+    const bool ui = !avx2 && yuv_ui::enabled(cols);
+    cpu::set_last_dispatch_tag(avx2 ? cpu::DispatchTag::AVX2 :
+                               ui ? cpu::DispatchTag::OpenCVUI : cpu::DispatchTag::Scalar);
+    cpu::set_last_kernel_route(avx2 ? "yuv422packed:decode=avx2;tail=scalar" :
+                               ui ? "yuv422packed:decode=opencv_ui;tail=scalar" :
+                                    "yuv422packed:decode=scalar");
     parallel_for_index_if(do_parallel, rows, [&](int y) {
         const uchar* src_row = src_data + static_cast<std::size_t>(y) * src_step;
         uchar* dst_row = dst_data + static_cast<std::size_t>(y) * dst_step;
-
-        for (int x = 0; x < cols; x += 2)
+        int x = 0;
+#if CVH_DETAIL_HAVE_AVX2_KERNEL
+        if (avx2)
+            x = decode_packed_row_avx2(src_row, dst_row, cols, uyvy_layout, rgb_order);
+#endif
+#if CVH_DETAIL_HAVE_OPENCV_UI && CV_SSE2
+        if (ui)
         {
-            const int base = x * 2;
+            for (; x <= cols - 16; x += 16)
+            {
+                yuv_ui::Bytes even, odd;
+                cv::v_load_deinterleave(src_row + static_cast<std::size_t>(x) * 2, even, odd);
+                const auto uv = cv::v_reinterpret_as_u16(uyvy_layout ? even : odd);
+                const auto u = yuv_ui::duplicate(cv::v_and(uv, cv::v_setall_u16(255)));
+                const auto v = yuv_ui::duplicate(cv::v_shr<8>(uv));
+                yuv_ui::store<true>(dst_row + static_cast<std::size_t>(x) * 3,
+                                    uyvy_layout ? odd : even, u, v, rgb_order);
+            }
+        }
+#endif
+        for (; x < cols; x += 2)
+        {
+            const std::size_t base = static_cast<std::size_t>(x) * 2;
             const int first0 = static_cast<int>(src_row[base + 0]);
             const int first1 = static_cast<int>(src_row[base + 1]);
             const int second0 = static_cast<int>(src_row[base + 2]);
@@ -198,7 +249,7 @@ inline void cvtcolor_yuv422packed_to_3ch_u8(const uchar* src_data,
 
             for (int i = 0; i < 2; ++i)
             {
-                const int dx = (x + i) * 3;
+                const std::size_t dx = static_cast<std::size_t>(x + i) * 3;
                 const int yy = (i == 0) ? yy0 : yy1;
                 const uchar b = cvtcolor_yuv420sp_channel_u8(yy, uu, vv, 0);
                 const uchar g = cvtcolor_yuv420sp_channel_u8(yy, uu, vv, 1);

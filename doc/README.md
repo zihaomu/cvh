@@ -183,6 +183,7 @@ Each step has its own commit and experiment record. The last row links to the hi
 - [G25 Canny 方向比较与弱边跟踪](cvh-p8-g25.md)
 - [G26 U8 模板匹配的四列相关计算](cvh-p8-g26.md)
 - [G27 透视变换的四列投影与三通道采样](cvh-p8-g27.md)
+- [G28 YUY2 与 UYVY 的 x86 解码](cvh-p8-g28.md)
 
 ## Project Reviews
 

@@ -194,7 +194,6 @@ TEST(CvtColorDispatchInternalTest,
             cpu::last_dispatch_tag(),
             cpu::neon_runtime_available()
                 ? cpu::DispatchTag::NEON
-                : decode_code == COLOR_YUV2BGR_YUY2 ? cpu::DispatchTag::Scalar
                 : cpu::avx2_fma_runtime_available() ? cpu::DispatchTag::AVX2
                 : detail::yuv_ui::enabled(34) ? cpu::DispatchTag::OpenCVUI
                                               : cpu::DispatchTag::Scalar);
@@ -332,6 +331,37 @@ TEST(CvtColorDispatchInternalTest, yuv_decode_ui_plane_offsets_channel_order_and
                                : detail::yuv_ui::enabled(width) ? cpu::DispatchTag::OpenCVUI
                                                                : cpu::DispatchTag::Scalar);
                 expect_u8_mat_equal(ref, actual);
+            }
+        }
+    }
+}
+
+TEST(CvtColorDispatchTest, packed_422_decode_matches_scalar_for_both_orders_and_tails)
+{
+    for (int width : {2, 14, 16, 18, 32, 34, 642})
+    {
+        Mat storage({7, width + 5}, CV_8UC2);
+        for (std::size_t i = 0; i < storage.total() * 2; ++i)
+            storage.data[i] = static_cast<uchar>((i * 97 + i / 5) & 255);
+        Mat input = storage(Range(1, 6), Range(1, width + 1));
+        for (int code : {COLOR_YUV2BGR_YUY2, COLOR_YUV2RGB_YUY2,
+                         COLOR_YUV2BGR_UYVY, COLOR_YUV2RGB_UYVY})
+        {
+            Mat scalar;
+            {
+                cvh::test::DispatchModeGuard guard(cpu::DispatchMode::ScalarOnly);
+                cvtColor(input, scalar, code);
+            }
+            for (auto mode : {cpu::DispatchMode::Auto, cpu::DispatchMode::OpenCVUIOnly,
+                              cpu::DispatchMode::Avx2Only})
+            {
+                cvh::test::DispatchModeGuard guard(mode);
+                Mat output;
+                cvtColor(input, output, code);
+                expect_u8_mat_equal(scalar, output);
+                const bool avx = width >= 16 && mode != cpu::DispatchMode::OpenCVUIOnly &&
+                                 cpu::avx2_fma_runtime_available();
+                EXPECT_EQ(cpu::last_dispatch_tag() == cpu::DispatchTag::AVX2, avx);
             }
         }
     }

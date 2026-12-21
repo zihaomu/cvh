@@ -595,5 +595,5 @@ G2b1 [Linux 双机复验](https://github.com/zihaomu/cvh/actions/runs/5001964410
 | [G25](cvh-p8-g25.md) Canny | 实现完成，待双平台复核 | L1、梯度方向、边界、滞后跟踪及上游差分 |
 | [G26](cvh-p8-g26.md) matchTemplate | 实现完成，待双平台复核 | U8 CCORR、步长、尾部和数值合同 |
 | [G27](cvh-p8-g27.md) 透视变换 | 实现完成，待双平台复核 | U8 C3 投影采样、边界及舍入，双平台对照 |
-| G28 YUY2 | 实施中 | 交织 4:2:2 解码、步长与尾部、真实 ISA |
-| G29 双平台复核 | 待做 | 校验和、上游、CI、内部逐轮与 Pipeline 稳定性 |
+| [G28](cvh-p8-g28.md) YUY2 | 实现完成，待双平台复核 | 交织 4:2:2 解码、步长与尾部、真实 ISA |
+| G29 双平台复核 | 实施中 | 校验和、上游、CI、内部逐轮与 Pipeline 稳定性 |
