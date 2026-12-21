@@ -70,31 +70,39 @@ TEST(GaussianBlurTest, supports_cv32f_gaussian_roi_and_inplace)
 TEST(GaussianBlurTest, fixed5_simd_matches_scalar_at_ring_boundaries_and_tails)
 {
     for (int channels : {1, 3, 4})
-        for (int cols : {5, 35, 36, 65, 640})
+        for (int cols : {5, 32, 33, 35, 36, 65, 640})
         {
             Mat storage({11, cols + 5}, CV_MAKETYPE(CV_8U, channels));
             for (std::size_t x = 0; x < storage.total() * channels; ++x)
                 storage.data[x] = x % 5 ? 255 : static_cast<uchar>(x * 31);
             const Mat src = storage(Range(1, 10), Range(1, cols + 1));
-            for (int border : {BORDER_CONSTANT, BORDER_REPLICATE, BORDER_REFLECT_101})
+            // Non-isolated ROIs extend by one pixel on the left and by
+            // the full two-pixel radius on the right before dispatch.
+            for (bool isolated : {false, true})
             {
-                Mat scalar;
+                const int view_cols = isolated ? cols : cols + 3;
+                for (int border : {BORDER_CONSTANT, BORDER_REPLICATE, BORDER_REFLECT_101})
                 {
-                    cvh::test::DispatchModeGuard guard(cpu::DispatchMode::ScalarOnly);
-                    GaussianBlur(src, scalar, Size(5, 5), 0, 0, border);
-                }
-                for (auto mode : {cpu::DispatchMode::Auto, cpu::DispatchMode::OpenCVUIOnly,
-                                  cpu::DispatchMode::Avx2Only})
-                {
-                    cvh::test::DispatchModeGuard guard(mode);
-                    Mat actual;
-                    GaussianBlur(src, actual, Size(5, 5), 0, 0, border);
-                    EXPECT_EQ(cpu::last_dispatch_tag() == cpu::DispatchTag::AVX2,
-                              mode != cpu::DispatchMode::OpenCVUIOnly &&
-                              (cols - 4) * channels >= 32 && cpu::avx2_fma_runtime_available());
-                    for (int y = 0; y < 9; ++y)
-                        EXPECT_EQ(std::memcmp(scalar.data + y * scalar.step(0),
-                                              actual.data + y * actual.step(0), cols * channels), 0);
+                    const int flags = isolated ? border | BORDER_ISOLATED : border;
+                    Mat scalar;
+                    {
+                        cvh::test::DispatchModeGuard guard(cpu::DispatchMode::ScalarOnly);
+                        GaussianBlur(src, scalar, Size(5, 5), 0, 0, flags);
+                    }
+                    for (auto mode : {cpu::DispatchMode::Auto, cpu::DispatchMode::OpenCVUIOnly,
+                                      cpu::DispatchMode::Avx2Only})
+                    {
+                        cvh::test::DispatchModeGuard guard(mode);
+                        Mat actual;
+                        GaussianBlur(src, actual, Size(5, 5), 0, 0, flags);
+                        const bool expect_avx2 = mode != cpu::DispatchMode::OpenCVUIOnly &&
+                            (view_cols - 4) * channels >= 32 && cpu::avx2_fma_runtime_available();
+                        EXPECT_EQ(cpu::last_dispatch_tag() == cpu::DispatchTag::AVX2, expect_avx2)
+                            << "channels=" << channels << " cols=" << cols << " flags=" << flags;
+                        for (int y = 0; y < 9; ++y)
+                            EXPECT_EQ(std::memcmp(scalar.data + y * scalar.step(0),
+                                                  actual.data + y * actual.step(0), cols * channels), 0);
+                    }
                 }
             }
         }

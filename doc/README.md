@@ -186,6 +186,7 @@ Each step has its own commit and experiment record. The last row links to the hi
 - [G28 YUY2 与 UYVY 的 x86 解码](cvh-p8-g28.md)
 - [G23b 5×5 U8 高斯的 AVX2 行处理](cvh-p8-g23b.md)
 - [G23c 平方盒式滤波的三行缓存](cvh-p8-g23c.md)
+- [G29a 高斯 ROI 分派断言复核](cvh-p8-g29a.md)
 
 ## Project Reviews
 
