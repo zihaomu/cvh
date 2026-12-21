@@ -1340,6 +1340,45 @@ TEST(PipelineDispatchTest, packed_avx2_letterbox_handles_padding_and_last_source
     }
 }
 
+TEST(PipelineDispatchTest, nearest_half_width_avx2_matches_scalar_with_roi_padding_and_tail)
+{
+    using cvh::cpu::DispatchMode;
+    for (const int cols : {63, 64, 71})
+    {
+        const int width = 2 * cols;
+        const auto storage = makeLinearDispatchInput(width + 1, 38);
+        const auto input = storage(cvh::Range(1, 38), cvh::Range(1, width + 1));
+        for (bool letterbox : {false, true})
+        {
+            auto builder = cvh::pipe(
+                cvh::imageDesc(width, 37, cvh::PixelFormat::BGR8),
+                cvh::tensorDesc<float>({1, 3, 42, cols}, cvh::Layout::NCHW));
+            if (letterbox)
+                builder.color(cvh::Color::RGB)
+                    .letterbox(cols, 42, {0.5f, 114.5f, 254.5f}, cvh::Interpolation::Nearest)
+                    .normalize({123.675f, 116.28f, 103.53f}, {58.395f, 57.12f, 57.375f});
+            else
+                builder.resize(cols, 42, cvh::Interpolation::Nearest).normalize({11.5f}, {7.0f});
+            const auto plan = builder.layout(cvh::Layout::NCHW).prepare();
+            const auto scalar = runLinearDispatch(plan, input, cols, 42, DispatchMode::ScalarOnly);
+            for (auto mode : {DispatchMode::Auto, DispatchMode::Avx2Only, DispatchMode::NeonOnly})
+            {
+                const auto result = runLinearDispatch(plan, input, cols, 42, mode);
+                expectSameFloatMatBits(scalar.output, result.output);
+                const bool avx = cols >= 64 && mode != DispatchMode::NeonOnly &&
+                                 cvh::cpu::avx2_fma_runtime_available();
+                EXPECT_EQ(result.info.observed_isa == cvh::PipelineRoute::Avx2, avx);
+                if (avx)
+                {
+                    EXPECT_EQ(result.dispatch_tag, cvh::cpu::DispatchTag::AVX2);
+                    EXPECT_STREQ(result.info.actual_kernel, "packed-f32-nearest-x2-nchw-avx2");
+                    EXPECT_EQ(result.kernel_route, "map=exact2;load=contiguous48;tail=scalar");
+                }
+            }
+        }
+    }
+}
+
 TEST(PipelineDispatchTest, nearest_half_width_neon_matches_forced_scalar)
 {
     cvh::Mat storage({24, 24}, CV_8UC3);

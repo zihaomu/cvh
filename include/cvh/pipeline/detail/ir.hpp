@@ -66,6 +66,7 @@ enum class PipelineModelInputKernelKind : std::uint8_t
     PackedF32Avx2,
     LinearNchwNeonChannels,
     LinearNchwAvx2Pairs,
+    NearestX2NchwAvx2,
 };
 
 inline const char* pipelineModelInputKernelName(
@@ -87,6 +88,8 @@ inline const char* pipelineModelInputKernelName(
         return "packed-f32-linear-nchw-neon-channels";
     case PipelineModelInputKernelKind::LinearNchwAvx2Pairs:
         return "packed-f32-linear-nchw-avx2-pairs";
+    case PipelineModelInputKernelKind::NearestX2NchwAvx2:
+        return "packed-f32-nearest-x2-nchw-avx2";
     case PipelineModelInputKernelKind::PackedF32Avx2:
         return "packed-f32-avx2-gather";
     }

@@ -989,10 +989,14 @@ private:
                     observed_isa = PipelineRoute::Avx2;
                     actual_kernel = group.candidate_kernel;
                     cpu::set_last_dispatch_tag(cpu::DispatchTag::AVX2);
-                    cpu::set_last_kernel_route(
-                        group.model_input_kernel == detail::PipelineModelInputKernelKind::LinearNchwAvx2Pairs
-                        ? "map=prepared;load=pair64;tail=scalar"
-                        : "map=prepared;load=gather3;tail=scalar");
+                    using Kernel = detail::PipelineModelInputKernelKind;
+                    if (group.model_input_kernel == Kernel::NearestX2NchwAvx2)
+                        cpu::set_last_kernel_route("map=exact2;load=contiguous48;tail=scalar");
+                    else
+                        cpu::set_last_kernel_route(
+                            group.model_input_kernel == Kernel::LinearNchwAvx2Pairs
+                            ? "map=prepared;load=pair64;tail=scalar"
+                            : "map=prepared;load=gather3;tail=scalar");
                 }
                 else
 #endif

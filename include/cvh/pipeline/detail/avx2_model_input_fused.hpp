@@ -107,6 +107,43 @@ CVH_DETAIL_TARGET_AVX2 inline int linearPairsRowAvx2(
     return x;
 }
 
+CVH_DETAIL_TARGET_AVX2 inline int nearestX2RowAvx2(
+    const PipelinePlannedStage& g, const unsigned char* row, bool swap,
+    const PipelineNormalizeOperation& params, float* output, int y)
+{
+    const int cols = g.output.image.width;
+    const std::size_t plane = static_cast<std::size_t>(cols) * g.output.image.height;
+    const auto mask = _mm256_set1_epi32(255);
+    // Each 24-byte half contains four selected triples at 0, 6, 12 and 18.
+    // Two overlapping loads per half stay inside the 48-byte input block.
+    const auto first = _mm256_broadcastsi128_si256(_mm_setr_epi8(
+        0, 1, 2, -1, 6, 7, 8, -1, 12, 13, 14, -1, -1, -1, -1, -1));
+    const auto last = _mm256_broadcastsi128_si256(_mm_setr_epi8(
+        -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 10, 11, 12, -1));
+    int x = 0;
+    for (; x <= cols - 8; x += 8)
+    {
+        const auto* p = row + 6 * x;
+        const auto a = _mm256_loadu2_m128i(reinterpret_cast<const __m128i*>(p + 24),
+                                           reinterpret_cast<const __m128i*>(p));
+        const auto b = _mm256_loadu2_m128i(reinterpret_cast<const __m128i*>(p + 32),
+                                           reinterpret_cast<const __m128i*>(p + 8));
+        auto pixels = _mm256_or_si256(_mm256_shuffle_epi8(a, first),
+                                      _mm256_shuffle_epi8(b, last));
+        for (int channel = 0; channel < 3; ++channel)
+        {
+            const int dst = swap ? 2 - channel : channel;
+            const int index = params.count == 1 ? 0 : dst;
+            const auto sample = _mm256_cvtepi32_ps(_mm256_and_si256(pixels, mask));
+            const auto value = _mm256_div_ps(_mm256_sub_ps(sample, _mm256_set1_ps(params.mean[index])),
+                                             _mm256_set1_ps(params.stddev[index]));
+            _mm256_storeu_ps(output + dst * plane + static_cast<std::size_t>(cols) * y + x, value);
+            pixels = _mm256_srli_epi32(pixels, 8);
+        }
+    }
+    return x;
+}
+
 template<bool Nearest>
 CVH_DETAIL_TARGET_AVX2 inline int packedF32RowAvx2(
     const PipelinePlannedStage& geometry, const unsigned char* row0,

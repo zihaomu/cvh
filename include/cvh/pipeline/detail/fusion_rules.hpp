@@ -99,13 +99,10 @@ inline bool isLinearChannelReduction(const PipelinePlanImpl& plan)
     return true;
 }
 
-inline bool isPackedF32NeonCandidate(const PipelinePlanImpl& plan)
+// With nearest sampling, an exact 2:1 width maps x to 2*x. Both
+// backends use the prepared vertical map independently of this ratio.
+inline bool isNearestX2Nchw(const PipelinePlanImpl& plan)
 {
-#if CVH_DETAIL_HAVE_NEON_KERNEL
-    if (!isPackedF32ModelInputFusion(plan))
-    {
-        return false;
-    }
     std::size_t index = plan.stages.size() == 4 ? 1 : 0;
     const PipelinePlannedStage& geometry = plan.stages[index];
     const bool resize =
@@ -132,10 +129,6 @@ inline bool isPackedF32NeonCandidate(const PipelinePlanImpl& plan)
            static_cast<std::size_t>(content_width) *
                    static_cast<std::size_t>(content_height) >=
                256;
-#else
-    (void)plan;
-    return false;
-#endif
 }
 
 inline bool isPackedF32LinearX3NeonCandidate(

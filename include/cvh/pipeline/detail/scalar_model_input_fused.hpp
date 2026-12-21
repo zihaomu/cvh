@@ -72,6 +72,8 @@ inline PipelineStatus executePackedModelInputFused(
 #if CVH_DETAIL_HAVE_AVX2_KERNEL
     const auto vector_prefix = [&](const uchar* row0, const uchar* row1, float wy, int y) {
         const bool nchw = layout.operation.layout.target == Layout::NCHW;
+        if (group.model_input_kernel == PipelineModelInputKernelKind::NearestX2NchwAvx2)
+            return nearestX2RowAvx2(geometry, row0, swap_channels, parameters, target_data, y);
         if (group.model_input_kernel == PipelineModelInputKernelKind::LinearNchwAvx2Pairs)
             return linearPairsRowAvx2(geometry, row0, row1, wy, swap_channels, parameters, target_data, y);
         return nearest
@@ -166,25 +168,27 @@ inline PipelineStatus executePackedModelInputFused(
         padding[c] = normalized_lut[c][value];
     }
     const bool nchw = layout.operation.layout.target == Layout::NCHW;
-    for (int y = 0; y < rows; ++y)
+    const int top = geometry.transform.pad_top;
+    const int bottom = top + geometry.transform.resized_height;
+    if (nchw)
+    {
+        // All rows above and below the content are contiguous within each plane.
+        for (int c = 0; c < 3; ++c)
+        {
+            float* plane = target_data + static_cast<std::size_t>(c) * rows * cols;
+            std::fill_n(plane, static_cast<std::size_t>(top) * cols, padding[c]);
+            std::fill(plane + static_cast<std::size_t>(bottom) * cols,
+                      plane + static_cast<std::size_t>(rows) * cols, padding[c]);
+        }
+    }
+    for (int y = nchw ? top : 0; y < (nchw ? bottom : rows); ++y)
     {
         const int geometry_y = y - geometry.transform.pad_top;
         if (geometry_y < 0 || geometry_y >= geometry.transform.resized_height)
         {
-            if (nchw)
-            {
-                for (int c = 0; c < 3; ++c)
-                {
-                    float* row = target_data + (static_cast<std::size_t>(c) * rows + y) * cols;
-                    std::fill_n(row, cols, padding[c]);
-                }
-            }
-            else
-            {
-                float* row = target_data + static_cast<std::size_t>(y) * cols * 3;
-                for (int x = 0; x < cols; ++x, row += 3)
-                    std::copy_n(padding, 3, row);
-            }
+            float* row = target_data + static_cast<std::size_t>(y) * cols * 3;
+            for (int x = 0; x < cols; ++x, row += 3)
+                std::copy_n(padding, 3, row);
             continue;
         }
         const int source_y0 = geometry.y0[static_cast<std::size_t>(geometry_y)];

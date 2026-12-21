@@ -199,6 +199,7 @@ Each step has its own commit and experiment record. The last row links to the hi
 - [G31 浮点 remap 分块坐标换算](cvh-p8-g31.md)
 - [G32 单通道双边滤波的距离权重表](cvh-p8-g32.md)
 - [G33 M5 单精度矩阵乘法的打包和计算](cvh-p8-g33.md)
+- [G34 PF6 最近邻采样与分平面补边](cvh-p8-g34.md)
 
 ## Project Reviews
 
