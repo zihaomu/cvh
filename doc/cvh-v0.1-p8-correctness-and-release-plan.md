@@ -1,8 +1,11 @@
 # cvh P8 工作计划：修复兼容性问题并交付 v0.1.0
 
-更新于 2026-12-21 · [第 17 节](#17-逐像素运算与稳定性)实施中。 [第 16 节](#16-滤波复核pf3-与图像输入热点)已完成双平台复核。性能未达标，暂不发布。
+更新于 2026-12-21 · [第 17 节](#17-逐像素运算与稳定性)已完成双平台复核。性能未达标，暂不发布。
 
-**本轮结论**　`3e5687b` 的[三平台 CI](https://github.com/zihaomu/cvh/actions/runs/50754686053)通过。
+**本轮结论**　`a2e1c7f` 的[三平台 CI](https://github.com/zihaomu/cvh/actions/runs/50789991595)六项作业通过。
+[G35](cvh-p8-g35.md) 和[原始数据](../benchmark/opencv_compare/results/2026-12-21-p8-pixel/README.md)记录了 JET、浮点 remap、双边滤波与 PF6 的改进。M5 和 EPYC 9V45 内部原判分别有 905 和 196 对超限，Pipeline 通过 0/12 和 1/12。M5 的独立复测通过 3/12，保留主测判定和原门槛。
+
+**G29 结论**　`3e5687b` 的[三平台 CI](https://github.com/zihaomu/cvh/actions/runs/50754686053)通过。
 [G29](cvh-p8-g29.md) 与[原始数据](../benchmark/opencv_compare/results/2026-12-21-p8-filters/README.md)记录了三版实测。内部原判在 M5、Intel Xeon Platinum 8573C 上分别有 751 和 108 对超限。
 两机 Pipeline 分别通过 2/12、10/12。保留原有门槛。
 
@@ -613,9 +616,9 @@ G2b1 [Linux 双机复验](https://github.com/zihaomu/cvh/actions/runs/5001964410
 
 | 步骤 | 状态 | 验收依据 |
 | --- | --- | --- |
-| [G30](cvh-p8-g30.md) applyColorMap | 实现完成，待双平台复核 | 内置色表全灰度对照、ROI、别名、上游与分派 |
-| [G31](cvh-p8-g31.md) remap | 实现完成，待双平台复核 | U8 C3 浮点线性映射，边界、分数舍入、尾部、步长 |
-| [G32](cvh-p8-g32.md) bilateralFilter | 实现完成，待双平台复核 | U8 C1 直径 5，权重、累加顺序、边界与布局敏感性 |
+| [G30](cvh-p8-g30.md) applyColorMap | 双平台验证通过，JET 耗时下降 | 内置色表全灰度对照、ROI、别名、上游与分派 |
+| [G31](cvh-p8-g31.md) remap | 双平台各 18 对均未超限 | U8 C3 浮点线性映射，边界、分数舍入、尾部、步长 |
+| [G32](cvh-p8-g32.md) bilateralFilter | 双平台各 18 对均未超限，仍慢于上游 | U8 C1 直径 5，权重、累加顺序、边界与布局敏感性 |
 | [G33](cvh-p8-g33.md) F32 GEMM | 实验完成，未保留候选 | M5 分离 512 方阵打包与计算，保留有重复证据的改进 |
-| [G34](cvh-p8-g34.md) Pipeline | 实现完成，待双平台复核 | PF6 填充与输出，复核慢样本、实际分派、逐位与零分配 |
-| G35 双平台复核 | 实施中 | 三平台 CI、上游、内部六对、Pipeline、剩余瓶颈与发布判定 |
+| [G34](cvh-p8-g34.md) Pipeline | AVX2 提速，稳定性未达标 | PF6 填充与输出，复核慢样本、实际分派、逐位与零分配 |
+| [G35](cvh-p8-g35.md) 双平台复核 | 复核完成，正确性通过，性能未达标 | 三平台 CI、上游、内部六对、Pipeline、剩余瓶颈与发布判定 |

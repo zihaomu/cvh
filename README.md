@@ -14,14 +14,17 @@ affiliated with or endorsed by the OpenCV project.
 
 Repository: [github.com/zihaomu/cvh](https://github.com/zihaomu/cvh)
 
-> **Latest performance report:** [Apple M5 vs OpenCV, P8 filters and input · 2026-12-21](benchmark/opencv_compare/results/2026-12-21-p8-filters-apple-m5-opencv-upstream-performance.en.md)
+> **Latest performance report:** [Apple M5 vs OpenCV, P8 pixel operations and PF6 · 2026-12-21](benchmark/opencv_compare/results/2026-12-21-p8-pixel-apple-m5-opencv-upstream-performance.en.md)
 >
-> [Linux x86-64 vs OpenCV](benchmark/opencv_compare/results/2026-12-21-p8-filters-linux-x86-64-opencv-upstream-performance.en.md) · [Two-platform review](benchmark/opencv_compare/results/2026-12-21-p8-filters/README.md) · [Result archive](benchmark/opencv_compare/results/README.md)
+> [Linux x86-64 vs OpenCV](benchmark/opencv_compare/results/2026-12-21-p8-pixel-linux-x86-64-opencv-upstream-performance.en.md) · [Two-platform review](benchmark/opencv_compare/results/2026-12-21-p8-pixel/README.md) · [Result archive](benchmark/opencv_compare/results/README.md)
 >
 > Across 369 supported single-threaded Auto cases, the geometric mean of
-> OpenCV time divided by cvh time was 0.9130 on Apple M5 and 0.8783 on
-> Intel Xeon Platinum 8573C. Against 256c6f0, 1080p Canny time fell by 79% on M5 and
-> 91% on Linux. Internal timing and Pipeline checks remain open.
+> OpenCV time divided by cvh time was 0.9099 on Apple M5 and 0.8344 on
+> AMD EPYC 9V45. Compared with 6d17148, 1080p float-map remapping took
+> 30.6% less time on M5 and 60.3% less on Linux. Internal timing and
+> Pipeline stability checks remain open.
+>
+> [Previous filter and input results](benchmark/opencv_compare/results/2026-12-21-p8-filters/README.md)
 >
 > [Previous geometry and video results](benchmark/opencv_compare/results/2026-12-18-p8-video/README.md) · [Previous operator and Pipeline results](benchmark/opencv_compare/results/2026-12-18-p8-five/README.md) · [Internal timing controls](benchmark/opencv_compare/results/2026-12-17-p8-gate/README.md)
 >

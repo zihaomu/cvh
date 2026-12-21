@@ -8,6 +8,18 @@ a short-call diagnostic.
 
 ## Current Snapshot
 
+[2026-12-21 P8 pixel operations and PF6](2026-12-21-p8-pixel/README.md)
+compares 6d17148 with a2e1c7f. It covers JET color mapping, floating-point
+remap coordinates, bilateral weights, M5 matrix multiplication experiments
+and exact half-width nearest preprocessing. Both timing gates remain open.
+
+| Host | Product Auto | Raw data | Configuration |
+| --- | --- | --- | --- |
+| Apple M5 | [English report](2026-12-21-p8-pixel-apple-m5-opencv-upstream-performance.en.md) | [CSV](2026-12-21-p8-pixel-apple-m5-opencv-upstream-performance.csv) | [Metadata](2026-12-21-p8-pixel-apple-m5-opencv-upstream-performance.meta.json) |
+| Linux AMD EPYC 9V45 | [English report](2026-12-21-p8-pixel-linux-x86-64-opencv-upstream-performance.en.md) | [CSV](2026-12-21-p8-pixel-linux-x86-64-opencv-upstream-performance.csv) | [Metadata](2026-12-21-p8-pixel-linux-x86-64-opencv-upstream-performance.meta.json) |
+
+## Previous filter and input measurements
+
 [2026-12-21 P8 filters and input](2026-12-21-p8-filters/README.md)
 compares 256c6f0 with 3e5687b. It includes the first build 3e6ab23,
 two historical controls, separate comparisons for filtering and YUV,

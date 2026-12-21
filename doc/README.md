@@ -6,6 +6,9 @@ binary dependency of the normal cvh package.
 
 ## Getting started and release
 
+- [P8 pixel operations and PF6](../benchmark/opencv_compare/results/2026-12-21-p8-pixel/README.md)
+  covers a2e1c7f on Apple M5 and AMD EPYC 9V45. The [G35 review](cvh-p8-g35.md)
+  includes the performance gates, repeated controls and remaining bottlenecks.
 - [P8 filters and input](../benchmark/opencv_compare/results/2026-12-21-p8-filters/README.md)
   covers 3e5687b on Apple M5 and Intel Xeon Platinum 8573C. The [G29 review](cvh-p8-g29.md)
   explains the remaining regressions and Pipeline stability results.
@@ -195,11 +198,13 @@ Each step has its own commit and experiment record. The last row links to the hi
 - [G29 双平台复核和剩余性能问题](cvh-p8-g29.md)
 
 ### P8 pixel operations and stability
+
 - [G30 内置色表查表转换](cvh-p8-g30.md)
 - [G31 浮点 remap 分块坐标换算](cvh-p8-g31.md)
 - [G32 单通道双边滤波的距离权重表](cvh-p8-g32.md)
 - [G33 M5 单精度矩阵乘法的打包和计算](cvh-p8-g33.md)
 - [G34 PF6 最近邻采样与分平面补边](cvh-p8-g34.md)
+- [G35 双平台验收与剩余瓶颈](cvh-p8-g35.md)
 
 ## Project Reviews
 
