@@ -2,10 +2,13 @@
 #define CVH_IMGPROC_REMAP_H
 
 #include "../core/detail/dispatch_control.h"
+#include "../core/detail/cpu_features.hpp"
 #include "convert_maps.h"
 #include "detail/geometric_sampling.hpp"
 
 #include <algorithm>
+#include <cfenv>
+#include <limits>
 
 namespace cvh {
 namespace detail {
@@ -18,6 +21,65 @@ inline const char* last_remap_algorithm_path()
     return g_last_remap_algorithm_path;
 }
 
+// Scale by a power of two before rounding. Arithmetic shifts give the
+// floor for negative coordinates, with the low bits encoding the fraction.
+// Stop at an out-of-range group and let the original wide conversion handle it.
+#if CVH_DETAIL_HAVE_AVX2_KERNEL
+CVH_DETAIL_TARGET_AVX2 inline int remap_pack_xy_avx2(
+    const float* x, const float* y, int* xy, ushort* fractions, int count)
+{
+    const auto scale = _mm256_set1_ps(INTER_TAB_SIZE);
+    const auto mask = _mm256_set1_epi32(INTER_TAB_SIZE - 1);
+    const auto invalid = _mm256_set1_epi32(std::numeric_limits<int>::min());
+    int i = 0;
+    for (; i <= count - 8; i += 8)
+    {
+        const auto sx = _mm256_cvtps_epi32(_mm256_mul_ps(_mm256_loadu_ps(x + i), scale));
+        const auto sy = _mm256_cvtps_epi32(_mm256_mul_ps(_mm256_loadu_ps(y + i), scale));
+        const auto bad = _mm256_or_si256(_mm256_cmpeq_epi32(sx, invalid), _mm256_cmpeq_epi32(sy, invalid));
+        if (!_mm256_testz_si256(bad, bad))
+            break;
+        const auto ix = _mm256_srai_epi32(sx, INTER_BITS);
+        const auto iy = _mm256_srai_epi32(sy, INTER_BITS);
+        const auto lo = _mm256_unpacklo_epi32(ix, iy);
+        const auto hi = _mm256_unpackhi_epi32(ix, iy);
+        _mm256_storeu_si256(reinterpret_cast<__m256i*>(xy + 2 * i),
+                            _mm256_permute2x128_si256(lo, hi, 0x20));
+        _mm256_storeu_si256(reinterpret_cast<__m256i*>(xy + 2 * i + 8),
+                            _mm256_permute2x128_si256(lo, hi, 0x31));
+        const auto f = _mm256_or_si256(_mm256_and_si256(sx, mask),
+                                       _mm256_slli_epi32(_mm256_and_si256(sy, mask), INTER_BITS));
+        _mm_storeu_si128(reinterpret_cast<__m128i*>(fractions + i),
+                         _mm_packs_epi32(_mm256_castsi256_si128(f), _mm256_extracti128_si256(f, 1)));
+    }
+    return i;
+}
+#endif
+
+#if CVH_DETAIL_HAVE_NEON_KERNEL
+inline int remap_pack_xy_neon(
+    const float* x, const float* y, int* xy, ushort* fractions, int count)
+{
+    const auto mask = vdupq_n_s32(INTER_TAB_SIZE - 1);
+    const auto limit = vdupq_n_f32(2147483648.0f);
+    int i = 0;
+    for (; i <= count - 4; i += 4)
+    {
+        const auto fx = vmulq_n_f32(vld1q_f32(x + i), INTER_TAB_SIZE);
+        const auto fy = vmulq_n_f32(vld1q_f32(y + i), INTER_TAB_SIZE);
+        if (!vminvq_u32(vandq_u32(vcltq_f32(vabsq_f32(fx), limit), vcltq_f32(vabsq_f32(fy), limit))))
+            break;
+        const auto sx = vcvtnq_s32_f32(fx);
+        const auto sy = vcvtnq_s32_f32(fy);
+        const int32x4x2_t pair = {{vshrq_n_s32(sx, INTER_BITS), vshrq_n_s32(sy, INTER_BITS)}};
+        vst2q_s32(xy + 2 * i, pair);
+        const auto f = vorrq_s32(vandq_s32(sx, mask), vshlq_n_s32(vandq_s32(sy, mask), INTER_BITS));
+        vst1_u16(fractions + i, vmovn_u32(vreinterpretq_u32_s32(f)));
+    }
+    return i;
+}
+#endif
+
 template<typename T>
 inline void remap_typed(const Mat& source,
                         Mat& destination,
@@ -28,6 +90,16 @@ inline void remap_typed(const Mat& source,
                         const Scalar& border_value)
 {
     const bool fixed = map1.type() == CV_16SC2;
+#if CVH_DETAIL_HAVE_AVX2_KERNEL || CVH_DETAIL_HAVE_NEON_KERNEL
+    const auto mode = cpu::dispatch_mode();
+#if CVH_DETAIL_HAVE_AVX2_KERNEL
+    const bool pack_xy = (mode == cpu::DispatchMode::Auto || mode == cpu::DispatchMode::Avx2Only)
+                         && cpu::avx2_fma_runtime_available();
+#else
+    const bool pack_xy = (mode == cpu::DispatchMode::Auto || mode == cpu::DispatchMode::NeonOnly)
+                         && cpu::neon_runtime_available() && std::fegetround() == FE_TONEAREST;
+#endif
+#endif
     for (int row = 0; row < map1.size[0]; ++row)
     {
         T* output = reinterpret_cast<T*>(
@@ -99,7 +171,26 @@ inline void remap_typed(const Mat& source,
                     const int count = std::min(
                         block_size,
                         map1.size[1] - block_start);
-                    for (int index = 0; index < count; ++index)
+                    int index = 0;
+#if CVH_DETAIL_HAVE_AVX2_KERNEL || CVH_DETAIL_HAVE_NEON_KERNEL
+                    if (float_map2 && pack_xy)
+                    {
+#if CVH_DETAIL_HAVE_AVX2_KERNEL
+                        index = remap_pack_xy_avx2(float_map1 + block_start, float_map2 + block_start,
+                                                   coordinates, fractions, count);
+                        if (index)
+                            cpu::set_last_dispatch_tag(cpu::DispatchTag::AVX2);
+#else
+                        index = remap_pack_xy_neon(float_map1 + block_start, float_map2 + block_start,
+                                                   coordinates, fractions, count);
+                        if (index)
+                            cpu::set_last_dispatch_tag(cpu::DispatchTag::NEON);
+#endif
+                        if (index)
+                            cpu::set_last_kernel_route("remap:xy=vector;sample=fixed;tail=scalar");
+                    }
+#endif
+                    for (; index < count; ++index)
                     {
                         const int col = block_start + index;
                         const double source_x =
@@ -264,6 +355,7 @@ inline void remap(const Mat& src,
 {
     cpu::set_last_dispatch_tag(cpu::DispatchTag::Scalar);
     detail::g_last_remap_algorithm_path = "remap_generic";
+    cpu::set_last_kernel_route("remap:scalar");
     if (src.empty() || src.dims != 2)
     {
         CV_Error(Error::StsBadArg, "remap expects a non-empty 2D source");

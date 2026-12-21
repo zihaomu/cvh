@@ -1586,7 +1586,7 @@ void append_shape_rows(const Args& args, const ShapeCase& shape, std::vector<Res
                                logical_bytes(fixed_fractions)
                          : logical_bytes(map_x) + logical_bytes(map_y)),
                 result);
-            row.dispatch_path = "fixed_coordinate_block";
+            row.dispatch_path = cvh::cpu::dispatch_tag_name(cvh::cpu::last_dispatch_tag());
             row.note = fixed
                 ? "component=public_reuse;map=fixed;"
                   "sampler=shared_fixed_bilinear"

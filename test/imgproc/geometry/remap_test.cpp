@@ -1,3 +1,4 @@
+#include "test/support/dispatch_mode_guard.hpp"
 #include "test/imgproc/support/geometric_sampling_test_utils.hpp"
 
 TEST(RemapTest, remap_identity_and_alias_are_exact)
@@ -227,4 +228,46 @@ TEST(RemapTest, rejects_unsupported_map_type)
             Mat(),
             INTER_LINEAR),
         Exception);
+}
+
+TEST(RemapTest, paired_linear_maps_preserve_half_steps_negative_edges_and_block_tails)
+{
+    for (int cols : {3, 4, 7, 8, 17, 63, 64, 65, 131})
+    {
+        Mat input({9, cols + 6}, CV_8UC3);
+        fill_u8(input);
+        Mat src = input(Range(1, 8), Range(1, cols + 1));
+        Mat mx({7, cols + 3}, CV_32FC1), my({7, cols + 9}, CV_32FC1);
+        Mat x = mx(Range::all(), Range(1, cols + 1));
+        Mat y = my(Range::all(), Range(3, cols + 3));
+        for (int r = 0; r < 7; ++r)
+            for (int c = 0; c < cols; ++c)
+            {
+                x.at<float>(r, c) = c - 1.0f + ((c * 7 + r) % 65) / 64.0f;
+                y.at<float>(r, c) = r - 0.5f + ((c + r * 5) % 67) / 64.0f;
+            }
+        for (int border : {BORDER_CONSTANT, BORDER_REPLICATE, BORDER_REFLECT, BORDER_REFLECT_101})
+        {
+            Mat expected;
+            const Scalar fill(31, 71, 117);
+            {
+                cvh::test::DispatchModeGuard guard(cpu::DispatchMode::ScalarOnly);
+                remap(src, expected, x, y, INTER_LINEAR, border, fill);
+            }
+            for (auto mode : {cpu::DispatchMode::Auto, cpu::DispatchMode::Avx2Only,
+                              cpu::DispatchMode::NeonOnly, cpu::DispatchMode::OpenCVUIOnly})
+            {
+                cvh::test::DispatchModeGuard guard(mode);
+                Mat actual;
+                remap(src, actual, x, y, INTER_LINEAR, border, fill);
+                const bool neon = cols >= 4 && cpu::neon_runtime_available() &&
+                    (mode == cpu::DispatchMode::Auto || mode == cpu::DispatchMode::NeonOnly);
+                const bool avx = cols >= 8 && cpu::avx2_fma_runtime_available() &&
+                    (mode == cpu::DispatchMode::Auto || mode == cpu::DispatchMode::Avx2Only);
+                EXPECT_EQ(cpu::last_dispatch_tag(), avx ? cpu::DispatchTag::AVX2 :
+                          neon ? cpu::DispatchTag::NEON : cpu::DispatchTag::Scalar);
+                EXPECT_EQ(max_u8_difference(actual, expected), 0);
+            }
+        }
+    }
 }
