@@ -5,6 +5,7 @@
 #include "detail/common.h"
 
 #include <cmath>
+#include <cstddef>
 #include <type_traits>
 #include <vector>
 
@@ -56,6 +57,58 @@ inline std::vector<OffsetWeight> spatial_weights(int radius,
     }
     return weights;
 }
+
+#if CVH_ENABLE_OPTIMIZATION
+// A radius-two disk contains 13 taps. Only the three nonzero squared
+// distances need tables. Center the tables on zero to use signed differences.
+inline void run_gray_radius2(const uchar* padded, std::ptrdiff_t stride, Mat& dst,
+                             const std::vector<OffsetWeight>& spatial,
+                             const std::vector<float>& color_weights)
+{
+    float table[3][511];
+    for (int k = 0; k < 3; ++k)
+    {
+        // First tap on row -2, then the first two taps on row -1.
+        for (int i = 0; i < 256; ++i)
+            table[k][255 - i] = table[k][255 + i] = spatial[k].weight * color_weights[i];
+    }
+    const auto* far_weight = table[0] + 255;
+    const auto* diagonal = table[1] + 255;
+    const auto* near_weight = table[2] + 255;
+    for (int y = 0; y < dst.size[0]; ++y)
+    {
+        const auto* row = padded + static_cast<size_t>(y + 2) * stride + 2;
+        auto* out = dst.data + static_cast<size_t>(y) * dst.step(0);
+        for (int x = 0; x < dst.size[1]; ++x)
+        {
+            const auto* p = row + x;
+            const int center = *p;
+            float weight_sum = 0.0f, weighted_sum = 0.0f;
+            const auto add = [&](int value, const float* weights) {
+                const float weight = weights[value - center];
+                weight_sum += weight;
+                weighted_sum += weight * value;
+            };
+            // Preserve the row-major accumulation order, including the center.
+            add(p[-2 * stride], far_weight);
+            add(p[-stride - 1], diagonal);
+            add(p[-stride], near_weight);
+            add(p[-stride + 1], diagonal);
+            add(p[-2], far_weight);
+            add(p[-1], near_weight);
+            weight_sum += 1.0f;
+            weighted_sum += center;
+            add(p[1], near_weight);
+            add(p[2], far_weight);
+            add(p[stride - 1], diagonal);
+            add(p[stride], near_weight);
+            add(p[stride + 1], diagonal);
+            add(p[2 * stride], far_weight);
+            out[x] = saturate_cast<uchar>(weighted_sum * (1.0f / weight_sum));
+        }
+    }
+}
+#endif
 
 template<int Channels>
 inline void run_u8_padded(
@@ -137,6 +190,16 @@ inline void run_u8_padded(
         }
     }
 
+#if CVH_ENABLE_OPTIMIZATION
+    if (Channels == 1 && radius == 2 && src.total() >= 1024 &&
+        cpu::dispatch_mode() == cpu::DispatchMode::Auto)
+    {
+        g_last_bilateral_algorithm_path = "bilateral_gray_d5_lut";
+        cpu::set_last_kernel_route("bilateral:disk13;weights=distance_lut");
+        run_gray_radius2(padded.data(), padded_stride, dst, spatial, color_weights);
+        return;
+    }
+#endif
     std::vector<int> offsets(static_cast<size_t>(count));
     for (int index = 0; index < count; ++index)
     {
@@ -342,6 +405,7 @@ inline void bilateralFilter(const Mat& src,
                             int borderType = BORDER_DEFAULT)
 {
     cpu::set_last_dispatch_tag(cpu::DispatchTag::Scalar);
+    cpu::set_last_kernel_route("bilateral:generic");
     bilateral_filter_detail::g_last_bilateral_algorithm_path =
         "bilateral_generic";
     if (src.empty() || src.dims != 2 ||

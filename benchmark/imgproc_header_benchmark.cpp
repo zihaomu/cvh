@@ -1192,11 +1192,10 @@ void append_shape_rows(const Args& args, const ShapeCase& shape, std::vector<Res
             shape.cols,
             gray_bytes + logical_bytes(dst),
             result);
-        row.dispatch_path = "precomputed_lut";
+        row.dispatch_path = cvh::cpu::dispatch_tag_name(cvh::cpu::last_dispatch_tag());
         row.allocation_mode = "reuse";
-        row.note =
-            "component=public_reuse;border_indices=precomputed;"
-            "color_lut=f32";
+        row.note = std::string("component=public_reuse;border_indices=precomputed;color_lut=f32;algorithm=")
+                   + cvh::bilateral_filter_detail::last_bilateral_algorithm_path();
         rows.push_back(row);
     }
 

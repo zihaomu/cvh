@@ -197,6 +197,7 @@ Each step has its own commit and experiment record. The last row links to the hi
 ### P8 pixel operations and stability
 - [G30 内置色表查表转换](cvh-p8-g30.md)
 - [G31 浮点 remap 分块坐标换算](cvh-p8-g31.md)
+- [G32 单通道双边滤波的距离权重表](cvh-p8-g32.md)
 
 ## Project Reviews
 
