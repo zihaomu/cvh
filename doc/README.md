@@ -181,6 +181,7 @@ Each step has its own commit and experiment record. The last row links to the hi
 - [G23 高斯核尺寸与滤波历史对照](cvh-p8-g23.md)
 - [G24 按通道处理线性缩小与相邻像素载入](cvh-p8-g24.md)
 - [G25 Canny 方向比较与弱边跟踪](cvh-p8-g25.md)
+- [G26 U8 模板匹配的四列相关计算](cvh-p8-g26.md)
 
 ## Project Reviews
 

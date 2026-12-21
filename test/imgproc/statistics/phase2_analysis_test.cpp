@@ -385,3 +385,39 @@ TEST(TemplateMatchPhase2Test, forced_ui_matches_scalar_with_roi_tail_and_fallbac
         }
     }
 }
+
+TEST(TemplateMatchPhase2Test, packed_u8_four_columns_matches_scalar_and_checks_sum_bound)
+{
+    struct RestoreMode
+    {
+        cpu::DispatchMode previous = cpu::dispatch_mode();
+        ~RestoreMode() { cpu::set_dispatch_mode(previous); }
+    } guard;
+    for (int width : {15, 16, 19, 32, 256, 257})
+    {
+        const int height = width >= 256 ? 256 : 13;
+        Mat storage({height + 3, width + 11}, CV_8UC1);
+        for (int row = 0; row < storage.size[0]; ++row)
+            for (int x = 0; x < storage.size[1]; ++x)
+                storage.at<uchar>(row, x) = width >= 256 ? 255 :
+                    static_cast<uchar>(x * 127 + row * 19 + row * x);
+        const Mat image = storage(Range(0, height + 1), Range(1, width + 7));
+        const Mat templ = storage(Range(2, height + 2), Range(3, width + 3));
+        for (int method : {TM_SQDIFF, TM_SQDIFF_NORMED, TM_CCORR, TM_CCORR_NORMED})
+        {
+            Mat scalar;
+            cpu::set_dispatch_mode(cpu::DispatchMode::ScalarOnly);
+            matchTemplate(image, templ, scalar, method);
+            for (auto mode : {cpu::DispatchMode::Auto, cpu::DispatchMode::Avx2Only})
+            {
+                Mat result;
+                cpu::set_dispatch_mode(mode);
+                matchTemplate(image, templ, result, method);
+                EXPECT_EQ(cpu::last_dispatch_tag() == cpu::DispatchTag::AVX2,
+                          width >= 16 && width <= 256 && cpu::avx2_fma_runtime_available());
+                for (int index = 0; index < static_cast<int>(scalar.total()); ++index)
+                    EXPECT_EQ(result.at<float>(index), scalar.at<float>(index));
+            }
+        }
+    }
+}

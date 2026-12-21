@@ -536,6 +536,11 @@ void append_phase2_cases(const Args& args, std::vector<CompareRow>& rows)
             result.note);
         rows.back().cvh_probe = result.cvh_probe;
         rows.back().layout = result.layout;
+        if (result.op == "MATCH_TEMPLATE" && result.dispatch_path == "avx2")
+        {
+            rows.back().algorithm_path = "correlation_four_columns";
+            rows.back().kernel_route = result.kernel_route;
+        }
         g_sink ^=
             static_cast<std::uint64_t>(result.cvh_ms * 1.0e9) ^
             static_cast<std::uint64_t>(result.opencv_ms * 1.0e9);

@@ -2332,14 +2332,9 @@ void append_v01_histogram_template_rows(const Args& args,
             rows);
         const cvh::cpu::DispatchTag dispatch =
             cvh::cpu::last_dispatch_tag();
-        rows.back().dispatch_path =
-            dispatch == cvh::cpu::DispatchTag::OpenCVUI
-                ? "opencv_ui"
-                : "public_header_scalar";
-        rows.back().note =
-            dispatch == cvh::cpu::DispatchTag::OpenCVUI
-                ? "method-specialized correlation; squared-window integral"
-                : "typed scalar fallback; squared-window integral";
+        rows.back().dispatch_path = dispatch == cvh::cpu::DispatchTag::Scalar
+            ? "public_header_scalar" : cvh::cpu::dispatch_tag_name(dispatch);
+        rows.back().note = cvh::cpu::last_kernel_route();
     }
 }
 

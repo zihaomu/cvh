@@ -51,6 +51,7 @@ struct Phase2BenchmarkResult
     std::string op;
     std::string variant;
     std::string dispatch_path;
+    std::string kernel_route;
     std::string depth;
     int channels = 1;
     std::string layout = "continuous";
