@@ -650,4 +650,5 @@ G2b1 [Linux 双机复验](https://github.com/zihaomu/cvh/actions/runs/5001964410
 | [G44](cvh-p8-g44.md) Linux Sobel | 本地专项通过，待原生验证 | U8 C1、C3、C4 到 F32 的导数、尾部、步长及边界，实测 ISA |
 | [G45](cvh-p8-g45.md) M5 透视变换 | 两组 1080p 筛查均提速，待完整复核 | U8 C3 投影、坐标和舍入、上游结果与性能 |
 | [G46](cvh-p8-g46.md) Pipeline 稳定性 | 诊断与兼容测试通过，待稳定性复核 | 保留三会话原判，复查频率、缓存、调度和线程计时证据 |
-| G47 双平台复核 | 采集中 | 完整 Auto、强制路径、内部六对、Pipeline、三平台 CI 与发布判断 |
+| [G47a](cvh-p8-g47a.md) 测试清单 | 已核对首轮 XML，等待完整 CI | 逐项核对新增的 1 个 Core 和 2 个 Imgproc 测试，保持失败及跳过为零 |
+| G47 双平台复核 | 性能采集中，修正清单后复核三平台 CI | 完整 Auto、强制路径、内部六对、Pipeline、三平台 CI 与发布判断 |
