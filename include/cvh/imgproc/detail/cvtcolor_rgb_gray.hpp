@@ -3,6 +3,8 @@
 
 #include "fastpath_common.hpp"
 
+#include "cvtcolor_yuv_ui.hpp"
+
 namespace cvh
 {
 namespace detail
@@ -430,6 +432,14 @@ inline void cvtcolor_yuv_to_3ch(const uchar* src_data,
                          int cols,
                          bool rgb_order)
 {
+#if CVH_DETAIL_HAVE_OPENCV_UI && CV_SSE2
+    const bool use_ui = std::is_same_v<T, uchar> && yuv_ui::enabled(cols);
+    if (use_ui)
+    {
+        cpu::set_last_dispatch_tag(cpu::DispatchTag::OpenCVUI);
+        cpu::set_last_kernel_route("cvtcolor_yuv444:decode=opencv_ui;tail=scalar");
+    }
+#endif
     const bool do_parallel = should_parallelize_cvtcolor(rows, cols, 3);
     const float delta = std::is_same_v<T, uchar> ? 128.0f : 0.5f;
     parallel_for_index_if(do_parallel, rows, [&](int y) {
@@ -437,6 +447,18 @@ inline void cvtcolor_yuv_to_3ch(const uchar* src_data,
         T* dst_row = reinterpret_cast<T*>(dst_data + static_cast<std::size_t>(y) * dst_step);
 
         int x = 0;
+#if CVH_DETAIL_HAVE_OPENCV_UI && CV_SSE2
+        if constexpr (std::is_same_v<T, uchar>)
+        {
+            if (use_ui)
+                for (; x <= cols - 16; x += 16)
+                {
+                    yuv_ui::Bytes luma, u, v;
+                    cv::v_load_deinterleave(src_row + 3 * x, luma, u, v);
+                    yuv_ui::store<false>(dst_row + 3 * x, luma, u, v, rgb_order);
+                }
+        }
+#endif
         for (; x + 3 < cols; x += 4)
         {
             for (int i = 0; i < 4; ++i)

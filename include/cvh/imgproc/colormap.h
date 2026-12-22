@@ -2,6 +2,7 @@
 #define CVH_IMGPROC_COLORMAP_H
 
 #include "detail/common.h"
+#include "../core/detail/dispatch_control.h"
 
 #include <algorithm>
 #include <array>
@@ -134,6 +135,33 @@ inline void applyColorMap(const Mat& src, Mat& dst, int colormap)
 
     const Mat source = src.data == dst.data ? src.clone() : src;
     dst.create(source.shape(), CV_8UC3);
+    cpu::set_last_dispatch_tag(cpu::DispatchTag::Scalar);
+#if CVH_ENABLE_OPTIMIZATION
+    // Build from the same rounded channel values as the direct path. Each
+    // input byte selects one BGR triplet, even for non-contiguous images.
+    if (cpu::dispatch_mode() == cpu::DispatchMode::Auto && source.total() >= 512)
+    {
+        std::array<std::array<uchar, 3>, 256> table;
+        for (int i = 0; i < 256; ++i)
+            table[i] = colormap_detail::builtin_color(i, colormap);
+
+        for (int y = 0; y < source.size[0]; ++y)
+        {
+            const uchar* in = source.data + static_cast<size_t>(y) * source.step(0);
+            uchar* out = dst.data + static_cast<size_t>(y) * dst.step(0);
+            for (int x = 0; x < source.size[1]; ++x, out += 3)
+            {
+                const auto& bgr = table[in[x]];
+                out[0] = bgr[0];
+                out[1] = bgr[1];
+                out[2] = bgr[2];
+            }
+        }
+        cpu::set_last_kernel_route("colormap_lut256");
+        return;
+    }
+#endif
+    cpu::set_last_kernel_route("colormap_direct");
     for (int y = 0; y < source.size.p[0]; ++y)
     {
         const uchar* input =

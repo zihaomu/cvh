@@ -1833,6 +1833,16 @@ bool validate_imgproc_geometry_sampling(
                 actual_bytes,
                 1e-5);
         }
+        case ImgprocGeometrySamplingOpId::WarpPerspectiveExtremeU8:
+        {
+            cv::Mat matrix = cv::Mat::eye(3, 3, CV_64FC1);
+            matrix.at<double>(0, 2) = 4294967296.;
+            matrix.at<double>(1, 2) = -4294967296.;
+            matrix.at<double>(2, 0) = 0.001;
+            cv::warpPerspective(source, expected, matrix, cv::Size(9, 7),
+                                cv::INTER_LINEAR | cv::WARP_INVERSE_MAP, cv::BORDER_REFLECT_101);
+            return matches_bytes(expected, actual_data, actual_bytes, 0);
+        }
         case ImgprocGeometrySamplingOpId::WarpPerspectiveU8:
         {
             cv::Mat matrix = cv::Mat::eye(3, 3, CV_64FC1);

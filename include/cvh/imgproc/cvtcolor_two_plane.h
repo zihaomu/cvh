@@ -46,6 +46,29 @@ inline void cvtColorTwoPlane(const Mat& y,
     dst.create(y_source.shape(), CV_8UC3);
     const int rows = y_source.size.p[0];
     const int cols = y_source.size.p[1];
+    cpu::set_last_dispatch_tag(cpu::DispatchTag::Scalar);
+    cpu::set_last_kernel_route("yuv420sp:two_plane=scalar");
+#if CVH_DETAIL_HAVE_AVX2_KERNEL
+    if (detail::yuv420_avx2::try_decode<false>(
+            y_source.data, y_source.step(0), uv_source.data, uv_source.step(0),
+            dst.data, dst.step(0), rows, cols, nv21, rgb))
+        return;
+#endif
+#if CVH_DETAIL_HAVE_NEON_KERNEL
+    const bool neon = cols >= 16 && detail::cvtcolor_neon::direct_neon_allowed();
+    if (neon)
+    {
+        cpu::set_last_dispatch_tag(cpu::DispatchTag::NEON);
+        cpu::set_last_kernel_route("yuv420sp:two_plane=neon;rows=2;tail=scalar");
+    }
+#elif CVH_DETAIL_HAVE_OPENCV_UI && CV_SSE2
+    const bool ui = detail::yuv_ui::enabled(cols);
+    if (ui)
+    {
+        cpu::set_last_dispatch_tag(cpu::DispatchTag::OpenCVUI);
+        cpu::set_last_kernel_route("yuv420sp:two_plane=opencv_ui;rows=2;tail=scalar");
+    }
+#endif
     for (int row = 0; row < rows; row += 2)
     {
         const uchar* y_row0 =
@@ -61,7 +84,39 @@ inline void cvtColorTwoPlane(const Mat& y,
             dst.data + static_cast<size_t>(row) * dst.step(0);
         uchar* output1 =
             dst.data + static_cast<size_t>(row + 1) * dst.step(0);
-        for (int col = 0; col < cols; col += 2)
+        int col = 0;
+#if CVH_DETAIL_HAVE_NEON_KERNEL
+        if (neon)
+        {
+            for (; col <= cols - 16; col += 16)
+            {
+                const auto pair = vld2_u8(uv_row + col);
+                const auto u = pair.val[nv21 ? 1 : 0];
+                const auto v = pair.val[nv21 ? 0 : 1];
+                const size_t offset = static_cast<size_t>(col) * 3;
+                detail::cvtcolor_neon::store_yuv_limited_16(
+                    vld1q_u8(y_row0 + col), u, v, output0 + offset, rgb);
+                detail::cvtcolor_neon::store_yuv_limited_16(
+                    vld1q_u8(y_row1 + col), u, v, output1 + offset, rgb);
+            }
+        }
+#elif CVH_DETAIL_HAVE_OPENCV_UI && CV_SSE2
+        if (ui)
+        {
+            for (; col <= cols - 16; col += 16)
+            {
+                const auto uv16 = cv::v_reinterpret_as_u16(cv::v_load(uv_row + col));
+                const auto a = detail::yuv_ui::duplicate(cv::v_and(uv16, cv::v_setall_u16(255)));
+                const auto b = detail::yuv_ui::duplicate(cv::v_shr<8>(uv16));
+                const size_t offset = static_cast<size_t>(col) * 3;
+                detail::yuv_ui::store<true>(output0 + offset, cv::v_load(y_row0 + col),
+                                            nv21 ? b : a, nv21 ? a : b, rgb);
+                detail::yuv_ui::store<true>(output1 + offset, cv::v_load(y_row1 + col),
+                                            nv21 ? b : a, nv21 ? a : b, rgb);
+            }
+        }
+#endif
+        for (; col < cols; col += 2)
         {
             const size_t uv_index =
                 static_cast<size_t>(col / 2) * 2;

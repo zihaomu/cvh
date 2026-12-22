@@ -89,6 +89,7 @@ enum class ImgprocGeometrySamplingOpId
     WarpAffineTranslationU8,
     WarpAffineTranslationF32,
     WarpPerspectiveU8,
+    WarpPerspectiveExtremeU8,
     RectSubPixU8,
     RectSubPixU8F32,
 };
