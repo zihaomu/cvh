@@ -2,16 +2,20 @@
 #define CVH_PIPELINE_DETAIL_SCALAR_MODEL_INPUT_FUSED_HPP
 
 #include "ir.hpp"
+#include "avx2_model_input_fused.hpp"
+#include "neon_model_input_fused.hpp"
 #include "linear_interpolation.hpp"
 #include "../../core/mat.h"
 #include "../../core/saturate.h"
 
+#include <algorithm>
 #include <cstddef>
 
 namespace cvh {
 namespace detail {
 
-inline PipelineStatus executeScalarModelInputFused(
+template<PipelineRoute Backend = PipelineRoute::Scalar>
+inline PipelineStatus executePackedModelInputFused(
     const PipelinePlanImpl& plan,
     const PipelineExecutionGroup& group,
     const Mat& source,
@@ -33,7 +37,7 @@ inline PipelineStatus executeScalarModelInputFused(
         return PipelineStatus::failure(
             PipelineStatusCode::InternalError,
             static_cast<int>(group.semantic_begin),
-            "invalid scalar model-input fusion group");
+            "invalid packed model-input fusion group");
     }
 
     const int rows = geometry.output.image.height;
@@ -65,165 +69,99 @@ inline PipelineStatus executeScalarModelInputFused(
         }
     }
 
-    if (!letterbox)
-    {
-        for (int y = 0; y < rows; ++y)
+#if CVH_DETAIL_HAVE_AVX2_KERNEL
+    const auto vector_prefix = [&](const uchar* row0, const uchar* row1, float wy, int y) {
+        const bool nchw = layout.operation.layout.target == Layout::NCHW;
+        if (group.model_input_kernel == PipelineModelInputKernelKind::NearestX2NchwAvx2)
+            return nearestX2RowAvx2(geometry, row0, swap_channels, parameters, target_data, y);
+        if (group.model_input_kernel == PipelineModelInputKernelKind::LinearNchwAvx2Pairs)
+            return linearPairsRowAvx2(geometry, row0, row1, wy, swap_channels, parameters, target_data, y);
+        return nearest
+            ? packedF32RowAvx2<true>(geometry, row0, row1, wy, swap_channels,
+                                     normalized_lut, target_data, y, nchw)
+            : packedF32RowAvx2<false>(geometry, row0, row1, wy, swap_channels,
+                                      normalized_lut, target_data, y, nchw);
+    };
+#endif
+    const bool nchw = layout.operation.layout.target == Layout::NCHW;
+    const int top = letterbox ? geometry.transform.pad_top : 0;
+    const int left = letterbox ? geometry.transform.pad_left : 0;
+    const int width = letterbox ? geometry.transform.resized_width : cols;
+    const int height = letterbox ? geometry.transform.resized_height : rows;
+    const auto plane = static_cast<std::size_t>(rows) * cols;
+    float padding[3] = {};
+    const auto fill = [&](std::size_t start, std::size_t end) {
+        if (start == end)
+            return;
+        if (nchw)
         {
-            const int source_y0 =
-                geometry.y0[static_cast<std::size_t>(y)];
-            const uchar* source_row0 = source.data +
-                static_cast<std::size_t>(source_y0) * source.step(0);
-            const int source_y1 = nearest
-                ? source_y0
-                : geometry.y1[static_cast<std::size_t>(y)];
-            const uchar* source_row1 = source.data +
-                static_cast<std::size_t>(source_y1) * source.step(0);
-            const float weight_y = nearest
-                ? 0.0f
-                : geometry.wy[static_cast<std::size_t>(y)];
-            for (int x = 0; x < cols; ++x)
-            {
-                const int source_x0 =
-                    geometry.x0[static_cast<std::size_t>(x)];
-                const int source_x1 = nearest
-                    ? source_x0
-                    : geometry.x1[static_cast<std::size_t>(x)];
-                const float weight_x = nearest
-                    ? 0.0f
-                    : geometry.wx[static_cast<std::size_t>(x)];
-                for (int channel = 0; channel < 3; ++channel)
-                {
-                    const int source_channel = swap_channels
-                        ? 2 - channel
-                        : channel;
-                    uchar resized_value = source_row0[
-                        source_x0 * 3 + source_channel];
-                    if (!nearest)
-                    {
-                        const int offset00 =
-                            source_x0 * 3 + source_channel;
-                        const int offset01 =
-                            source_x1 * 3 + source_channel;
-                        const float top = linearInterpolateU8DerivedF32(
-                            static_cast<float>(source_row0[offset00]),
-                            static_cast<float>(source_row0[offset01]),
-                            weight_x);
-                        const float bottom = linearInterpolateU8DerivedF32(
-                            static_cast<float>(source_row1[offset00]),
-                            static_cast<float>(source_row1[offset01]),
-                            weight_x);
-                        resized_value = saturate_cast<uchar>(
-                            linearInterpolateU8DerivedF32(
-                                top, bottom, weight_y));
-                    }
-                    const float normalized =
-                        normalized_lut[channel][resized_value];
-                    const std::size_t output_index =
-                        layout.operation.layout.target == Layout::NCHW
-                        ? (static_cast<std::size_t>(channel) * rows + y) *
-                                  cols +
-                              x
-                        : (static_cast<std::size_t>(y) * cols + x) * 3 +
-                              channel;
-                    target_data[output_index] = normalized;
-                }
-            }
+            for (int c = 0; c < 3; ++c)
+                std::fill(target_data + plane * c + start, target_data + plane * c + end, padding[c]);
         }
-        return PipelineStatus();
+        else
+        {
+            for (auto i = start; i < end; ++i)
+                std::copy_n(padding, 3, target_data + i * 3);
+        }
+    };
+    if (letterbox)
+    {
+        const auto& op = geometry.operation.letterbox;
+        for (int c = 0; c < 3; ++c)
+            padding[c] = normalized_lut[c][saturate_cast<uchar>(op.pad_value[op.pad_count == 1 ? 0 : c])];
+        fill(0, static_cast<std::size_t>(top) * cols);
+        fill(static_cast<std::size_t>(top + height) * cols, plane);
     }
 
-    for (int y = 0; y < rows; ++y)
+    // All backends consume the same prepared coordinates, padding and scalar tail.
+    const auto step = source.step(0);
+    for (int j = 0; j < height; ++j)
     {
-        const bool padded_y = letterbox &&
-            (y < geometry.transform.pad_top ||
-             y >= geometry.transform.pad_top +
-                      geometry.transform.resized_height);
-        const int geometry_y = letterbox
-            ? y - geometry.transform.pad_top
-            : y;
-        const int source_y0 = padded_y
-            ? 0
-            : geometry.y0[static_cast<std::size_t>(geometry_y)];
-        const uchar* source_row0 = source.data +
-            static_cast<std::size_t>(source_y0) * source.step(0);
-        const int source_y1 = nearest || padded_y
-            ? source_y0
-            : geometry.y1[static_cast<std::size_t>(geometry_y)];
-        const uchar* source_row1 = source.data +
-            static_cast<std::size_t>(source_y1) * source.step(0);
-        const float weight_y = nearest || padded_y
-            ? 0.0f
-            : geometry.wy[static_cast<std::size_t>(geometry_y)];
-
-        for (int x = 0; x < cols; ++x)
+        const int y = top + j;
+        const auto start = static_cast<std::size_t>(y) * cols;
+        fill(start, start + left);
+        fill(start + left + width, start + cols);
+        const auto* row0 = source.data + step * geometry.y0[j];
+        const auto* row1 = nearest ? row0 : source.data + step * geometry.y1[j];
+        const float wy = nearest ? 0.f : geometry.wy[j];
+        int x = 0;
+#if CVH_DETAIL_HAVE_AVX2_KERNEL
+        if constexpr (Backend == PipelineRoute::Avx2)
+            x = vector_prefix(row0, row1, wy, y);
+#endif
+#if CVH_DETAIL_HAVE_NEON_KERNEL
+        if constexpr (Backend == PipelineRoute::Neon)
         {
-            const bool padded = padded_y ||
-                (letterbox &&
-                 (x < geometry.transform.pad_left ||
-                  x >= geometry.transform.pad_left +
-                           geometry.transform.resized_width));
-            const int geometry_x = letterbox
-                ? x - geometry.transform.pad_left
-                : x;
-            const int source_x0 = padded
-                ? 0
-                : geometry.x0[static_cast<std::size_t>(geometry_x)];
-            const int source_x1 = nearest || padded
-                ? source_x0
-                : geometry.x1[static_cast<std::size_t>(geometry_x)];
-            const float weight_x = nearest || padded
-                ? 0.0f
-                : geometry.wx[static_cast<std::size_t>(geometry_x)];
-
-            for (int channel = 0; channel < 3; ++channel)
+            using Kernel = PipelineModelInputKernelKind;
+            if (group.model_input_kernel == Kernel::NearestX2NchwNeon)
+                x = nearestX2RowNeon(geometry, row0, swap_channels, parameters, target_data, y, width, left);
+            else if (group.model_input_kernel == Kernel::LinearNchwNeonChannels)
+                x = linearChannelsRowNeon(geometry, row0, row1, wy, swap_channels, parameters, target_data, y);
+            else if (group.model_input_kernel == Kernel::LinearX3NchwNeonTbl3)
+                x = linearExactRowNeon<3, true>(geometry, row0, row1, wy, swap_channels, parameters, target_data, y);
+            else if (nchw)
+                x = linearExactRowNeon<2, true>(geometry, row0, row1, wy, swap_channels, parameters, target_data, y);
+            else
+                x = linearExactRowNeon<2, false>(geometry, row0, row1, wy, swap_channels, parameters, target_data, y);
+        }
+#endif
+        for (; x < width; ++x)
+        {
+            const auto x0 = static_cast<std::size_t>(geometry.x0[x]) * 3;
+            const auto x1 = nearest ? x0 : static_cast<std::size_t>(geometry.x1[x]) * 3;
+            const float wx = nearest ? 0.f : geometry.wx[x];
+            const auto index = start + left + x;
+            for (int c = 0; c < 3; ++c)
             {
-                const int source_channel = swap_channels
-                    ? 2 - channel
-                    : channel;
-                uchar resized_value = 0;
-                if (padded)
+                const int src = swap_channels ? 2 - c : c;
+                uchar value = row0[x0 + src];
+                if (!nearest)
                 {
-                    const PipelineLetterboxOperation& operation =
-                        geometry.operation.letterbox;
-                    const int pad_parameter =
-                        operation.pad_count == 1 ? 0 : channel;
-                    resized_value = saturate_cast<uchar>(
-                        operation.pad_value[
-                            static_cast<std::size_t>(pad_parameter)]);
+                    const float a = linearInterpolateU8DerivedF32(value, row0[x1 + src], wx);
+                    const float b = linearInterpolateU8DerivedF32(row1[x0 + src], row1[x1 + src], wx);
+                    value = saturate_cast<uchar>(linearInterpolateU8DerivedF32(a, b, wy));
                 }
-                else
-                {
-                    resized_value = source_row0[
-                        source_x0 * 3 + source_channel];
-                    if (!nearest)
-                    {
-                        const int offset00 =
-                            source_x0 * 3 + source_channel;
-                        const int offset01 =
-                            source_x1 * 3 + source_channel;
-                        const float top = linearInterpolateU8DerivedF32(
-                            static_cast<float>(source_row0[offset00]),
-                            static_cast<float>(source_row0[offset01]),
-                            weight_x);
-                        const float bottom = linearInterpolateU8DerivedF32(
-                            static_cast<float>(source_row1[offset00]),
-                            static_cast<float>(source_row1[offset01]),
-                            weight_x);
-                        resized_value = saturate_cast<uchar>(
-                            linearInterpolateU8DerivedF32(
-                                top, bottom, weight_y));
-                    }
-                }
-
-                const float normalized =
-                    normalized_lut[channel][resized_value];
-                const std::size_t output_index =
-                    layout.operation.layout.target == Layout::NCHW
-                    ? (static_cast<std::size_t>(channel) * rows + y) *
-                          cols + x
-                    : (static_cast<std::size_t>(y) * cols + x) * 3 +
-                          channel;
-                target_data[output_index] = normalized;
+                target_data[nchw ? c * plane + index : index * 3 + c] = normalized_lut[c][value];
             }
         }
     }

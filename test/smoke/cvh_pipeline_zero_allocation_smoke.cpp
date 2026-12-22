@@ -181,7 +181,7 @@ void operator delete[](void* pointer,
 
 int main()
 {
-    cvh::Mat input({9, 13}, CV_8UC3);
+    cvh::Mat input({17, 48}, CV_8UC3);
     for (int y = 0; y < input.size[0]; ++y)
     {
         for (int x = 0; x < input.size[1]; ++x)
@@ -196,15 +196,22 @@ int main()
 
     const cvh::PipelinePlan plan =
         cvh::pipe(
-            cvh::imageDesc(13, 9, cvh::PixelFormat::BGR8),
-            cvh::tensorDesc<float>({1, 3, 5, 7}, cvh::Layout::NCHW))
+            cvh::imageDesc(48, 17, cvh::PixelFormat::BGR8),
+            cvh::tensorDesc<float>({1, 3, 13, 16}, cvh::Layout::NCHW))
             .color(cvh::Color::RGB)
-            .resize(7, 5, cvh::Interpolation::Linear)
+            .resize(16, 13, cvh::Interpolation::Linear)
             .normalize({1.0f, 2.0f, 3.0f}, {2.0f, 3.0f, 4.0f})
             .layout(cvh::Layout::NCHW)
             .prepare();
+    const std::size_t coordinate_table_bytes =
+        (2 * sizeof(int) + sizeof(float)) * (16 + 13);
+    if (plan.info().prepared_table_bytes != coordinate_table_bytes)
+    {
+        std::cerr << "unexpected storage beyond the Linear coordinate tables\n";
+        return 1;
+    }
     cvh::PipelineWorkspace workspace(plan);
-    cvh::Mat output({1, 3, 5, 7}, CV_32FC1);
+    cvh::Mat output({1, 3, 13, 16}, CV_32FC1);
     cvh::PipelineRunInfo run_info;
     const cvh::ConstImageView input_view = cvh::bgr(
         input.data,
@@ -218,8 +225,8 @@ int main()
         output.total() * output.elemSize(),
         1,
         3,
-        5,
-        7);
+        13,
+        16);
 
     const cvh::PipelineStatus warmup =
         plan.tryRun(input, output, workspace.view(), &run_info);
@@ -268,6 +275,19 @@ int main()
                   << neon_warmup.message() << '\n';
         return 1;
     }
+
+    const auto wide_plan = cvh::pipe(
+        cvh::imageDesc(48, 17, cvh::PixelFormat::BGR8),
+        cvh::tensorDesc<float>({1, 3, 13, 71}, cvh::Layout::NCHW))
+        .color(cvh::Color::RGB)
+        .resize(71, 13, cvh::Interpolation::Linear)
+        .normalize({1.0f, 2.0f, 3.0f}, {2.0f, 3.0f, 4.0f})
+        .layout(cvh::Layout::NCHW)
+        .prepare();
+    cvh::PipelineWorkspace wide_workspace(wide_plan);
+    cvh::Mat wide_output({1, 3, 13, 71}, CV_32FC1);
+    if (!wide_plan.tryRun(input, wide_output, wide_workspace.view(), &run_info))
+        return 1;
 
     const cvh::ColorSpec yuv_color_spec{
         cvh::ColorMatrix::BT709,
@@ -326,6 +346,8 @@ int main()
         plan.tryRun(input_view, output_view, workspace.view(), &run_info);
     const cvh::PipelineStatus neon_status = neon_plan.tryRun(
         neon_input, neon_output, neon_workspace.view(), &run_info);
+    const auto wide_status = wide_plan.tryRun(
+        input, wide_output, wide_workspace.view(), &run_info);
     const cvh::PipelineStatus yuv_status = yuv_plan.tryRun(
         yuv_input_view,
         yuv_output_view,
@@ -351,6 +373,8 @@ int main()
                   << neon_status.message() << '\n';
         return 2;
     }
+    if (!wide_status)
+        return 2;
     if (!yuv_status)
     {
         std::cerr << "YUV pipeline measured run failed: "

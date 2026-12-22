@@ -465,6 +465,24 @@ inline void prepareResizeTables(PipelinePlannedStage& stage)
     }
 }
 
+inline std::size_t preparedTableBytes(const PipelinePlanImpl& plan)
+{
+    std::size_t bytes = 0;
+    for (const auto& stage : plan.stages)
+    {
+        const auto add = [&](const auto& table) {
+            bytes = checkedAdd(bytes, checkedMultiply(table.size(), sizeof(table[0])));
+        };
+        add(stage.x0);
+        add(stage.x1);
+        add(stage.y0);
+        add(stage.y1);
+        add(stage.wx);
+        add(stage.wy);
+    }
+    return bytes;
+}
+
 inline std::shared_ptr<PipelinePlanImpl> buildPipelinePlan(
     const PipelineDataDescriptor& input,
     bool has_output_constraint,
@@ -718,8 +736,9 @@ inline std::shared_ptr<PipelinePlanImpl> buildPipelinePlan(
                  channel < operation.normalize.count;
                  ++channel)
             {
-                if (operation.normalize.stddev[
-                        static_cast<std::size_t>(channel)] == 0.0f)
+                const float stddev = operation.normalize.stddev[
+                    static_cast<std::size_t>(channel)];
+                if (stddev == 0.0f)
                 {
                     CV_Error_(
                         Error::StsDivByZero,
@@ -871,6 +890,7 @@ inline std::shared_ptr<PipelinePlanImpl> buildPipelinePlan(
 
     if (isPackedF32ModelInputFusion(*plan))
     {
+        const auto& geometry = plan->stages[plan->stages.size() == 4 ? 1 : 0];
         PipelineExecutionGroup group;
         group.kind = PipelineExecutionGroupKind::ModelInputFused;
         group.semantic_begin = 0;
@@ -878,11 +898,56 @@ inline std::shared_ptr<PipelinePlanImpl> buildPipelinePlan(
         group.input = plan->input;
         group.output = plan->output;
         group.execution_class = PipelineExecutionClass::FusedTiled;
-        group.candidate_route =
-            isPackedF32NeonCandidate(*plan) &&
-                cpu::neon_runtime_available()
-            ? PipelineRoute::Neon
-            : PipelineRoute::Scalar;
+        if (cpu::neon_runtime_available() &&
+            plan->output.tensor.layout == Layout::NCHW &&
+            hasExactLinearTaps(geometry, 3))
+        {
+            group.candidate_route = PipelineRoute::Neon;
+            group.model_input_kernel =
+                PipelineModelInputKernelKind::LinearX3NchwNeonTbl3;
+        }
+        else if (cpu::neon_runtime_available() &&
+                 hasExactLinearTaps(geometry, 2))
+        {
+            group.candidate_route = PipelineRoute::Neon;
+            group.model_input_kernel =
+                plan->output.tensor.layout == Layout::NCHW
+                ? PipelineModelInputKernelKind::
+                      LinearX2NchwNeonLd3Uaddlp
+                : PipelineModelInputKernelKind::
+                      LinearX2NhwcNeonLd3Uaddlp;
+        }
+        else if (cpu::neon_runtime_available() && isLinearChannelReduction(*plan))
+        {
+            group.candidate_route = PipelineRoute::Neon;
+            group.model_input_kernel = PipelineModelInputKernelKind::LinearNchwNeonChannels;
+        }
+        else if (cpu::neon_runtime_available() &&
+                 isNearestX2Nchw(*plan))
+        {
+            group.candidate_route = PipelineRoute::Neon;
+            group.model_input_kernel =
+                PipelineModelInputKernelKind::NearestX2NchwNeon;
+        }
+        else if (cpu::avx2_fma_runtime_available() &&
+                 isPackedF32Avx2Candidate(*plan))
+        {
+            group.candidate_route = PipelineRoute::Avx2;
+            if (isNearestX2Nchw(*plan))
+                group.model_input_kernel = PipelineModelInputKernelKind::NearestX2NchwAvx2;
+            else
+                group.model_input_kernel = isLinearChannelReduction(*plan)
+                    ? PipelineModelInputKernelKind::LinearNchwAvx2Pairs
+                    : PipelineModelInputKernelKind::PackedF32Avx2;
+        }
+        else
+        {
+            group.candidate_route = PipelineRoute::Scalar;
+            group.model_input_kernel =
+                PipelineModelInputKernelKind::Scalar;
+        }
+        group.candidate_kernel = pipelineModelInputKernelName(
+            group.model_input_kernel);
         plan->execution_groups.push_back(std::move(group));
     }
     else if (isYuvF32ModelInputFusion(*plan))
@@ -895,6 +960,7 @@ inline std::shared_ptr<PipelinePlanImpl> buildPipelinePlan(
         group.output = plan->output;
         group.execution_class = PipelineExecutionClass::FusedTiled;
         group.candidate_route = PipelineRoute::Scalar;
+        group.candidate_kernel = "yuv420-f32-scalar";
         plan->execution_groups.push_back(std::move(group));
     }
     else if (isPackedQuantizedModelInputFusion(*plan))
@@ -907,6 +973,7 @@ inline std::shared_ptr<PipelinePlanImpl> buildPipelinePlan(
         group.output = plan->output;
         group.execution_class = PipelineExecutionClass::FusedTiled;
         group.candidate_route = PipelineRoute::Scalar;
+        group.candidate_kernel = "packed-quantized-scalar";
         plan->execution_groups.push_back(std::move(group));
     }
     else if (isYuvQuantizedModelInputFusion(*plan))
@@ -920,6 +987,7 @@ inline std::shared_ptr<PipelinePlanImpl> buildPipelinePlan(
         group.output = plan->output;
         group.execution_class = PipelineExecutionClass::FusedTiled;
         group.candidate_route = PipelineRoute::Scalar;
+        group.candidate_kernel = "yuv420-quantized-scalar";
         plan->execution_groups.push_back(std::move(group));
     }
     else if (yuv420_input)
@@ -936,6 +1004,7 @@ inline std::shared_ptr<PipelinePlanImpl> buildPipelinePlan(
         group.output = plan->output;
         group.execution_class = PipelineExecutionClass::Direct;
         group.candidate_route = PipelineRoute::Scalar;
+        group.candidate_kernel = "copy-scalar";
         plan->execution_groups.push_back(std::move(group));
     }
     else
@@ -952,6 +1021,7 @@ inline std::shared_ptr<PipelinePlanImpl> buildPipelinePlan(
             group.output = stage.output;
             group.execution_class = PipelineExecutionClass::Direct;
             group.candidate_route = PipelineRoute::Scalar;
+            group.candidate_kernel = "staged-scalar";
             plan->execution_groups.push_back(std::move(group));
         }
     }
@@ -977,6 +1047,7 @@ inline std::shared_ptr<PipelinePlanImpl> buildPipelinePlan(
         static_cast<int>(plan->execution_groups.size());
     plan->info.full_frame_intermediates = workspace_slot;
     plan->info.allocations_per_run = 0;
+    plan->info.prepared_table_bytes = preparedTableBytes(*plan);
     plan->info.workspace_bytes = workspace_bytes;
     plan->info.workspace_alignment = kWorkspaceAlignment;
     plan->info.execution_class =
@@ -985,6 +1056,10 @@ inline std::shared_ptr<PipelinePlanImpl> buildPipelinePlan(
             : PipelineExecutionClass::Staged;
     plan->info.candidate_route =
         plan->execution_groups.front().candidate_route;
+    plan->info.candidate_kernel =
+        plan->execution_groups.size() == 1
+        ? plan->execution_groups.front().candidate_kernel
+        : "staged-scalar";
 
     if (require_no_full_frame_intermediate &&
         plan->info.full_frame_intermediates != 0)
