@@ -58,11 +58,11 @@ CVH_DETAIL_TARGET_AVX2 inline __m256i gaussian5_vertical_sum_avx2(
     const std::array<const std::uint16_t*, 5>& rows, int x)
 {
     const auto sum = gaussian5_u16_avx2(
-        _mm256_loadu_si256(reinterpret_cast<const __m256i*>(rows[0] + x)),
-        _mm256_loadu_si256(reinterpret_cast<const __m256i*>(rows[1] + x)),
-        _mm256_loadu_si256(reinterpret_cast<const __m256i*>(rows[2] + x)),
-        _mm256_loadu_si256(reinterpret_cast<const __m256i*>(rows[3] + x)),
-        _mm256_loadu_si256(reinterpret_cast<const __m256i*>(rows[4] + x)));
+        _mm256_load_si256(reinterpret_cast<const __m256i*>(rows[0] + x)),
+        _mm256_load_si256(reinterpret_cast<const __m256i*>(rows[1] + x)),
+        _mm256_load_si256(reinterpret_cast<const __m256i*>(rows[2] + x)),
+        _mm256_load_si256(reinterpret_cast<const __m256i*>(rows[3] + x)),
+        _mm256_load_si256(reinterpret_cast<const __m256i*>(rows[4] + x)));
     return _mm256_srli_epi16(_mm256_add_epi16(sum, _mm256_set1_epi16(128)), 8);
 }
 
@@ -104,17 +104,16 @@ inline bool try_gaussian5x5_fixed_u8(const Mat& src,
     dst.create(src.shape(), src.type());
     const std::size_t dst_step = dst.step(0);
 
-    std::vector<std::uint16_t> row_ring(
-        static_cast<std::size_t>(row_stride) * 5u);
-    std::vector<std::uint16_t> zero_row;
-    if (border_type == BORDER_CONSTANT)
-    {
-        zero_row.resize(static_cast<std::size_t>(row_stride), 0u);
-    }
     const auto mode = cpu::dispatch_mode();
     const bool use_avx2 = row_stride - 4 * channels >= 32 &&
         (mode == cpu::DispatchMode::Auto || mode == cpu::DispatchMode::Avx2Only) &&
         cpu::avx2_fma_runtime_available();
+    // Every vertical AVX2 load starts at a multiple of 16 words. Align both
+    // the base and pitch, including the optional constant-border row.
+    const std::size_t mask = use_avx2 ? 15u : 0u;
+    const std::size_t pitch = (static_cast<std::size_t>(row_stride) + mask) & ~mask;
+    std::vector<std::uint16_t> storage(pitch * (border_type == BORDER_CONSTANT ? 6u : 5u) + mask);
+    auto* ring = use_avx2 ? lite_mat_detail::alignPtr(storage.data(), 32) : storage.data();
     std::array<int, 5> ring_keys;
     ring_keys.fill(std::numeric_limits<int>::min());
 #if CVH_DETAIL_HAVE_OPENCV_UI && CV_SIMD128 && \
@@ -254,11 +253,7 @@ inline bool try_gaussian5x5_fixed_u8(const Mat& src,
                 }
             }
             CV_Assert(slot >= 0);
-            horizontal(
-                sy,
-                row_ring.data() +
-                    static_cast<std::size_t>(slot) *
-                        static_cast<std::size_t>(row_stride));
+            horizontal(sy, ring + static_cast<std::size_t>(slot) * pitch);
             ring_keys[static_cast<std::size_t>(slot)] = sy;
         }
 
@@ -268,8 +263,7 @@ inline bool try_gaussian5x5_fixed_u8(const Mat& src,
             const int sy = requested[static_cast<std::size_t>(k)];
             if (sy < 0)
             {
-                source_rows[static_cast<std::size_t>(k)] =
-                    zero_row.data();
+                source_rows[static_cast<std::size_t>(k)] = ring + 5 * pitch;
                 continue;
             }
             const auto it =
@@ -277,9 +271,7 @@ inline bool try_gaussian5x5_fixed_u8(const Mat& src,
             CV_Assert(it != ring_keys.end());
             const int slot = static_cast<int>(it - ring_keys.begin());
             source_rows[static_cast<std::size_t>(k)] =
-                row_ring.data() +
-                static_cast<std::size_t>(slot) *
-                    static_cast<std::size_t>(row_stride);
+                ring + static_cast<std::size_t>(slot) * pitch;
         }
 
         uchar* output =
@@ -339,7 +331,7 @@ inline bool try_gaussian5x5_fixed_u8(const Mat& src,
     const bool ran_ui = use_ui && row_stride >= 16;
     cpu::set_last_dispatch_tag(use_avx2 ? cpu::DispatchTag::AVX2 :
                                ran_ui ? cpu::DispatchTag::OpenCVUI : cpu::DispatchTag::Scalar);
-    cpu::set_last_kernel_route(use_avx2 ? "gauss5x5:ring=avx2;tail=scalar" :
+    cpu::set_last_kernel_route(use_avx2 ? "gauss5x5:ring=avx2;align=32;tail=scalar" :
                                ran_ui ? "gauss5x5:ring=opencv_ui" : "gauss5x5:ring=scalar");
     return true;
 }

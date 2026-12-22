@@ -70,7 +70,7 @@ TEST(GaussianBlurTest, supports_cv32f_gaussian_roi_and_inplace)
 TEST(GaussianBlurTest, fixed5_simd_matches_scalar_at_ring_boundaries_and_tails)
 {
     for (int channels : {1, 3, 4})
-        for (int cols : {5, 32, 33, 35, 36, 65, 640})
+        for (int cols : {5, 12, 15, 16, 17, 32, 33, 35, 36, 65, 639, 640, 641})
         {
             Mat storage({11, cols + 5}, CV_MAKETYPE(CV_8U, channels));
             for (std::size_t x = 0; x < storage.total() * channels; ++x)

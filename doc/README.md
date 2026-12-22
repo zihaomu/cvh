@@ -206,6 +206,9 @@ Each step has its own commit and experiment record. The last row links to the hi
 - [G34 PF6 最近邻采样与分平面补边](cvh-p8-g34.md)
 - [G35 双平台验收与剩余瓶颈](cvh-p8-g35.md)
 
+### P8 filtering, transpose, matrix multiplication and timing stability
+- [G36 固定高斯滤波 AVX2 中间行的对齐](cvh-p8-g36.md)
+
 ## Project Reviews
 
 - [2026-12-14 · cvh v0.1 project review](cvh-v0.1-project-review-2026-12-14.md)
