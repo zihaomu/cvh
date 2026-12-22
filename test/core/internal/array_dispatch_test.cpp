@@ -91,6 +91,43 @@ TEST(ArrayDispatchInternalTest, ui_mat_scalar_arithmetic_matches_scalar_for_broa
     expect_float_mat_near(alias, expected_alias);
 }
 
+TEST(ArrayDispatchInternalTest, u8_divide_all_pairs_strided_tail_and_aliases)
+{
+    // Offset one byte and leave both a vector tail and a gap after each row.
+    Mat left({256, 263}, CV_8UC1), right({256, 267}, CV_8UC1);
+    Mat a = left(Range::all(), Range(1, 258));
+    Mat b = right(Range::all(), Range(3, 260));
+    Mat expected({256, 257}, CV_8UC1);
+    for (int y = 0; y < 256; ++y)
+        for (int x = 0; x < 257; ++x)
+        {
+            const int d = x == 256 ? 2 : x;
+            a.at<uchar>(y, x) = static_cast<uchar>(y);
+            b.at<uchar>(y, x) = static_cast<uchar>(d);
+            expected.at<uchar>(y, x) = static_cast<uchar>(d ? (2 * y + d) / (2 * d) : 0);
+        }
+    for (const auto mode : {cpu::DispatchMode::Auto, cpu::DispatchMode::ScalarOnly,
+                            cpu::DispatchMode::OpenCVUIOnly, cpu::DispatchMode::Avx2Only,
+                            cpu::DispatchMode::NeonOnly})
+    {
+        DispatchModeGuard guard(mode);
+        Mat parent({256, 265}, CV_8UC1);
+        parent.setTo(Scalar::all(99));
+        Mat out = parent(Range::all(), Range(1, 258));
+        divide(a, b, out);
+        EXPECT_EQ(cpu::last_dispatch_tag(), detail::arithm_ui::enabled()
+                  ? cpu::DispatchTag::OpenCVUI : cpu::DispatchTag::Scalar);
+        expect_mat_bytes_equal(out, expected);
+        EXPECT_EQ(parent.at<uchar>(0, 0), 99);
+        EXPECT_EQ(parent.at<uchar>(255, 258), 99);
+        Mat lhs = a.clone(), rhs = b.clone();
+        divide(lhs, b, lhs);
+        divide(a, rhs, rhs);
+        expect_mat_bytes_equal(lhs, expected);
+        expect_mat_bytes_equal(rhs, expected);
+    }
+}
+
 TEST(ArrayDispatchInternalTest, ui_basic_float_arithmetic_matches_scalar_including_divide_edges)
 {
     if (!detail::arithm_ui::enabled())

@@ -57,7 +57,7 @@ inline void ensure_same_type_and_shape(const Mat& a, const Mat& b, const char* f
         CV_Error_(Error::StsBadType,
                   ("%s type mismatch, a_type=%d b_type=%d", fn_name, a.type(), b.type()));
     }
-    if (a.shape() != b.shape())
+    if (a.size != b.size)
     {
         CV_Error_(Error::StsUnmatchedSizes, ("%s shape mismatch", fn_name));
     }
@@ -73,7 +73,7 @@ inline void ensure_binary_dst_like_src(const Mat& src, Mat& dst, const char* fn_
         return;
     }
 
-    if (dst.type() != src.type() || dst.shape() != src.shape())
+    if (dst.type() != src.type() || dst.size != src.size)
     {
         CV_Error_(Error::StsBadType,
                   ("%s dst mismatch, src_type=%d dst_type=%d", fn_name, src.type(), dst.type()));
@@ -149,15 +149,10 @@ void apply_mat_mat_binary_impl(const Mat& a, const Mat& b, Mat& dst, Op op)
         const T* b_row = reinterpret_cast<const T*>(b.data + i * b_step0);
         T* dst_row = reinterpret_cast<T*>(dst.data + i * dst_step0);
 
-        for (size_t p = 0; p < pixel_per_outer; ++p)
-        {
-            const size_t base = p * static_cast<size_t>(cn);
-            for (int ch = 0; ch < cn; ++ch)
-            {
-                const size_t idx = base + static_cast<size_t>(ch);
-                dst_row[idx] = saturate_cast<T>(op(a_row[idx], b_row[idx]));
-            }
-        }
+        // Both operands use the same interleaved channel layout.
+        const size_t count = pixel_per_outer * static_cast<size_t>(cn);
+        for (size_t idx = 0; idx < count; ++idx)
+            dst_row[idx] = saturate_cast<T>(op(a_row[idx], b_row[idx]));
     }
 }
 
@@ -342,7 +337,12 @@ bool apply_mat_mat_divide_ui(const Mat& a,
         dst_step0,
         row_scalars,
         outer,
-        [](const auto& lhs, const auto& rhs) { return cv::v_div(lhs, rhs); },
+        [](const auto& lhs, const auto& rhs) {
+            if constexpr (std::is_same<T, uchar>::value)
+                return detail::arithm_ui::divide_u8(lhs, rhs);
+            else
+                return cv::v_div(lhs, rhs);
+        },
         scalar_op);
 #else
     (void)a;
@@ -406,6 +406,9 @@ bool try_apply_mat_mat_arithmetic_ui(const Mat& a,
     {
         switch (a.depth())
         {
+            case CV_8U:
+                applied = apply_mat_mat_divide_ui<uchar>(a, b, dst, scalar_op);
+                break;
             case CV_32F:
                 applied = apply_mat_mat_divide_ui<float>(a, b, dst, scalar_op);
                 break;
@@ -738,6 +741,20 @@ void apply_mat_scalar_binary_impl(const Mat& src,
     {
         const T* src_row = reinterpret_cast<const T*>(src.data + i * src_step0);
         T* dst_row = reinterpret_cast<T*>(dst.data + i * dst_step0);
+
+        // A single float channel can use the same operand for the entire
+        // row. Preserve operand order for NaNs and signed zeros.
+        if constexpr (std::is_same<T, float>::value)
+        {
+            if (cn == 1)
+            {
+                const float value = lane[0];
+                for (size_t x = 0; x < pixel_per_outer; ++x)
+                    dst_row[x] = saturate_cast<T>(scalar_first ? op(value, src_row[x])
+                                                              : op(src_row[x], value));
+                continue;
+            }
+        }
 
         for (size_t p = 0; p < pixel_per_outer; ++p)
         {

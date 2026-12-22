@@ -265,6 +265,16 @@ TEST(ArrayLayoutTest, concat_validates_shapes_and_supports_output_alias)
     ASSERT_EQ(vertical.shape(), MatShape({3, 3}));
     EXPECT_EQ(vertical.at<uchar>(2, 1), 3);
 
+    Mat a({4, 13}, CV_32FC1), b({4, 17}, CV_32FC1), out({4, 24}, CV_32FC1);
+    a.setTo(Scalar::all(2.0));
+    b.setTo(Scalar::all(3.0));
+    out.setTo(Scalar::all(-1.0));
+    Mat view = out.colRange(1, 21);
+    hconcat(a.colRange(2, 11), b.colRange(1, 12), view);
+    for (int y = 0; y < 4; ++y)
+        for (int x = 0; x < 24; ++x)
+            EXPECT_EQ(out.at<float>(y, x), x < 1 || x >= 21 ? -1.0f : (x < 10 ? 2.0f : 3.0f));
+
     Mat wrong_rows({1, 2}, CV_8UC1);
     EXPECT_THROW(hconcat(left, wrong_rows, vertical), Exception);
     Mat wrong_cols({2, 2}, CV_8UC1);

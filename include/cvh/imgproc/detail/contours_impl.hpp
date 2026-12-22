@@ -6,6 +6,8 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdint>
+#include <cstring>
 #include <vector>
 
 namespace cvh
@@ -17,9 +19,10 @@ struct ContourWorkspace
 {
     int rows;
     int columns;
-    std::vector<int> pixels;
+    // Border labels wrap at 127 and use their sign for the right boundary.
+    std::vector<std::int8_t> pixels;
 
-    int& at(int row, int column)
+    std::int8_t& at(int row, int column)
     {
         return pixels[static_cast<size_t>(row) * columns + column];
     }
@@ -168,7 +171,7 @@ inline void findContours(const Mat& image, std::vector<std::vector<Point>>& cont
     {
         const uchar* source = image.data +
             static_cast<std::size_t>(row) * image.step(0);
-        int* destination = workspace.pixels.data() +
+        std::int8_t* destination = workspace.pixels.data() +
             static_cast<std::size_t>(row + 1) * workspace.columns + 1;
         for (int column = 0; column < image.size[1]; ++column)
         {
@@ -183,9 +186,23 @@ inline void findContours(const Mat& image, std::vector<std::vector<Point>>& cont
     for (int row = 1; row <= image.size[0]; ++row)
     {
         int previous = 0;
-        for (int column = 1; column <= image.size[1] + 1; ++column)
+        const auto* line = workspace.pixels.data() + static_cast<size_t>(row) * workspace.columns;
+        const int end = workspace.columns - 1;
+        for (int column = 1; column <= end; ++column)
         {
-            int pixel = workspace.at(row, column);
+            // Only a transition can start a contour. Read complete blocks
+            // inside this padded row, including on unaligned source images.
+            if (previous == 0 && column <= end - 7)
+            {
+                std::uint64_t block;
+                std::memcpy(&block, line + column, sizeof(block));
+                if (block == 0)
+                {
+                    column += 7;
+                    continue;
+                }
+            }
+            int pixel = line[column];
             bool hole = false;
             int origin_x = column;
             bool found = previous == 0 && pixel == 1;
@@ -208,7 +225,7 @@ inline void findContours(const Mat& image, std::vector<std::vector<Point>>& cont
                     contours.push_back(std::move(contour));
                 }
                 label = label == 127 ? 3 : label + 1;
-                pixel = workspace.at(row, column);
+                pixel = line[column];
             }
             previous = pixel;
         }

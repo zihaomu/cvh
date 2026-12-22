@@ -2,6 +2,15 @@
 
 TEST(TransposeTest, transpose_supports_non_contiguous_multichannel_roi)
 {
+    for (int type : {CV_8UC3, CV_32FC3})
+    {
+        Mat parent({37, 75}, type);
+        fill_with_byte_pattern(parent);
+        Mat view = parent(Range(1, 36), Range(1, 72));
+        ASSERT_FALSE(view.isContinuous());
+        expect_transpose2d_bytes_equal(view, transpose(view));
+    }
+
     Mat padded({4, 7}, CV_8UC3);
     fill_with_byte_pattern(padded);
     Mat roi = padded(Range(1, 4), Range(2, 6));

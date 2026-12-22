@@ -2,6 +2,7 @@
 #define CVH_CORE_DETAIL_TRANSPOSE_KERNEL_HPP
 
 #include "cvh/core/parallel.h"
+#include "cvh/core/detail/cpu_features.hpp"
 #include "cvh/core/detail/dispatch_control.h"
 #include "cvh/core/detail/openmp_utils.h"
 #include "cvh/core/simd/opencv_ui.h"
@@ -264,6 +265,164 @@ void for_each_row_block(int rows, int cols, int tile, RowBlockFn&& fn)
         static_cast<double>(row_blocks));
 }
 
+#if CVH_DETAIL_HAVE_AVX2_KERNEL
+// The two halves hold rows four apart. Expand four RGB triples to dwords
+// within each lane, transpose, then concatenate the two packed 12-byte halves.
+CVH_DETAIL_TARGET_AVX2 inline void transpose_c3_u8_half(
+    const uchar* src, size_t step, uchar* dst, size_t dst_step, __m256i expand)
+{
+    __m256i v[4];
+    for (int i = 0; i < 4; ++i)
+    {
+        const auto* p = src + i * step;
+        v[i] = _mm256_shuffle_epi8(_mm256_loadu2_m128i(
+            reinterpret_cast<const __m128i*>(p + 4 * step),
+            reinterpret_cast<const __m128i*>(p)), expand);
+    }
+    const auto a = _mm256_unpacklo_epi32(v[0], v[1]);
+    const auto b = _mm256_unpacklo_epi32(v[2], v[3]);
+    const auto c = _mm256_unpackhi_epi32(v[0], v[1]);
+    const auto d = _mm256_unpackhi_epi32(v[2], v[3]);
+    const __m256i columns[] = {
+        _mm256_unpacklo_epi64(a, b), _mm256_unpackhi_epi64(a, b),
+        _mm256_unpacklo_epi64(c, d), _mm256_unpackhi_epi64(c, d)};
+    const auto pack = _mm256_broadcastsi128_si256(_mm_setr_epi8(
+        0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, -1, -1, -1, -1));
+    for (int i = 0; i < 4; ++i)
+    {
+        const auto bytes = _mm256_shuffle_epi8(columns[i], pack);
+        const auto lo = _mm256_castsi256_si128(bytes);
+        const auto hi = _mm256_extracti128_si256(bytes, 1);
+        auto* out = dst + i * dst_step;
+        _mm_storeu_si128(reinterpret_cast<__m128i*>(out), _mm_or_si128(lo, _mm_slli_si128(hi, 12)));
+        _mm_storel_epi64(reinterpret_cast<__m128i*>(out + 16), _mm_srli_si128(hi, 4));
+    }
+}
+
+// Load two adjacent three-word pixels as overlapping 16-byte halves. Each
+// permute puts the words into their final positions modulo four. No FP
+// operations are used, so NaNs and integer bit patterns pass through intact.
+CVH_DETAIL_TARGET_AVX2 inline __m256i transpose_c3_pair(const uchar* p, __m256i indices)
+{
+    return _mm256_permutevar8x32_epi32(_mm256_loadu2_m128i(
+        reinterpret_cast<const __m128i*>(p + 8), reinterpret_cast<const __m128i*>(p)), indices);
+}
+
+CVH_DETAIL_TARGET_AVX2 inline void transpose_c3_words(
+    const uchar* src, size_t step, uchar* dst, size_t dst_step)
+{
+    const auto a = transpose_c3_pair(src,            _mm256_setr_epi32(0,1,2,0, 5,6,7,0));
+    const auto b = transpose_c3_pair(src + step,     _mm256_setr_epi32(1,2,0,0, 6,7,0,5));
+    const auto c = transpose_c3_pair(src + 2 * step, _mm256_setr_epi32(2,0,0,1, 7,0,5,6));
+    const auto d = transpose_c3_pair(src + 3 * step, _mm256_setr_epi32(0,0,1,2, 0,5,6,7));
+    const __m256i out[] = {_mm256_blend_epi32(a, b, 0x88), _mm256_blend_epi32(b, c, 0xcc),
+                           _mm256_blend_epi32(c, d, 0xee)};
+    for (int i = 0; i < 3; ++i)
+        _mm256_storeu2_m128i(reinterpret_cast<__m128i*>(dst + dst_step + 16 * i),
+                             reinterpret_cast<__m128i*>(dst + 16 * i), out[i]);
+}
+
+#endif
+
+#if CVH_DETAIL_HAVE_NEON_KERNEL
+inline void transpose_c3_bytes_neon(const uchar* src, size_t step, uchar* dst, size_t dst_step)
+{
+    uint8x8x3_t rows[8];
+    for (int i = 0; i < 8; ++i)
+        rows[i] = vld3_u8(src + i * step);
+
+    // Transpose each plane, doubling the interleaved lane width at each stage.
+    for (int c = 0; c < 3; ++c)
+    {
+        for (int i = 0; i < 8; i += 2)
+        {
+            const auto pair = vtrn_u8(rows[i].val[c], rows[i + 1].val[c]);
+            rows[i].val[c] = pair.val[0];
+            rows[i + 1].val[c] = pair.val[1];
+        }
+        for (int i : {0, 1, 4, 5})
+        {
+            const auto pair = vtrn_u16(vreinterpret_u16_u8(rows[i].val[c]),
+                                       vreinterpret_u16_u8(rows[i + 2].val[c]));
+            rows[i].val[c] = vreinterpret_u8_u16(pair.val[0]);
+            rows[i + 2].val[c] = vreinterpret_u8_u16(pair.val[1]);
+        }
+        for (int i = 0; i < 4; ++i)
+        {
+            const auto pair = vtrn_u32(vreinterpret_u32_u8(rows[i].val[c]),
+                                       vreinterpret_u32_u8(rows[i + 4].val[c]));
+            rows[i].val[c] = vreinterpret_u8_u32(pair.val[0]);
+            rows[i + 4].val[c] = vreinterpret_u8_u32(pair.val[1]);
+        }
+    }
+    for (int i = 0; i < 8; ++i)
+        vst3_u8(dst + i * dst_step, rows[i]);
+}
+
+inline void transpose_c3_words_neon(const uchar* src, size_t step, uchar* dst, size_t dst_step)
+{
+    uint32x4x3_t rows[4];
+    for (int i = 0; i < 4; ++i)
+        rows[i] = vld3q_u32(reinterpret_cast<const uint32_t*>(src + i * step));
+    for (int c = 0; c < 3; ++c)
+    {
+        const auto a = vtrnq_u32(rows[0].val[c], rows[1].val[c]);
+        const auto b = vtrnq_u32(rows[2].val[c], rows[3].val[c]);
+        for (int i = 0; i < 2; ++i)
+        {
+            rows[i].val[c] = vcombine_u32(vget_low_u32(a.val[i]), vget_low_u32(b.val[i]));
+            rows[i + 2].val[c] = vcombine_u32(vget_high_u32(a.val[i]), vget_high_u32(b.val[i]));
+        }
+    }
+    for (int i = 0; i < 4; ++i)
+        vst3q_u32(reinterpret_cast<uint32_t*>(dst + i * dst_step), rows[i]);
+}
+#endif
+
+#if CVH_DETAIL_HAVE_AVX2_KERNEL || CVH_DETAIL_HAVE_NEON_KERNEL
+template<int Bytes>
+CVH_DETAIL_TARGET_AVX2 inline void transpose_c3_rows(
+    const uchar* src, uchar* dst, int rows, int cols, int begin, int end)
+{
+    constexpr int height = Bytes == 3 ? 8 : 4;
+    constexpr int width = Bytes == 3 ? 8 : (CVH_DETAIL_HAVE_NEON_KERNEL ? 4 : 2);
+    const size_t step = static_cast<size_t>(cols) * Bytes;
+    const size_t dst_step = static_cast<size_t>(rows) * Bytes;
+    const int full_rows = end - (end - begin) % height;
+    const int full_cols = cols - cols % width;
+    for (int col = 0; col < full_cols; col += width)
+    {
+        for (int row = begin; row < full_rows; row += height)
+        {
+            const auto* p = src + row * step + static_cast<size_t>(col) * Bytes;
+            auto* q = dst + col * dst_step + static_cast<size_t>(row) * Bytes;
+#if CVH_DETAIL_HAVE_NEON_KERNEL
+            if constexpr (Bytes == 3)
+                transpose_c3_bytes_neon(p, step, q, dst_step);
+            else
+                transpose_c3_words_neon(p, step, q, dst_step);
+#else
+            if constexpr (Bytes == 3)
+            {
+                // The two overlapping windows cover exactly eight pixels.
+                const auto mask = _mm256_broadcastsi128_si256(_mm_setr_epi8(
+                    0,1,2,-1, 3,4,5,-1, 6,7,8,-1, 9,10,11,-1));
+                transpose_c3_u8_half(p, step, q, dst_step, mask);
+                transpose_c3_u8_half(p + 8, step, q + 4 * dst_step, dst_step,
+                                     _mm256_add_epi8(mask, _mm256_set1_epi32(0x00040404)));
+            }
+            else
+                transpose_c3_words(p, step, q, dst_step);
+#endif
+        }
+    }
+    for (int row = begin; row < end; ++row)
+        for (int col = row < full_rows ? full_cols : 0; col < cols; ++col)
+            std::memcpy(dst + col * dst_step + static_cast<size_t>(row) * Bytes,
+                        src + row * step + static_cast<size_t>(col) * Bytes, Bytes);
+}
+#endif
+
 template<typename T>
 void transpose2d_tiled(const unsigned char* src_raw, unsigned char* dst_raw, int rows, int cols)
 {
@@ -335,6 +494,37 @@ inline void transpose2d_kernel_blocked(const unsigned char* src,
 
     const size_t elem_size = elem_size1 * static_cast<size_t>(channels);
     set_last_dispatch_tag(DispatchTag::Scalar);
+    set_last_kernel_route("transpose:tiled");
+
+#if CVH_DETAIL_HAVE_AVX2_KERNEL || CVH_DETAIL_HAVE_NEON_KERNEL
+    const auto mode = dispatch_mode();
+#if CVH_DETAIL_HAVE_NEON_KERNEL
+    const bool use_c3 = (mode == DispatchMode::Auto || mode == DispatchMode::NeonOnly) &&
+                        neon_runtime_available();
+    constexpr auto tag = DispatchTag::NEON;
+    constexpr auto word_route = "transpose:c3;block=4x4;tail=scalar";
+#else
+    const bool use_c3 = (mode == DispatchMode::Auto || mode == DispatchMode::Avx2Only) &&
+                        avx2_fma_runtime_available();
+    constexpr auto tag = DispatchTag::AVX2;
+    constexpr auto word_route = "transpose:c3;block=4x2;tail=scalar";
+#endif
+    if (channels == 3 && (elem_size1 == 1 || elem_size1 == 4) && rows >= 8 && cols >= 8 && use_c3)
+    {
+        constexpr int tile = 32;
+        for_each_row_block(rows, cols, tile, [&](int row) {
+            const int end = row + std::min(rows - row, tile);
+            if (elem_size1 == 1)
+                transpose_c3_rows<3>(src, dst, rows, cols, row, end);
+            else
+                transpose_c3_rows<12>(src, dst, rows, cols, row, end);
+        });
+        set_last_dispatch_tag(tag);
+        set_last_kernel_route(elem_size1 == 1 ? "transpose:c3;block=8x8;tail=scalar"
+                                               : word_route);
+        return;
+    }
+#endif
 
 #if CVH_DETAIL_HAVE_OPENCV_UI && CV_SIMD128 && \
     (CV_NEON || CV_SSE2 || CV_AVX2 || CV_AVX512_SKX)

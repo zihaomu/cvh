@@ -147,6 +147,11 @@ bool validate_core_double_edge_op(CoreArrayOpId op,
 bool validate_convert_scale_abs_edges(const void* actual_data,
                                       std::size_t actual_bytes);
 
+bool validate_convert_scale_abs_u8(int rows, int cols, int channels,
+                                   const unsigned char* data, std::size_t step,
+                                   double alpha, double beta,
+                                   const void* actual_data, std::size_t actual_bytes);
+
 bool validate_convert_fp16_edges(const void* actual_data,
                                  std::size_t actual_bytes);
 
@@ -166,6 +171,12 @@ bool validate_core_reduction_summary(CoreDepthId depth,
                                      std::uint32_t seed,
                                      bool use_mask,
                                      const CoreReductionSummary& actual);
+
+bool validate_f32_nonzero_view(int rows, int cols, const unsigned char* data, std::size_t stride,
+                              const int* actual_xy, std::size_t actual_count);
+
+bool validate_u8_nonzero_view(int rows, int cols, const unsigned char* data, std::size_t stride,
+                              const int* actual_xy, std::size_t actual_count);
 
 bool validate_core_nonzero_locations(CoreDepthId depth,
                                      int rows,
@@ -220,6 +231,14 @@ bool validate_core_layout_op(CoreLayoutOpId op,
                              std::uint32_t seed,
                              const void* actual_data,
                              std::size_t actual_bytes);
+
+bool validate_f32_scalar_min(int rows, int cols, void* source, std::size_t step,
+                             const void* actual, std::size_t actual_bytes);
+
+bool validate_insert_channel(int rows, int cols, int channel,
+                             void* source, std::size_t source_step,
+                             void* reference, std::size_t destination_step,
+                             const void* actual, std::size_t actual_bytes);
 
 bool validate_core_mix_channels(CoreDepthId depth,
                                 int rows,
@@ -455,6 +474,13 @@ bool validate_phase2_connected_components(int connectivity,
                                           const void* actual_centroids,
                                           std::size_t centroids_bytes,
                                           int actual_count);
+
+bool validate_patch_nans(int rows, int cols, void* source, std::size_t step,
+                         const void* actual, std::size_t bytes);
+
+bool validate_contour_mask(int rows, int cols, void* source, std::size_t step,
+                           int mode, int method, int offset_x, int offset_y,
+                           const int* xy, const std::size_t* sizes, std::size_t count);
 
 bool validate_phase2_contours(int mode,
                               int method,

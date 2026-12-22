@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <limits>
 #include <type_traits>
 
@@ -945,6 +946,116 @@ inline bool reduce_axis1_f32_accumulation(const Mat& src,
 }
 #endif
 
+// Even INT_MAX squares of 255 fit in a 64-bit sum. Defer conversion
+// until the row is complete, including the scalar tail.
+template<int Channels, typename WriteFn>
+inline void sum_u8_rows(const Mat& src, int rtype, WriteFn& write)
+{
+    const int lanes = cv::VTraits<cv::v_uint8>::vlanes();
+    const int cols = src.size.p[1];
+    const size_t step = src.step(0);
+    for (int row = 0; row < src.size.p[0]; ++row)
+    {
+        const uchar* p = src.data + static_cast<size_t>(row) * step;
+        std::uint64_t sums[Channels] = {};
+        int x = 0;
+        if (rtype == REDUCE_SUM2)
+        {
+            // Flush before even a horizontal sum could overflow a 32-bit lane.
+            // 32768 * 255 * 255 < INT_MAX.
+            while (x <= cols - lanes)
+            {
+                const int end = x + std::min(cols - x, 32768);
+                cv::v_uint32 partial[Channels];
+                for (auto& a : partial)
+                    a = cv::vx_setzero_u32();
+#if defined(__aarch64__) || defined(_M_ARM64)
+                // C3 already has three independent dot products. Split C1
+                // across two accumulators, as in the ARM64 U8 norm kernel.
+                if constexpr (Channels == 1)
+                {
+                    cv::v_uint32 other = cv::vx_setzero_u32();
+                    for (; x <= end - 2 * lanes; x += 2 * lanes, p += 2 * lanes)
+                    {
+                        const cv::v_uint8 a = cv::vx_load(p);
+                        const cv::v_uint8 b = cv::vx_load(p + lanes);
+                        partial[0] = cv::v_dotprod_expand_fast(a, a, partial[0]);
+                        other = cv::v_dotprod_expand_fast(b, b, other);
+                    }
+                    partial[0] = cv::v_add(partial[0], other);
+                }
+#endif
+                for (; x <= end - lanes; x += lanes, p += Channels * lanes)
+                {
+                    for_each_channel_vector<cv::v_uint8>(
+                        p, Channels, [&](int c, const cv::v_uint8& v) {
+                            partial[c] = cv::v_dotprod_expand_fast(v, v, partial[c]);
+                        });
+                }
+                for (int c = 0; c < Channels; ++c)
+                    sums[c] += cv::v_reduce_sum(partial[c]);
+            }
+        }
+        else
+        {
+            for (; x <= cols - lanes; x += lanes, p += Channels * lanes)
+            {
+                for_each_channel_vector<cv::v_uint8>(
+                    p, Channels, [&](int c, const cv::v_uint8& v) {
+                        sums[c] += cv::v_reduce_sum(v);
+                    });
+            }
+        }
+        for (; x < cols; ++x, p += Channels)
+            for (int c = 0; c < Channels; ++c)
+                sums[c] += rtype == REDUCE_SUM2 ? p[c] * p[c] : p[c];
+        for (int c = 0; c < Channels; ++c)
+        {
+            const long double value = static_cast<long double>(sums[c]);
+            write(row, c, rtype == REDUCE_AVG ? value / cols : value);
+        }
+    }
+    cv::v_cleanup();
+}
+
+// Reduce the three extrema once per row instead of once per vector.
+template<bool Minimum, typename WriteFn>
+inline void extrema_u8c3_rows(const Mat& src, WriteFn& write)
+{
+    const int lanes = cv::VTraits<cv::v_uint8>::vlanes();
+    const int cols = src.size.p[1];
+    const size_t step = src.step(0);
+    const auto combine = [](const cv::v_uint8& a, const cv::v_uint8& b) {
+        return Minimum ? cv::v_min(a, b) : cv::v_max(a, b);
+    };
+    const auto finish = [](const cv::v_uint8& v) -> uchar {
+        return Minimum ? cv::v_reduce_min(v) : cv::v_reduce_max(v);
+    };
+    for (int row = 0; row < src.size.p[0]; ++row)
+    {
+        const uchar* p = src.data + static_cast<size_t>(row) * step;
+        cv::v_uint8 a, b, c;
+        cv::v_load_deinterleave(p, a, b, c);
+        p += 3 * lanes;
+        int x = lanes;
+        for (; x <= cols - lanes; x += lanes, p += 3 * lanes)
+        {
+            cv::v_uint8 u, v, w;
+            cv::v_load_deinterleave(p, u, v, w);
+            a = combine(a, u);
+            b = combine(b, v);
+            c = combine(c, w);
+        }
+        uchar best[] = {finish(a), finish(b), finish(c)};
+        for (; x < cols; ++x, p += 3)
+            for (int ch = 0; ch < 3; ++ch)
+                best[ch] = Minimum ? std::min(best[ch], p[ch]) : std::max(best[ch], p[ch]);
+        for (int ch = 0; ch < 3; ++ch)
+            write(row, ch, static_cast<long double>(best[ch]));
+    }
+    cv::v_cleanup();
+}
+
 template<typename T, typename Vector, typename WriteFn>
 inline bool reduce_axis1(const Mat& src,
                          int rtype,
@@ -968,6 +1079,27 @@ inline bool reduce_axis1(const Mat& src,
     if (cols < lanes)
     {
         return false;
+    }
+
+    if constexpr (std::is_same<T, uchar>::value)
+    {
+        if (channels == 3 && (rtype == REDUCE_MIN || rtype == REDUCE_MAX))
+        {
+            if (rtype == REDUCE_MIN)
+                extrema_u8c3_rows<true>(src, write);
+            else
+                extrema_u8c3_rows<false>(src, write);
+            return true;
+        }
+        if ((channels == 1 || channels == 3) &&
+            (rtype == REDUCE_SUM || rtype == REDUCE_AVG || rtype == REDUCE_SUM2))
+        {
+            if (channels == 1)
+                sum_u8_rows<1>(src, rtype, write);
+            else
+                sum_u8_rows<3>(src, rtype, write);
+            return true;
+        }
     }
 
     if (channels == 1 &&
@@ -1152,19 +1284,14 @@ inline bool reduce_axis0_u8(const Mat& src,
     int scalar = 0;
     if (rtype == REDUCE_MAX || rtype == REDUCE_MIN)
     {
-        const uchar* first_row =
-            reinterpret_cast<const uchar*>(src.data);
+        const size_t row_stride = src.step(0);
         for (; scalar + lanes <= width; scalar += lanes)
         {
-            Vector best = cv::vx_load(first_row + scalar);
+            const uchar* column = src.data + scalar;
+            Vector best = cv::vx_load(column);
             for (int row = 1; row < rows; ++row)
             {
-                const uchar* src_row =
-                    reinterpret_cast<const uchar*>(
-                        src.data +
-                        static_cast<size_t>(row) * src.step(0));
-                const Vector values =
-                    cv::vx_load(src_row + scalar);
+                const Vector values = cv::vx_load(column + static_cast<size_t>(row) * row_stride);
                 const Vector better = rtype == REDUCE_MAX
                     ? cv::v_gt(values, best)
                     : cv::v_lt(values, best);
@@ -2753,11 +2880,56 @@ inline bool find_nonzero_rows(const Mat& src,
         return false;
     }
 
+#if defined(__aarch64__) || defined(_M_ARM64)
+    // The emitter never changes the source layout. Avoid repeating step()
+    // and its empty/total checks for each short row.
+    const size_t row_step = src.step(0);
+#endif
     for (size_t row = 0; row < rows; ++row)
     {
+#if defined(__aarch64__) || defined(_M_ARM64)
+        const T* row_data = reinterpret_cast<const T*>(
+            src.data + row * row_step);
+        size_t column = 0;
+        if constexpr (std::is_same<T, uchar>::value)
+        {
+            // Collapse two empty vectors into one test. Leave the first
+            // nonempty block untouched for the original ordered emitter.
+            const size_t block = lanes * 2;
+            for (; column + block <= cols; column += block)
+            {
+                const auto* p = row_data + column;
+                const Vector combined = cv::v_or(cv::vx_load(p), cv::vx_load(p + lanes));
+                if (vector_has_nonzero(combined, zero))
+                    break;
+            }
+        }
+#else
+        // Keep the original loop on x86 where the paired scan and cached
+        // stride regress short rows and dense output respectively.
         const T* row_data = reinterpret_cast<const T*>(
             src.data + row * src.step(0));
         size_t column = 0;
+#if CV_SSE2
+        if constexpr (std::is_same<T, float>::value)
+        {
+            // Test four vectors of a zero prefix at once. Ignore only the
+            // sign bit so both zeros compare equal and NaNs remain hits.
+            const size_t block = 4 * lanes;
+            for (; column + block <= cols; column += block)
+            {
+                const float* p = row_data + column;
+                const auto a = cv::v_or(cv::v_reinterpret_as_u32(cv::vx_load(p)),
+                                        cv::v_reinterpret_as_u32(cv::vx_load(p + lanes)));
+                const auto b = cv::v_or(cv::v_reinterpret_as_u32(cv::vx_load(p + 2 * lanes)),
+                                        cv::v_reinterpret_as_u32(cv::vx_load(p + 3 * lanes)));
+                const auto bits = cv::v_shl<1>(cv::v_or(a, b));
+                if (!cv::v_check_all(cv::v_eq(bits, cv::vx_setzero_u32())))
+                    break;
+            }
+        }
+#endif
+#endif
         size_t consecutive_hit_blocks = 0;
         for (; column + lanes <= cols; column += lanes)
         {

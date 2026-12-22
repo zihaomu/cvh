@@ -134,7 +134,7 @@ void validate_dispatch_rows(const std::vector<CompareRow>& rows)
     for (const CompareRow& row : rows)
     {
         const bool direct_isa =
-            row.dispatch_path == "neon" || row.dispatch_path == "avx2";
+            row.dispatch_path == "neon" || row.dispatch_path == "avx2" || row.dispatch_path == "sme";
         if (row.impl == "cvh_ui" && direct_isa)
         {
             throw std::runtime_error(
@@ -166,6 +166,10 @@ std::string observed_isa()
     if (tag == cvh::cpu::DispatchTag::AVX2)
     {
         return "avx2";
+    }
+    if (tag == cvh::cpu::DispatchTag::SME)
+    {
+        return "sme";
     }
     return "unknown";
 }
@@ -400,7 +404,7 @@ void append_row(std::vector<CompareRow>& rows,
     row.algorithm_path = dispatch_path;
     row.dispatch_path = dispatch_path;
     row.kernel_route = dispatch_path;
-    if (dispatch_path == "neon" || dispatch_path == "avx2")
+    if (dispatch_path == "neon" || dispatch_path == "avx2" || dispatch_path == "sme")
     {
         row.isa_observed = dispatch_path;
     }
@@ -812,8 +816,6 @@ void append_core_compute_cases(const Args& args, std::vector<CompareRow>& rows)
                     [&]() { transposed = cvh::transpose(a); },
                     transposed,
                     args);
-                const cvh::cpu::DispatchTag transpose_dispatch_tag =
-                    cvh::cpu::last_dispatch_tag();
                 const double opencv_ms = bench_opencv_transpose(
                     shape.rows,
                     shape.cols,
@@ -823,15 +825,13 @@ void append_core_compute_cases(const Args& args, std::vector<CompareRow>& rows)
                     args.iters,
                     args.repeats,
                     seed_a);
-                append_row(
+                append_observed_row(
                     rows,
                     args,
                     "core_mat",
                     "TRANSPOSE",
                     "continuous",
-                    transpose_dispatch_tag == cvh::cpu::DispatchTag::Unknown
-                        ? "headers_baseline"
-                        : cvh::cpu::dispatch_tag_name(transpose_dispatch_tag),
+                    channels == 3 ? "transpose_interleaved_c3" : "transpose_tiled",
                     depth_case.second,
                     channels,
                     shape_name,
@@ -1300,6 +1300,7 @@ void append_gemm_compare_cases(
                 ";component=public_end_to_end;iters=" +
                 std::to_string(gemm_args.iters));
         rows.back().algorithm_path = "gemm_nn";
+        rows.back().kernel_route = observed_kernel_route();
 
         const cvh::GemmPackedB packed_b = cvh::gemm_pack_b(b);
         dst = cvh::gemm(a, packed_b);
@@ -1350,6 +1351,7 @@ void append_gemm_compare_cases(
                 "opencv_reuses_B_without_public_pack_handle;iters=" +
                 std::to_string(gemm_args.iters));
         rows.back().algorithm_path = "gemm_nn_packed_b";
+        rows.back().kernel_route = observed_kernel_route();
     }
 }
 
