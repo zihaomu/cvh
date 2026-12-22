@@ -720,6 +720,17 @@ inline void rotate(const Mat& src, Mat& dst, int rotateCode)
         return cpu::DispatchTag::Scalar;
     };
     cpu::set_last_dispatch_tag(composite_tag(transpose_tag, flip_tag));
+    if (transpose_tag == cpu::DispatchTag::AVX2)
+    {
+        const bool ui = flip_tag == cpu::DispatchTag::OpenCVUI;
+        if (rotateCode == ROTATE_90_CLOCKWISE)
+            cpu::set_last_kernel_route(ui ? "rotate90_cw:transpose=avx2;flip=opencv_ui;temporary=full"
+                                          : "rotate90_cw:transpose=avx2;flip=scalar;temporary=full");
+        else
+            cpu::set_last_kernel_route(ui ? "rotate90_ccw:transpose=avx2;flip=opencv_ui;temporary=full"
+                                          : "rotate90_ccw:transpose=avx2;flip=scalar;temporary=full");
+        return;
+    }
     if (rotateCode == ROTATE_90_CLOCKWISE)
     {
         cpu::set_last_kernel_route(

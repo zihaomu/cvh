@@ -824,8 +824,6 @@ void append_core_compute_cases(const Args& args, std::vector<CompareRow>& rows)
                     [&]() { transposed = cvh::transpose(a); },
                     transposed,
                     args);
-                const cvh::cpu::DispatchTag transpose_dispatch_tag =
-                    cvh::cpu::last_dispatch_tag();
                 const double opencv_ms = bench_opencv_transpose(
                     shape.rows,
                     shape.cols,
@@ -835,15 +833,13 @@ void append_core_compute_cases(const Args& args, std::vector<CompareRow>& rows)
                     args.iters,
                     args.repeats,
                     seed_a);
-                append_row(
+                append_observed_row(
                     rows,
                     args,
                     "core_mat",
                     "TRANSPOSE",
                     "continuous",
-                    transpose_dispatch_tag == cvh::cpu::DispatchTag::Unknown
-                        ? "headers_baseline"
-                        : cvh::cpu::dispatch_tag_name(transpose_dispatch_tag),
+                    channels == 3 ? "transpose_interleaved_c3" : "transpose_tiled",
                     depth_case.second,
                     channels,
                     shape_name,
