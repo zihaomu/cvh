@@ -2,7 +2,12 @@
 #define CVH_IMGPROC_WARP_PERSPECTIVE_H
 
 #include "../core/detail/dispatch_control.h"
+#include "../core/detail/cpu_features.hpp"
+#include <cstring>
 #include "detail/geometric_sampling.hpp"
+#include "../core/simd/opencv_ui.h"
+
+#include <array>
 
 #include <algorithm>
 #include <cmath>
@@ -83,6 +88,207 @@ inline void invert_perspective_matrix(double values[9])
     std::copy(inverse, inverse + 9, values);
 }
 
+// Retain lrint and its rounding mode. A power-of-two table lets us
+// recover the nonnegative fraction even for negative source coordinates.
+inline void perspective_fixed_coordinate(double value, int& integer, int& fraction)
+{
+    const long scaled = std::lrint(value * INTER_TAB_SIZE);
+    fraction = static_cast<int>(static_cast<unsigned long>(scaled) & (INTER_TAB_SIZE - 1));
+    integer = static_cast<int>((scaled - fraction) / INTER_TAB_SIZE);
+}
+
+struct PerspectiveWeights
+{
+    ushort w00, w01, w10, w11;
+};
+
+inline constexpr auto perspective_weights = []() constexpr {
+    std::array<PerspectiveWeights, INTER_TAB_SIZE2> table{};
+    for (int y = 0; y < INTER_TAB_SIZE; ++y)
+        for (int x = 0; x < INTER_TAB_SIZE; ++x)
+        {
+            const int u = INTER_TAB_SIZE - x;
+            const int v = INTER_TAB_SIZE - y;
+            table[y * INTER_TAB_SIZE + x] = {
+                static_cast<ushort>(u * v), static_cast<ushort>(x * v),
+                static_cast<ushort>(u * y), static_cast<ushort>(x * y)};
+        }
+    return table;
+}();
+
+#if CVH_DETAIL_HAVE_NEON_KERNEL
+inline void perspective_c3_sample_neon(
+    const uchar* top, size_t stride, const PerspectiveWeights& weights, uchar* dst)
+{
+    // Shift by one RGB triple to align both horizontal neighbours.
+    // The caller checks both eight-byte loads against the source ROI.
+    const auto a = vmovl_u8(vld1_u8(top));
+    const auto b = vmovl_u8(vld1_u8(top + stride));
+    const uint16x4_t w = {weights.w00, weights.w01, weights.w10, weights.w11};
+    auto sum = vmull_lane_u16(vget_low_u16(a), w, 0);
+    sum = vmlal_lane_u16(sum, vget_low_u16(vextq_u16(a, a, 3)), w, 1);
+    sum = vmlal_lane_u16(sum, vget_low_u16(b), w, 2);
+    sum = vmlal_lane_u16(sum, vget_low_u16(vextq_u16(b, b, 3)), w, 3);
+    const auto rounded = vrshrn_n_u32(sum, INTER_BITS * 2);
+    const auto bytes = vmovn_u16(vcombine_u16(rounded, rounded));
+    std::memcpy(dst, &bytes, 3);
+}
+#endif
+
+template<bool UseUI, bool UseNeon = false>
+inline bool perspective_linear_c3_row(
+    const Mat& src, uchar* output, int count, int row, const double m[9],
+    int border_type, const Scalar& border_value, int begin = 0)
+{
+    // Keep coefficients in registers even when output may alias a byte view.
+    double cached[9];
+    if constexpr (UseNeon)
+    {
+        std::memcpy(cached, m, sizeof(cached));
+        m = cached;
+    }
+    bool sampled = false;
+    const size_t stride = src.step(0);
+    const unsigned xmax = static_cast<unsigned>(src.size[1] - 1);
+    const unsigned ymax = static_cast<unsigned>(src.size[0] - 1);
+    for (int col = begin; col < count; ++col, output += 3)
+    {
+        const double denominator = m[6] * col + m[7] * row + m[8];
+        const double inv = denominator != 0.0 ? 1.0 / denominator : 0.0;
+        const double sx = (m[0] * col + m[1] * row + m[2]) * inv;
+        const double sy = (m[3] * col + m[4] * row + m[5]) * inv;
+        int x, y, fx, fy;
+#if CVH_DETAIL_HAVE_OPENCV_UI && CV_SSE2
+        if constexpr (UseUI)
+        {
+            // Round x and y together with the current rounding mode. SSE2
+            // returns INT_MIN for overflow, so retry that pair at long width.
+            const auto xy = cv::v_round(cv::v_float64x2(
+                sx * INTER_TAB_SIZE, sy * INTER_TAB_SIZE));
+            int fixed[2];
+            cv::v_store_low(fixed, xy);
+            if (fixed[0] != (std::numeric_limits<int>::min)() &&
+                fixed[1] != (std::numeric_limits<int>::min)())
+            {
+                fx = static_cast<unsigned>(fixed[0]) & (INTER_TAB_SIZE - 1);
+                fy = static_cast<unsigned>(fixed[1]) & (INTER_TAB_SIZE - 1);
+                x = (fixed[0] - fx) / INTER_TAB_SIZE;
+                y = (fixed[1] - fy) / INTER_TAB_SIZE;
+            }
+            else
+            {
+                perspective_fixed_coordinate(sx, x, fx);
+                perspective_fixed_coordinate(sy, y, fy);
+            }
+        }
+        else
+#endif
+        {
+            perspective_fixed_coordinate(sx, x, fx);
+            perspective_fixed_coordinate(sy, y, fy);
+        }
+
+        if (static_cast<unsigned>(x) >= xmax || static_cast<unsigned>(y) >= ymax)
+        {
+            geometric_write_linear_u8_fixed(src, output, x, y, fx, fy,
+                                            border_type, border_value);
+            continue;
+        }
+        const auto& w = perspective_weights[fy * INTER_TAB_SIZE + fx];
+        const uchar* a = src.data + static_cast<size_t>(y) * stride +
+                         static_cast<size_t>(x) * 3;
+#if CVH_DETAIL_HAVE_NEON_KERNEL
+        if constexpr (UseNeon)
+        {
+            if (static_cast<unsigned>(x) + 1 < xmax)
+            {
+                perspective_c3_sample_neon(a, stride, w, output);
+                sampled = true;
+                continue;
+            }
+        }
+#endif
+        const uchar* b = a + stride;
+        // Nonnegative weights sum to INTER_TAB_SIZE2, bounding the result to U8.
+        for (int c = 0; c < 3; ++c)
+            output[c] = static_cast<uchar>(
+                (a[c] * w.w00 + a[c + 3] * w.w01 +
+                 b[c] * w.w10 + b[c + 3] * w.w11 + INTER_TAB_SIZE2 / 2) /
+                INTER_TAB_SIZE2);
+    }
+    return sampled;
+}
+
+#if CVH_DETAIL_HAVE_AVX2_KERNEL
+CVH_DETAIL_TARGET_AVX2 inline void perspective_c3_sample_avx2(
+    const uchar* top, size_t stride, const PerspectiveWeights& weights, uchar* dst)
+{
+    // Put each channel's four taps in table order, then accumulate adjacent
+    // pairs into 32-bit integers. Both 8-byte reads stay inside the ROI.
+    const auto rows = _mm_unpacklo_epi64(
+        _mm_loadl_epi64(reinterpret_cast<const __m128i*>(top)),
+        _mm_loadl_epi64(reinterpret_cast<const __m128i*>(top + stride)));
+    const auto taps = _mm_shuffle_epi8(rows, _mm_setr_epi8(
+        0, 3, 8, 11, 1, 4, 9, 12, 2, 5, 10, 13, -1, -1, -1, -1));
+    const auto w = _mm_loadl_epi64(reinterpret_cast<const __m128i*>(&weights));
+    const auto products = _mm256_madd_epi16(_mm256_cvtepu8_epi16(taps), _mm256_broadcastq_epi64(w));
+    const auto total = _mm_hadd_epi32(_mm256_castsi256_si128(products),
+                                      _mm256_extracti128_si256(products, 1));
+    const auto biased = _mm_add_epi32(total, _mm_set1_epi32(INTER_TAB_SIZE2 / 2));
+    const auto rounded = _mm_srli_epi32(biased, INTER_BITS * 2);
+    const auto bytes = _mm_packus_epi16(_mm_packs_epi32(rounded, rounded), rounded);
+    const int pixel = _mm_cvtsi128_si32(bytes);
+    std::memcpy(dst, &pixel, 3);
+}
+
+CVH_DETAIL_TARGET_AVX2 inline void perspective_linear_c3_row_avx2(
+    const Mat& src, uchar* dst, int count, int row, const double m[9],
+    int border_type, const Scalar& border_value)
+{
+    const size_t stride = src.step(0);
+    const auto xmax = _mm_set1_epi32(src.size[1] - 2);
+    const auto ymax = _mm_set1_epi32(src.size[0] - 1);
+    const auto one = _mm256_set1_pd(1.0);
+    const auto scale = _mm256_set1_pd(INTER_TAB_SIZE);
+    int col = 0;
+    for (; col <= count - 4; col += 4, dst += 12)
+    {
+        const auto x = _mm256_setr_pd(col, col + 1, col + 2, col + 3);
+        const auto denom = _mm256_add_pd(_mm256_add_pd(
+            _mm256_mul_pd(_mm256_set1_pd(m[6]), x), _mm256_set1_pd(m[7] * row)), _mm256_set1_pd(m[8]));
+        const auto zero = _mm256_cmp_pd(denom, _mm256_setzero_pd(), _CMP_EQ_OQ);
+        const auto inv = _mm256_andnot_pd(zero, _mm256_div_pd(one, _mm256_blendv_pd(denom, one, zero)));
+        const auto sx = _mm256_add_pd(_mm256_add_pd(
+            _mm256_mul_pd(_mm256_set1_pd(m[0]), x), _mm256_set1_pd(m[1] * row)), _mm256_set1_pd(m[2]));
+        const auto sy = _mm256_add_pd(_mm256_add_pd(
+            _mm256_mul_pd(_mm256_set1_pd(m[3]), x), _mm256_set1_pd(m[4] * row)), _mm256_set1_pd(m[5]));
+        const auto fx = _mm256_cvtpd_epi32(_mm256_mul_pd(_mm256_mul_pd(sx, inv), scale));
+        const auto fy = _mm256_cvtpd_epi32(_mm256_mul_pd(_mm256_mul_pd(sy, inv), scale));
+        // Logical shifts also reject negative coordinates and INT_MIN overflow.
+        const auto ix = _mm_srli_epi32(fx, INTER_BITS);
+        const auto iy = _mm_srli_epi32(fy, INTER_BITS);
+        const auto interior = _mm_and_si128(_mm_cmpgt_epi32(xmax, ix), _mm_cmpgt_epi32(ymax, iy));
+        if (_mm_movemask_epi8(interior) != 0xffff)
+        {
+            perspective_linear_c3_row<false>(src, dst, col + 4, row, m, border_type, border_value, col);
+            continue;
+        }
+        const auto mask = _mm_set1_epi32(INTER_TAB_SIZE - 1);
+        const auto index = _mm_or_si128(_mm_and_si128(fx, mask),
+                                        _mm_slli_epi32(_mm_and_si128(fy, mask), INTER_BITS));
+        int xs[4], ys[4], ids[4];
+        _mm_storeu_si128(reinterpret_cast<__m128i*>(xs), ix);
+        _mm_storeu_si128(reinterpret_cast<__m128i*>(ys), iy);
+        _mm_storeu_si128(reinterpret_cast<__m128i*>(ids), index);
+        for (int i = 0; i < 4; ++i)
+            perspective_c3_sample_avx2(src.data + static_cast<size_t>(ys[i]) * stride +
+                                       static_cast<size_t>(xs[i]) * 3, stride,
+                                       perspective_weights[ids[i]], dst + i * 3);
+    }
+    perspective_linear_c3_row<false>(src, dst, count, row, m, border_type, border_value, col);
+}
+#endif
+
 template<typename T>
 inline void warp_perspective_typed(const Mat& source,
                                    Mat& destination,
@@ -101,6 +307,55 @@ inline void warp_perspective_typed(const Mat& source,
             if (interpolation == INTER_LINEAR)
             {
                 constexpr int block_size = 64;
+                const int channels = source.channels();
+                if (channels == 3 && (matrix[6] != 0.0 || matrix[7] != 0.0))
+                {
+#if CVH_DETAIL_HAVE_NEON_KERNEL
+                    const auto mode = cpu::dispatch_mode();
+                    if ((mode == cpu::DispatchMode::Auto || mode == cpu::DispatchMode::NeonOnly) &&
+                        source.size[1] >= 3 && cpu::neon_runtime_available())
+                    {
+                        if (perspective_linear_c3_row<false, true>(
+                                source, output, destination.size[1], row, matrix, border_type, border_value))
+                        {
+                            cpu::set_last_dispatch_tag(cpu::DispatchTag::NEON);
+                            cpu::set_last_kernel_route("perspective:xy=scalar;sample=c3_neon;edge=scalar");
+                        }
+                        else if (cpu::last_dispatch_tag() == cpu::DispatchTag::Scalar)
+                            cpu::set_last_kernel_route("perspective:xy=scalar;sample=c3_table");
+                        continue;
+                    }
+#endif
+#if CVH_DETAIL_HAVE_AVX2_KERNEL
+                    const auto mode = cpu::dispatch_mode();
+                    if ((mode == cpu::DispatchMode::Auto || mode == cpu::DispatchMode::Avx2Only) &&
+                        destination.size[1] >= 4 && source.size[1] >= 3 &&
+                        source.size[1] <= (std::numeric_limits<int>::max)() / INTER_TAB_SIZE &&
+                        source.size[0] <= (std::numeric_limits<int>::max)() / INTER_TAB_SIZE &&
+                        cpu::avx2_fma_runtime_available())
+                    {
+                        cpu::set_last_dispatch_tag(cpu::DispatchTag::AVX2);
+                        cpu::set_last_kernel_route("perspective:xy4=avx2;sample=c3_table;edge=scalar");
+                        perspective_linear_c3_row_avx2(
+                            source, output, destination.size[1], row, matrix, border_type, border_value);
+                        continue;
+                    }
+#endif
+#if CVH_DETAIL_HAVE_OPENCV_UI && CV_SSE2
+                    if (cpu::opencv_ui_allowed())
+                    {
+                        cpu::set_last_dispatch_tag(cpu::DispatchTag::OpenCVUI);
+                        cpu::set_last_kernel_route("perspective:xy=ui;sample=c3_table");
+                        perspective_linear_c3_row<true>(
+                            source, output, destination.size[1], row, matrix, border_type, border_value);
+                        continue;
+                    }
+#endif
+                    cpu::set_last_kernel_route("perspective:xy=scalar;sample=c3_table");
+                    perspective_linear_c3_row<false>(
+                        source, output, destination.size[1], row, matrix, border_type, border_value);
+                    continue;
+                }
                 int coordinates[block_size * 2];
                 ushort fractions[block_size];
                 for (int block_start = 0;
@@ -133,11 +388,11 @@ inline void warp_perspective_typed(const Mat& source,
                             reciprocal;
                         int fraction_x = 0;
                         int fraction_y = 0;
-                        geometric_fixed_linear_coordinate(
+                        perspective_fixed_coordinate(
                             source_x,
                             coordinates[index * 2],
                             fraction_x);
-                        geometric_fixed_linear_coordinate(
+                        perspective_fixed_coordinate(
                             source_y,
                             coordinates[index * 2 + 1],
                             fraction_y);
@@ -146,16 +401,9 @@ inline void warp_perspective_typed(const Mat& source,
                                 fraction_x,
                                 fraction_y);
                     }
+                    uchar* block = output + static_cast<size_t>(block_start) * channels;
                     geometric_write_linear_u8_fixed_row(
-                        source,
-                        output +
-                            static_cast<size_t>(block_start) *
-                                source.channels(),
-                        coordinates,
-                        fractions,
-                        count,
-                        border_type,
-                        border_value);
+                        source, block, coordinates, fractions, count, border_type, border_value);
                 }
                 continue;
             }
@@ -227,6 +475,7 @@ inline void warpPerspective(const Mat& src,
                             const Scalar& borderValue = Scalar())
 {
     cpu::set_last_dispatch_tag(cpu::DispatchTag::Scalar);
+    cpu::set_last_kernel_route("perspective:scalar");
     if (src.empty() || src.dims != 2)
     {
         CV_Error(

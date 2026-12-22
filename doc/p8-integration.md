@@ -52,3 +52,18 @@ output bytes and subsequent random state between scalar and automatic modes.
 Omit the libstdc++ version fork, private x86 reference initialization,
 extra dense-run emitter, ARM-specific norm and affine loops, and four-vector
 NaN unrolling. The regression cases still exercise these inputs.
+
+## 3. Video input, color and geometry
+
+Reuse chroma terms for adjacent YUV420 rows and support independent
+luma and chroma strides. Cover interleaved and packed orders, RGB and BGR,
+unaligned buffers, scalar tails and aliasing. Convert floating remap coordinates
+in pairs, preserve the fixed-point table for projective C3 samples and guard
+the final source loads. Index built-in color maps with the input byte.
+
+Check `cvh_test_imgproc` and the pinned differential suite. The header
+inventory grows from 215 to 224 Imgproc cases. Benchmark rows record the
+observed route. See the archived [video measurements](https://github.com/zihaomu/cvh/blob/0dabec7/doc/cvh-p8-g22.md),
+[packed decode and projection tests](https://github.com/zihaomu/cvh/blob/0dabec7/doc/cvh-p8-g29.md),
+[remap and color tables](https://github.com/zihaomu/cvh/blob/0dabec7/doc/cvh-p8-g35.md)
+and [NEON boundary measurements](https://github.com/zihaomu/cvh/blob/0dabec7/doc/cvh-p8-g45.md).

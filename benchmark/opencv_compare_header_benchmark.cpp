@@ -1716,13 +1716,13 @@ void append_imgproc_cases(const Args& args, std::vector<CompareRow>& rows)
                 "imgproc",
                 "WARP_PERSPECTIVE",
                 "projective_linear_u8c3",
-                "fixed_coordinate_block",
+                "projective_c3_table",
                 "CV_8U",
                 3,
                 shape_name,
                 cvh_ms,
                 opencv_ms,
-                "Shared fixed coordinate block and U8 bilinear sampling path");
+                "Projective U8 C3 sampling with exact bilinear table");
         }
 
         {
