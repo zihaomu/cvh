@@ -210,6 +210,7 @@ Each step has its own commit and experiment record. The last row links to the hi
 - [G36 固定高斯滤波 AVX2 中间行的对齐](cvh-p8-g36.md)
 - [G37 AVX2 三通道转置与连续写入](cvh-p8-g37.md)
 - [G38 M5 上用 SME 计算单精度矩阵乘法](cvh-p8-g38.md)
+- [G39 分离 Pipeline 的线程时间与实际耗时](cvh-p8-g39.md)
 
 ## Project Reviews
 

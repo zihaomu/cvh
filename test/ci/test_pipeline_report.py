@@ -1,6 +1,7 @@
 """Ensure the Pipeline decision follows the measurements and cache gates."""
 import csv
 from pathlib import Path
+import runpy
 import shutil
 import subprocess
 import sys
@@ -14,7 +15,7 @@ M5 = ROOT / "benchmark/opencv_compare/results/2026-12-17-p8-followup/g6/apple-m5
 
 
 class PipelineReport(unittest.TestCase):
-    def replay(self, diagnostic=False):
+    def replay(self, diagnostic=False, with_cpu_time=False):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         folder = Path(tmp.name) / "build-p8-arm-scan-evidence"
@@ -24,6 +25,15 @@ class PipelineReport(unittest.TestCase):
             name = f"pipeline-{session}.csv"
             inputs.append(str(Path(folder.name) / name))
             shutil.copyfile(M5 / name, folder / name)
+            if with_cpu_time:
+                with (folder / name).open(newline="") as stream:
+                    records = list(csv.DictReader(stream))
+                for row in records:
+                    row["thread_cpu_samples_ms"] = ";".join(["0.1"] * int(row["repeats"]))
+                with (folder / name).open("w", newline="") as stream:
+                    writer = csv.DictWriter(stream, fieldnames=list(records[0]))
+                    writer.writeheader()
+                    writer.writerows(records)
             if not diagnostic:
                 meta = f"pipeline-{session}.meta.json"
                 shutil.copyfile(M5 / meta, folder / meta)
@@ -33,6 +43,7 @@ class PipelineReport(unittest.TestCase):
             command.append("--allow-incomplete-metadata")
         subprocess.run(command, cwd=tmp.name, check=True)
         report = (Path(tmp.name) / "report.md").read_text(encoding="utf-8")
+        self.assertEqual("Thread CPU time was recorded" in report, with_cpu_time)
         return report.split("## Decision\n", 1)[1], Path(tmp.name) / "aggregate.csv"
 
     def test_fast_predicates_do_not_override_an_unstable_family(self):
@@ -49,6 +60,23 @@ class PipelineReport(unittest.TestCase):
         decision, _ = self.replay(diagnostic=True)
         self.assertIn("diagnostic only", decision)
         self.assertNotIn("PF6 streaming", decision)
+
+    def test_thread_cpu_samples_do_not_override_elapsed_time_gates(self):
+        before, table = self.replay(diagnostic=True)
+        after, with_cpu = self.replay(diagnostic=True, with_cpu_time=True)
+        self.assertEqual(before, after)
+        self.assertEqual(table.read_bytes(), with_cpu.read_bytes())
+
+    def test_optional_cpu_samples_must_cover_all_repeats(self):
+        recompute = runpy.run_path(str(REPORT))["recompute_row_timing"]
+        with (M5 / "pipeline-1.csv").open(newline="") as stream:
+            row = next(csv.DictReader(stream))
+        count = int(row["repeats"])
+        recompute(dict(row, thread_cpu_samples_ms=""))
+        for value in ("0.1", "bad", "nan", "inf", "0", "-1"):
+            series = value if value == "0.1" else ";".join([value] * count)
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, "thread_cpu_samples_ms"):
+                recompute(dict(row, thread_cpu_samples_ms=series))
 
 
 if __name__ == "__main__":

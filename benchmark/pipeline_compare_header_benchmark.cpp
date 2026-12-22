@@ -44,6 +44,7 @@
 #else
 #include <fcntl.h>
 #include <sys/stat.h>
+#include <time.h>
 #include <unistd.h>
 #endif
 
@@ -115,8 +116,21 @@ struct ImplementationResult
     std::uint64_t checksum = 0;
     ErrorMetrics validation{};
     std::vector<double> samples_ms;
+    std::vector<double> thread_cpu_samples_ms;
     Summary summary{};
 };
+
+// Read outside the wall-clock interval. The second clock is diagnostic
+// only and may be unavailable or too coarse for a short sample.
+std::int64_t threadCpuNs()
+{
+#if defined(CLOCK_THREAD_CPUTIME_ID)
+    timespec value{};
+    if (clock_gettime(CLOCK_THREAD_CPUTIME_ID, &value) == 0)
+        return static_cast<std::int64_t>(value.tv_sec) * 1000000000 + value.tv_nsec;
+#endif
+    return -1;
+}
 
 volatile std::uint64_t g_sink = 0;
 
@@ -1055,7 +1069,7 @@ void writeCsvHeader(std::ostream& output)
         << "warmup,iters,repeats,threads,min_ms,p50_ms,p90_ms,p95_ms,max_ms,"
         << "cv,speedup_vs_staged,speedup_vs_opencv,checksum,validation,"
         << "max_abs_error,max_rel_error,different_values,first_difference,"
-        << "samples_ms,status,note\n";
+        << "samples_ms,status,note,thread_cpu_samples_ms\n";
 }
 
 void writeCsvRow(std::ostream& output,
@@ -1143,8 +1157,10 @@ void writeCsvRow(std::ostream& output,
                    ? "ok"
                    : "unstable")
            << ','
-           << (spec.primary ? "primary_manifest_case" : "secondary_case")
-           << '\n';
+           << (spec.primary ? "primary_manifest_case" : "secondary_case") << ',';
+    if (result.thread_cpu_samples_ms.size() == result.samples_ms.size())
+        output << samplesString(result.thread_cpu_samples_ms);
+    output << '\n';
 }
 
 const char* environmentOr(const char* name, const char* fallback)
@@ -2004,12 +2020,14 @@ void executeCase(const Args& args,
         {
             select_dispatch(implementation);
             std::size_t last_frame = 0;
+            const auto cpu_begin = threadCpuNs();
             const auto begin = std::chrono::steady_clock::now();
             for (int iteration = 0; iteration < args.iters; ++iteration)
             {
                 last_frame = run_implementation(implementation);
             }
             const auto end = std::chrono::steady_clock::now();
+            const auto cpu_end = threadCpuNs();
             // Consume the output outside the timed region so the optimizer
             // cannot treat the measured stores as dead.
             g_sink ^= checksumFloats(
@@ -2018,8 +2036,11 @@ void executeCase(const Args& args,
                 std::chrono::duration<double, std::milli>(end - begin)
                     .count() /
                 static_cast<double>(args.iters);
-            results[static_cast<std::size_t>(implementation)]
-                .samples_ms.push_back(elapsed_ms);
+            auto& result = results[static_cast<std::size_t>(implementation)];
+            result.samples_ms.push_back(elapsed_ms);
+            if (cpu_begin >= 0 && cpu_end > cpu_begin)
+                result.thread_cpu_samples_ms.push_back(
+                    static_cast<double>(cpu_end - cpu_begin) / (1000000.0 * args.iters));
         }
     }
 

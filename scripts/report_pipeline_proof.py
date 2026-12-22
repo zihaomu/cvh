@@ -163,6 +163,17 @@ def recompute_row_timing(row: dict) -> None:
             )
     row["_timing_p50_ms"] = recomputed["p50_ms"]
     row["_timing_cv"] = recomputed["cv"]
+    # Older CSVs and clocks without sufficient resolution have no CPU series.
+    # Keep this data separate from the wall-clock gate and confidence interval.
+    cpu_samples = row.get("thread_cpu_samples_ms")
+    if cpu_samples:
+        try:
+            cpu = [float(token) for token in cpu_samples.split(";")]
+        except ValueError as error:
+            raise ValueError("non-numeric thread_cpu_samples_ms") from error
+        if len(cpu) != repeats or not all(math.isfinite(x) and x > 0 for x in cpu):
+            raise ValueError("thread_cpu_samples_ms requires one finite positive value per repeat")
+        row["_thread_cpu_cv"] = statistics.pstdev(cpu) / statistics.mean(cpu)
 
 
 def read_sessions(paths: Iterable[Path]) -> Tuple[Dict[RowKey, List[dict]], List[int]]:
@@ -945,6 +956,16 @@ def main() -> int:
             f"{len(unstable_rows)} of {len(predicate_keys) * len(sessions) * 4} "
             "implementation rows exceeded it.\n"
         )
+        cpu_rows = [row for group in rows.values() for row in group if "_thread_cpu_cv" in row]
+        if cpu_rows:
+            high = [row for row in unstable_rows if "_thread_cpu_cv" in row]
+            steady_cpu = sum(row["_thread_cpu_cv"] <= args.cv_limit for row in high)
+            output.write(
+                f"- Thread CPU time was recorded for {len(cpu_rows)} implementation rows. "
+                f"Of {len(high)} with high elapsed-time CV, {steady_cpu} had thread CPU "
+                f"CV at or below {args.cv_limit:.0%}. Only elapsed time for fused Auto "
+                "and OpenCV determines each session's stability.\n"
+            )
         if metadata:
             source = metadata[0]
             output.write(
