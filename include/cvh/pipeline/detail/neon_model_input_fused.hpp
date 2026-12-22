@@ -180,9 +180,10 @@ inline int linearExactRowNeon(
     return x;
 }
 
+// Pass the small normalization record by value so float stores cannot alias it.
 inline int nearestX2RowNeon(
     const PipelinePlannedStage& g, const uchar* row, bool swap,
-    const PipelineNormalizeOperation& params, float* output, int y, int width, int left)
+    const PipelineNormalizeOperation params, float* output, int y, int width, int left)
 {
     const auto cols = static_cast<std::size_t>(g.output.image.width);
     const auto plane = cols * g.output.image.height;
