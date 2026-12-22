@@ -8,6 +8,19 @@ a short-call diagnostic.
 
 ## Current Snapshot
 
+[2026-12-22 P8 image operators and normal sampling](2026-12-22-p8-simd/README.md)
+compares 1a48656 with c0e16e0 on Apple M5 and AMD EPYC 9V45. It includes
+NEON transposition and perspective interpolation, x86 normal sampling and
+Sobel, a repeat of 512-square GEMM, and Pipeline working set measurements.
+Both release timing gates remain open.
+
+| Host | Product Auto | Raw data | Configuration |
+| --- | --- | --- | --- |
+| Apple M5 | [English report](2026-12-22-p8-simd-apple-m5-opencv-upstream-performance.en.md) | [CSV](2026-12-22-p8-simd-apple-m5-opencv-upstream-performance.csv) | [Metadata](2026-12-22-p8-simd-apple-m5-opencv-upstream-performance.meta.json) |
+| Linux AMD EPYC 9V45 | [English report](2026-12-22-p8-simd-linux-x86-64-opencv-upstream-performance.en.md) | [CSV](2026-12-22-p8-simd-linux-x86-64-opencv-upstream-performance.csv) | [Metadata](2026-12-22-p8-simd-linux-x86-64-opencv-upstream-performance.meta.json) |
+
+## Previous matrix and image measurements
+
 [2026-12-22 P8 matrix and image operations](2026-12-22-p8-layout/README.md)
 compares e2cea97 with fd29f29. It covers AVX2 Gaussian row alignment,
 three-channel transposition, SME matrix multiplication on M5 and thread CPU

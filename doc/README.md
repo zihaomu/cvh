@@ -6,6 +6,10 @@ binary dependency of the normal cvh package.
 
 ## Getting started and release
 
+- [P8 image operators and normal sampling](../benchmark/opencv_compare/results/2026-12-22-p8-simd/README.md)
+  compares c0e16e0 with 1a48656 on Apple M5 and AMD EPYC 9V45.
+  The [G47 review](cvh-p8-g47.md) covers NEON transposition and interpolation,
+  Sobel, normal sampling, GEMM and Pipeline working sets.
 - [P8 matrix and image operations](../benchmark/opencv_compare/results/2026-12-22-p8-layout/README.md)
   compares fd29f29 with e2cea97 on Apple M5 and AMD EPYC 9V45.
   The [G40 review](cvh-p8-g40.md) covers Linux filter controls, GEMM,
@@ -224,6 +228,7 @@ Each step has its own commit and experiment record. The last row links to the hi
 - [G45 M5 三通道透视插值](cvh-p8-g45.md)
 - [G46 Pipeline 进程周期与指令计数](cvh-p8-g46.md)
 - [G47a 同步头文件测试清单](cvh-p8-g47a.md)
+- [G47 双平台复核及剩余风险](cvh-p8-g47.md)
 
 ## Project Reviews
 

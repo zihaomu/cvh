@@ -1,0 +1,309 @@
+{
+  "added": 0,
+  "added_cases": [],
+  "baseline": "build-p8-simd-evidence/internal/1a48656_to_c0e16e0_stable_headers/core_mat_s6_baseline.csv",
+  "compared": 716,
+  "current": "build-p8-simd-evidence/internal/1a48656_to_c0e16e0_stable_headers/core_mat_s6_current.csv",
+  "exact": {
+    "compared": 716,
+    "differences": [],
+    "failures": 57,
+    "max_slowdown": "0.08",
+    "version": 1
+  },
+  "exit_code": 1,
+  "failures": 57,
+  "geomean_speedup": 1.017602722063654,
+  "legacy_exit_code": 1,
+  "max_slowdown": 0.08,
+  "max_speedup": 4.92178489949162,
+  "min_speedup": 0.654915212008907,
+  "missing": 0,
+  "missing_cases": [],
+  "mode": "internal_regression",
+  "revisions": [
+    "1a48656edd0d9dd809c849fcbfb4aa93819dfa45",
+    "c0e16e0ba65e13e7e9f4283bdc6ecebe6b1a89b5"
+  ],
+  "schema_version": "2",
+  "suite": "core_mat",
+  "top_regressions": [
+    {
+      "baseline_dispatch": "neon",
+      "baseline_ms": 0.042058,
+      "case": "suite=core_mat, op=NORM, variant=l1_single_project_default, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=none",
+      "current_dispatch": "neon",
+      "current_ms": 0.064219,
+      "slowdown": 0.5269152123258358,
+      "speedup": 0.654915212008907
+    },
+    {
+      "baseline_dispatch": "opencv_ui",
+      "baseline_ms": 0.23981,
+      "case": "suite=core_mat, op=NORM, variant=l2_diff_zero_threads_1, depth=CV_8U, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=none",
+      "current_dispatch": "opencv_ui",
+      "current_ms": 0.33004,
+      "slowdown": 0.37625620282723826,
+      "speedup": 0.7266088958914071
+    },
+    {
+      "baseline_dispatch": "opencv_ui",
+      "baseline_ms": 0.042606,
+      "case": "suite=core_mat, op=REDUCE, variant=axis_1_avg_f64_threads_1, depth=CV_8U, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=reuse",
+      "current_dispatch": "opencv_ui",
+      "current_ms": 0.058329,
+      "slowdown": 0.3690325306294888,
+      "speedup": 0.730442832896158
+    },
+    {
+      "baseline_dispatch": "opencv_ui",
+      "baseline_ms": 0.134044,
+      "case": "suite=core_mat, op=MEAN, variant=all_channels_threads_1, depth=CV_8U, channels=3, layout=continuous, shape=1920x1080C3, allocation_mode=none",
+      "current_dispatch": "opencv_ui",
+      "current_ms": 0.180838,
+      "slowdown": 0.3490943272358331,
+      "speedup": 0.7412380141341974
+    },
+    {
+      "baseline_dispatch": "scalar",
+      "baseline_ms": 0.263685,
+      "case": "suite=core_mat, op=DIVIDE, variant=scalar_mat, depth=CV_8U, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "current_dispatch": "scalar",
+      "current_ms": 0.3442,
+      "slowdown": 0.30534539317746545,
+      "speedup": 0.7660807669959326
+    },
+    {
+      "baseline_dispatch": "header_only",
+      "baseline_ms": 1.9e-05,
+      "case": "suite=core_mat, op=MAT_CREATE, variant=reuse_same_shape, depth=CV_8U, channels=1, layout=none, shape=32x32C1, allocation_mode=reuse",
+      "current_dispatch": "header_only",
+      "current_ms": 2.3e-05,
+      "slowdown": 0.21052631578947367,
+      "speedup": 0.8260869565217391
+    },
+    {
+      "baseline_dispatch": "opencv_ui",
+      "baseline_ms": 0.482125,
+      "case": "suite=core_mat, op=REDUCE, variant=axis_1_sum2_f64_project_default, depth=CV_32F, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=reuse",
+      "current_dispatch": "opencv_ui",
+      "current_ms": 0.57091,
+      "slowdown": 0.1841534871661914,
+      "speedup": 0.8444851202466238
+    },
+    {
+      "baseline_dispatch": "header_only",
+      "baseline_ms": 4.4e-05,
+      "case": "suite=core_mat, op=MAT_CONVERTTO, variant=CV_32F, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=reuse",
+      "current_dispatch": "header_only",
+      "current_ms": 5.2e-05,
+      "slowdown": 0.18181818181818188,
+      "speedup": 0.8461538461538461
+    },
+    {
+      "baseline_dispatch": "opencv_ui",
+      "baseline_ms": 0.489808,
+      "case": "suite=core_mat, op=MEAN_STDDEV, variant=all_channels_project_default, depth=CV_8U, channels=3, layout=continuous, shape=640x480C3, allocation_mode=none",
+      "current_dispatch": "opencv_ui",
+      "current_ms": 0.575785,
+      "slowdown": 0.17553204520955146,
+      "speedup": 0.8506786387279974
+    },
+    {
+      "baseline_dispatch": "neon",
+      "baseline_ms": 0.043835,
+      "case": "suite=core_mat, op=NORM, variant=l1_single_threads_1, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=none",
+      "current_dispatch": "neon",
+      "current_ms": 0.051404,
+      "slowdown": 0.17267024067525938,
+      "speedup": 0.8527546494436231
+    },
+    {
+      "baseline_dispatch": "neon",
+      "baseline_ms": 0.04401,
+      "case": "suite=core_mat, op=NORM, variant=l2_threads_1, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=none",
+      "current_dispatch": "neon",
+      "current_ms": 0.051475,
+      "slowdown": 0.16962054078618505,
+      "speedup": 0.8549781447304516
+    },
+    {
+      "baseline_dispatch": "opencv_ui",
+      "baseline_ms": 0.060021,
+      "case": "suite=core_mat, op=REDUCE, variant=axis_0_sum_f64_threads_1, depth=CV_8U, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "current_dispatch": "opencv_ui",
+      "current_ms": 0.07014,
+      "slowdown": 0.16859099315239656,
+      "speedup": 0.8557313943541489
+    },
+    {
+      "baseline_dispatch": "opencv_ui",
+      "baseline_ms": 0.010704,
+      "case": "suite=core_mat, op=MIN_MAX_IDX, variant=first_tie_threads_1, depth=CV_8U, channels=1, layout=continuous, shape=640x480C1, allocation_mode=none",
+      "current_dispatch": "opencv_ui",
+      "current_ms": 0.012471,
+      "slowdown": 0.1650784753363228,
+      "speedup": 0.8583112821746453
+    },
+    {
+      "baseline_dispatch": "opencv_ui",
+      "baseline_ms": 0.010825,
+      "case": "suite=core_mat, op=MIN_MAX_LOC, variant=first_tie_threads_1, depth=CV_8U, channels=1, layout=continuous, shape=640x480C1, allocation_mode=none",
+      "current_dispatch": "opencv_ui",
+      "current_ms": 0.012544,
+      "slowdown": 0.15879907621247114,
+      "speedup": 0.8629623724489796
+    },
+    {
+      "baseline_dispatch": "opencv_ui",
+      "baseline_ms": 0.279819,
+      "case": "suite=core_mat, op=MEAN_STDDEV, variant=all_channels_threads_1, depth=CV_8U, channels=1, layout=continuous, shape=640x480C1, allocation_mode=none",
+      "current_dispatch": "opencv_ui",
+      "current_ms": 0.324202,
+      "slowdown": 0.15861324642000718,
+      "speedup": 0.8631007828452631
+    },
+    {
+      "baseline_dispatch": "opencv_ui",
+      "baseline_ms": 0.009815,
+      "case": "suite=core_mat, op=IN_RANGE, variant=mat_bounds, depth=CV_8U, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "current_dispatch": "opencv_ui",
+      "current_ms": 0.011365,
+      "slowdown": 0.1579215486500254,
+      "speedup": 0.8636163660360757
+    },
+    {
+      "baseline_dispatch": "scalar",
+      "baseline_ms": 0.01741,
+      "case": "suite=core_mat, op=MAX, variant=mat_scalar, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "current_dispatch": "scalar",
+      "current_ms": 0.020152,
+      "slowdown": 0.15749569213095937,
+      "speedup": 0.8639341008336641
+    },
+    {
+      "baseline_dispatch": "opencv_ui",
+      "baseline_ms": 0.017737,
+      "case": "suite=core_mat, op=NORM, variant=l1_single_threads_1, depth=CV_8U, channels=1, layout=continuous, shape=640x480C1, allocation_mode=none",
+      "current_dispatch": "opencv_ui",
+      "current_ms": 0.020504,
+      "slowdown": 0.15600157862096187,
+      "speedup": 0.8650507218103783
+    },
+    {
+      "baseline_dispatch": "opencv_ui",
+      "baseline_ms": 0.026606,
+      "case": "suite=core_mat, op=NORM, variant=l1_diff_zero_threads_1, depth=CV_8U, channels=1, layout=continuous, shape=640x480C1, allocation_mode=none",
+      "current_dispatch": "opencv_ui",
+      "current_ms": 0.03071,
+      "slowdown": 0.1542509208449221,
+      "speedup": 0.8663627482904591
+    },
+    {
+      "baseline_dispatch": "opencv_ui",
+      "baseline_ms": 0.035454,
+      "case": "suite=core_mat, op=NORM, variant=l2_diff_zero_threads_1, depth=CV_8U, channels=1, layout=continuous, shape=640x480C1, allocation_mode=none",
+      "current_dispatch": "opencv_ui",
+      "current_ms": 0.040869,
+      "slowdown": 0.15273311897106123,
+      "speedup": 0.8675034867503486
+    }
+  ],
+  "validation": {
+    "checksum_changes": [],
+    "dispatch_changes": [
+      {
+        "baseline": "scalar",
+        "case": "suite=core_mat, op=TRANSPOSE, variant=last_two, depth=CV_8U, channels=3, layout=continuous, shape=640x480C3, allocation_mode=reuse",
+        "current": "neon",
+        "key": [
+          "core_mat",
+          "core",
+          "TRANSPOSE",
+          "last_two",
+          "CV_8U",
+          "3",
+          "continuous",
+          "640x480C3",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "reuse"
+        ]
+      },
+      {
+        "baseline": "opencv_ui",
+        "case": "suite=core_mat, op=ROTATE, variant=clockwise_90, depth=CV_8U, channels=3, layout=continuous, shape=640x480C3, allocation_mode=reuse",
+        "current": "neon",
+        "key": [
+          "core_mat",
+          "core",
+          "ROTATE",
+          "clockwise_90",
+          "CV_8U",
+          "3",
+          "continuous",
+          "640x480C3",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "reuse"
+        ]
+      },
+      {
+        "baseline": "scalar",
+        "case": "suite=core_mat, op=TRANSPOSE, variant=last_two, depth=CV_8U, channels=3, layout=continuous, shape=1920x1080C3, allocation_mode=reuse",
+        "current": "neon",
+        "key": [
+          "core_mat",
+          "core",
+          "TRANSPOSE",
+          "last_two",
+          "CV_8U",
+          "3",
+          "continuous",
+          "1920x1080C3",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "reuse"
+        ]
+      },
+      {
+        "baseline": "opencv_ui",
+        "case": "suite=core_mat, op=ROTATE, variant=clockwise_90, depth=CV_8U, channels=3, layout=continuous, shape=1920x1080C3, allocation_mode=reuse",
+        "current": "neon",
+        "key": [
+          "core_mat",
+          "core",
+          "ROTATE",
+          "clockwise_90",
+          "CV_8U",
+          "3",
+          "continuous",
+          "1920x1080C3",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "reuse"
+        ]
+      }
+    ],
+    "errors": [],
+    "p8_stable": true,
+    "reference_prefix": "build-p8-simd-evidence/internal/1a48656_to_c0e16e0_stable_headers/core_mat",
+    "status": "valid"
+  }
+}

@@ -1,6 +1,8 @@
 # cvh P8 工作计划：修复兼容性问题并交付 v0.1.0
 
-更新于 2026-12-22 · [第 19 节](#19-矩阵乘法复核三通道转置与图像热点)实施中。性能未达标，暂不发布。
+更新于 2026-12-22 · [第 19 节](#19-矩阵乘法复核三通道转置与图像热点)已完成双平台复核。性能未达标，暂不发布。
+
+**本轮结论**　[三平台 CI](https://github.com/zihaomu/cvh/actions/runs/50966163638) 在 `10d7de2` 上六项通过。与性能候选 `c0e16e0` 相比仅调整测试计数及文档。[G47](cvh-p8-g47.md) 和[原始数据](../benchmark/opencv_compare/results/2026-12-22-p8-simd/README.md)记录了转置、正态随机数、Sobel、透视插值、矩阵乘法及 Pipeline 对照。M5、EPYC 9V45 内部原判超限分别为 545、145 对，Pipeline 通过 2/12、4/12，M5 同一程序独立复测为 1/12。优先复核 Linux 稀疏连通域及行最小值，保留原发布门槛。
 
 **G40 结论**　`fd29f29` 的[三平台 CI](https://github.com/zihaomu/cvh/actions/runs/50953161957)六项作业通过。[G40](cvh-p8-g40.md) 与[原始数据](../benchmark/opencv_compare/results/2026-12-22-p8-layout/README.md)记录了 Linux 高斯滤波复核、三通道转置和 M5 单精度矩阵乘法。M5 和 EPYC 9V45 的内部原判超限 726、257 对，Pipeline 分别通过 4/12、2/12。M5 独立复测为 0/12，保留主测和复测的全部记录。
 
@@ -648,7 +650,7 @@ G2b1 [Linux 双机复验](https://github.com/zihaomu/cvh/actions/runs/5001964410
 | [G42](cvh-p8-g42.md) M5 转置 | M5 U8 和 F32 三对均下降 | 1080p U8 和 F32 三通道、错位、尾部、ROI、强制分派和上游 |
 | [G43](cvh-p8-g43.md) Linux randn | 三台 Linux 的 U8 与 F32 各 18 对均提速 | U8 与 F32 C3 的逐值和随机数状态兼容性，同机测量 |
 | [G44](cvh-p8-g44.md) Linux Sobel | 三台 Linux 的 1080p 共 18 对均提速 | U8 C1、C3、C4 到 F32 的导数、尾部、步长及边界，实测 ISA |
-| [G45](cvh-p8-g45.md) M5 透视变换 | M5 三轮配对耗时中位数下降 37.2% | U8 C3 投影、坐标和舍入、上游结果与性能 |
+| [G45](cvh-p8-g45.md) M5 透视变换 | M5 三轮配对耗时比中位数下降 37.2% | U8 C3 投影、坐标和舍入、上游结果与性能 |
 | [G46](cvh-p8-g46.md) Pipeline 稳定性 | 计数与缓冲区对照完成，稳定性未达标 | 保留三会话原判，复查频率、缓存、调度和线程计时证据 |
-| [G47a](cvh-p8-g47a.md) 测试清单 | 已核对首轮 XML，等待完整 CI | 逐项核对新增的 1 个 Core 和 2 个 Imgproc 测试，保持失败及跳过为零 |
-| G47 双平台复核 | 双平台性能未达标，等待三平台 CI | 完整 Auto、强制路径、内部六对、Pipeline、三平台 CI 与发布判断 |
+| [G47a](cvh-p8-g47a.md) 测试清单 | 已核对 XML，头文件 CI 通过 | 逐项核对新增的 1 个 Core 和 2 个 Imgproc 测试，保持失败及跳过为零 |
+| [G47](cvh-p8-g47.md) 双平台复核 | 验收完成，正确性通过，性能未达标 | 完整 Auto、强制路径、内部六对、Pipeline、三平台 CI 与发布判断 |
