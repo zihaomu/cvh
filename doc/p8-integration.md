@@ -20,6 +20,11 @@ and cover implicit scales, padded morphology, BT.601, integer normalization,
 x86 extrema and long GEMM reductions. Sources include `1d448e7`, `8a77ed7`,
 `107e6e5`, `0216f4a`, `554e825`, `3b13076` and `bb1364a`.
 
+Review caught a U8 min-max tie where rounding an intermediate product
+changes 26 to 25. Compare 17- and 256-byte inputs directly with OpenCV
+to cover both the scalar conversion and the lookup table. The independent
+Pipeline reference also replicates the upper and left edges.
+
 Run `./scripts/ci_headers_all.sh` and `./scripts/ci_x86_correctness.sh`.
 The [CI matrix](ci.md) also checks the pinned OpenCV reference with
 optimization on and off, installed packages and standalone examples.

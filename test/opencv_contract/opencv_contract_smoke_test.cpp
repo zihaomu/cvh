@@ -1009,6 +1009,19 @@ TEST(OpenCVContractSmoke_TEST, core_reduction_summaries_match_upstream)
 TEST(OpenCVContractSmoke_TEST, normalize_u8_matches_upstream_on_padded_rows_and_ties)
 {
     const cvh::test::DispatchModeGuard guard;
+    // For x=6, a=5.1f and b=-a the fused value is 25.5f, while
+    // rounding the product first gives the float just below 25.5f.
+    for (int cols : {17, 256})
+    {
+        Mat src({1, cols}, CV_8UC1), dst;
+        src.setTo(Scalar::all(6));
+        src.data[0] = 1;
+        src.data[1] = 51;
+        normalize(src, dst, 0., 255., NORM_MINMAX);
+        EXPECT_TRUE(cvh_test_opencv_contract::validate_normalize_u8(
+            1, cols, 1, src.data, src.step(0), nullptr, 0, NORM_MINMAX, 0., 255.,
+            dst.data, dst.total())) << cols;
+    }
     for (const int cn : {1, 3, 4})
     for (const int cols : {7, 257})
     {

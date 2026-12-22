@@ -1,6 +1,7 @@
 #ifndef CVH_CORE_DETAIL_REDUCE_IMPL_HPP
 #define CVH_CORE_DETAIL_REDUCE_IMPL_HPP
 
+#include "cpu_features.hpp"
 #include "reduce_ui.hpp"
 #include "reduction_neon.hpp"
 #include "../saturate.h"
@@ -362,8 +363,15 @@ inline bool apply_normalize_u8(const Mat& src, Mat& dst, const Mat& mask,
 {
     const float a = static_cast<float>(scale);
     const float b = static_cast<float>(shift);
-    const auto convert = [a, b](int x) -> uchar {
-        const float value = x * a + b;
+    // The reference converts U8 with one rounding on FMA hosts, even
+    // when this translation unit is built for baseline x86 instructions.
+#if defined(__aarch64__) || defined(_M_ARM64)
+    constexpr bool fused = true;
+#else
+    const bool fused = cpu::host_supports_avx2_fma();
+#endif
+    const auto convert = [=](int x) -> uchar {
+        const float value = fused ? std::fma(static_cast<float>(x), a, b) : x * a + b;
         if (!(value > 0.f))
             return 0;
 #if defined(__x86_64__) || defined(_M_X64) || defined(__i386__) || defined(_M_IX86)
