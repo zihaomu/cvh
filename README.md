@@ -61,6 +61,9 @@ New optimized paths enter `cvh::headers` only after correctness and benchmark ac
 
 ## Usage
 
+The [optional ONNX classifier](doc/p9-model-input.md) reads a photo and
+writes model input directly into a CPU tensor allocated by ONNX Runtime.
+
 For CMake users, `cvh::headers` propagates all required include roots. For non-CMake direct include usage, add both `include/` and `include/cvh/3rdparty/opencv_intrin/` to the compiler include path.
 
 ```cpp
