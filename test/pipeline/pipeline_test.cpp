@@ -9,6 +9,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <cstring>
 #include <limits>
 #include <random>
@@ -74,6 +75,21 @@ void expectSameMat(const cvh::Mat& lhs, const cvh::Mat& rhs)
         return;
     }
     ASSERT_TRUE(lhs.depth() == CV_8U || lhs.depth() == CV_8S);
+    const std::size_t byte_count = lhs.total() * lhs.elemSize();
+    EXPECT_EQ(std::memcmp(lhs.data, rhs.data, byte_count), 0);
+}
+
+void expectSameFloatMatBits(const cvh::Mat& lhs, const cvh::Mat& rhs)
+{
+    ASSERT_EQ(lhs.dims, rhs.dims);
+    ASSERT_EQ(lhs.type(), rhs.type());
+    ASSERT_EQ(lhs.depth(), CV_32F);
+    for (int dim = 0; dim < lhs.dims; ++dim)
+    {
+        ASSERT_EQ(lhs.size[dim], rhs.size[dim]);
+    }
+    ASSERT_TRUE(lhs.isContinuous());
+    ASSERT_TRUE(rhs.isContinuous());
     const std::size_t byte_count = lhs.total() * lhs.elemSize();
     EXPECT_EQ(std::memcmp(lhs.data, rhs.data, byte_count), 0);
 }
@@ -473,6 +489,198 @@ struct RandomStage
     int count = 0;
 };
 
+constexpr const char* kLinearX2NchwKernel =
+    "packed-f32-linear-x2-nchw-neon-ld3-uaddlp";
+constexpr const char* kLinearX2NhwcKernel =
+    "packed-f32-linear-x2-nhwc-neon-ld3-uaddlp";
+
+cvh::Mat makeLinearDispatchInput(int width, int height)
+{
+    cvh::Mat input({height, width}, CV_8UC3);
+    for (int y = 0; y < height; ++y)
+    {
+        for (int x = 0; x < width; ++x)
+        {
+            for (int channel = 0; channel < 3; ++channel)
+            {
+                input.at<uchar>(y, x, channel) = static_cast<uchar>(
+                    (y * 37 + x * 19 + channel * 71 + 11) & 0xff);
+            }
+        }
+    }
+    return input;
+}
+
+cvh::PipelinePlan prepareLinearDispatchPlan(int input_width,
+                                            int input_height,
+                                            int output_width,
+                                            int output_height,
+                                            cvh::Layout layout =
+                                                cvh::Layout::NCHW,
+                                            cvh::PixelFormat input_format =
+                                                cvh::PixelFormat::BGR8,
+                                            bool swap_to_rgb = true,
+                                            bool single_normalize = false)
+{
+    const cvh::TensorDescriptor output_descriptor =
+        layout == cvh::Layout::NCHW
+        ? cvh::tensorDesc<float>(
+              {1, 3, output_height, output_width}, layout)
+        : cvh::tensorDesc<float>(
+              {1, output_height, output_width, 3}, layout);
+    cvh::PipelineBuilder builder = cvh::pipe(
+        cvh::imageDesc(input_width, input_height, input_format),
+        output_descriptor);
+    if (swap_to_rgb)
+    {
+        builder.color(cvh::Color::RGB);
+    }
+    builder.resize(
+        output_width, output_height, cvh::Interpolation::Linear);
+    if (single_normalize)
+    {
+        builder.normalize({1.0f}, {2.0f});
+    }
+    else
+    {
+        builder.normalize(
+            {1.0f, 2.0f, 3.0f},
+            {2.0f, 4.0f, 8.0f});
+    }
+    return builder.layout(layout).prepare();
+}
+
+struct PipelineDispatchResult
+{
+    cvh::Mat output;
+    cvh::PipelineRunInfo info;
+    cvh::cpu::DispatchTag dispatch_tag = cvh::cpu::DispatchTag::Scalar;
+    std::string kernel_route;
+};
+
+PipelineDispatchResult runLinearDispatch(
+    const cvh::PipelinePlan& plan,
+    const cvh::Mat& input,
+    int output_width,
+    int output_height,
+    cvh::cpu::DispatchMode mode,
+    cvh::Layout layout = cvh::Layout::NCHW)
+{
+    PipelineDispatchResult result;
+    result.output = layout == cvh::Layout::NCHW
+        ? cvh::Mat({1, 3, output_height, output_width}, CV_32FC1)
+        : cvh::Mat({1, output_height, output_width, 3}, CV_32FC1);
+    cvh::PipelineWorkspace workspace(plan);
+    const cvh::test::DispatchModeGuard guard(mode);
+    cvh::cpu::reset_last_dispatch_tag();
+    plan.run(input, result.output, workspace.view(), &result.info);
+    result.dispatch_tag = cvh::cpu::last_dispatch_tag();
+    result.kernel_route = cvh::cpu::last_kernel_route();
+    return result;
+}
+
+struct LinearDispatchModes
+{
+    PipelineDispatchResult scalar;
+    PipelineDispatchResult forced;
+    PipelineDispatchResult automatic;
+};
+
+LinearDispatchModes runLinearDispatchModes(
+    const cvh::PipelinePlan& plan,
+    const cvh::Mat& input,
+    int output_width,
+    int output_height,
+    cvh::Layout layout)
+{
+    LinearDispatchModes result;
+    result.scalar = runLinearDispatch(
+        plan,
+        input,
+        output_width,
+        output_height,
+        cvh::cpu::DispatchMode::ScalarOnly,
+        layout);
+    result.forced = runLinearDispatch(
+        plan,
+        input,
+        output_width,
+        output_height,
+        cvh::cpu::DispatchMode::NeonOnly,
+        layout);
+    result.automatic = runLinearDispatch(
+        plan,
+        input,
+        output_width,
+        output_height,
+        cvh::cpu::DispatchMode::Auto,
+        layout);
+    return result;
+}
+
+void expectLinearDispatchModes(
+    const cvh::PipelinePlan& plan,
+    const LinearDispatchModes& result,
+    bool has_vector_candidate,
+    const char* vector_kernel,
+    const char* scalar_kernel = "packed-f32-scalar")
+{
+    EXPECT_EQ(result.scalar.info.actual_route, cvh::PipelineRoute::Scalar);
+    EXPECT_EQ(result.scalar.info.observed_isa, cvh::PipelineRoute::Scalar);
+    EXPECT_FALSE(result.scalar.info.used_fallback);
+    ASSERT_NE(result.scalar.info.actual_kernel, nullptr);
+    EXPECT_STREQ(result.scalar.info.actual_kernel, scalar_kernel);
+    EXPECT_EQ(result.scalar.dispatch_tag, cvh::cpu::DispatchTag::Scalar);
+
+    ASSERT_NE(plan.info().candidate_kernel, nullptr);
+    ASSERT_NE(result.forced.info.actual_kernel, nullptr);
+    ASSERT_NE(result.automatic.info.actual_kernel, nullptr);
+    if (has_vector_candidate && cvh::cpu::neon_runtime_available())
+    {
+        EXPECT_EQ(plan.info().candidate_route, cvh::PipelineRoute::Neon);
+        EXPECT_STREQ(plan.info().candidate_kernel, vector_kernel);
+        EXPECT_EQ(result.forced.info.actual_route, cvh::PipelineRoute::Neon);
+        EXPECT_EQ(result.forced.info.observed_isa, cvh::PipelineRoute::Neon);
+        EXPECT_FALSE(result.forced.info.used_fallback);
+        EXPECT_STREQ(result.forced.info.actual_kernel, vector_kernel);
+        EXPECT_EQ(result.forced.dispatch_tag, cvh::cpu::DispatchTag::NEON);
+        EXPECT_EQ(
+            result.automatic.info.actual_route, cvh::PipelineRoute::Neon);
+        EXPECT_EQ(
+            result.automatic.info.observed_isa, cvh::PipelineRoute::Neon);
+        EXPECT_FALSE(result.automatic.info.used_fallback);
+        EXPECT_STREQ(result.automatic.info.actual_kernel, vector_kernel);
+        EXPECT_EQ(
+            result.automatic.dispatch_tag, cvh::cpu::DispatchTag::NEON);
+    }
+    else
+    {
+        EXPECT_EQ(plan.info().candidate_route, cvh::PipelineRoute::Scalar);
+        EXPECT_STREQ(plan.info().candidate_kernel, scalar_kernel);
+        EXPECT_EQ(
+            result.forced.info.actual_route, cvh::PipelineRoute::Scalar);
+        EXPECT_EQ(
+            result.forced.info.observed_isa, cvh::PipelineRoute::Scalar);
+        EXPECT_TRUE(result.forced.info.used_fallback);
+        ASSERT_NE(result.forced.info.fallback_reason, nullptr);
+        EXPECT_STREQ(result.forced.info.actual_kernel, scalar_kernel);
+        EXPECT_EQ(
+            result.forced.dispatch_tag, cvh::cpu::DispatchTag::Scalar);
+        EXPECT_EQ(
+            result.automatic.info.actual_route, cvh::PipelineRoute::Scalar);
+        EXPECT_EQ(
+            result.automatic.info.observed_isa,
+            cvh::PipelineRoute::Scalar);
+        EXPECT_FALSE(result.automatic.info.used_fallback);
+        EXPECT_STREQ(
+            result.automatic.info.actual_kernel, scalar_kernel);
+        EXPECT_EQ(
+            result.automatic.dispatch_tag, cvh::cpu::DispatchTag::Scalar);
+    }
+    expectSameFloatMatBits(result.scalar.output, result.forced.output);
+    expectSameFloatMatBits(result.scalar.output, result.automatic.output);
+}
+
 }  // namespace
 
 TEST(PipelineDescriptorTest, borrowed_helpers_keep_explicit_memory_contracts)
@@ -581,11 +789,14 @@ TEST(PipelinePreparedTest, prepared_and_one_shot_results_match)
     EXPECT_EQ(plan.info().execution_group_count, 1);
     EXPECT_EQ(plan.info().full_frame_intermediates, 0);
     EXPECT_EQ(plan.info().allocations_per_run, 0);
+    EXPECT_EQ(plan.info().prepared_table_bytes, 16u);
     EXPECT_EQ(plan.info().workspace_bytes, 0u);
     EXPECT_EQ(
         plan.info().execution_class,
         cvh::PipelineExecutionClass::FusedTiled);
     EXPECT_EQ(plan.info().candidate_route, cvh::PipelineRoute::Scalar);
+    ASSERT_NE(plan.info().candidate_kernel, nullptr);
+    EXPECT_STREQ(plan.info().candidate_kernel, "packed-f32-scalar");
 
     const std::string explanation = plan.explain();
     const std::size_t color_position = explanation.find("[0] color");
@@ -603,6 +814,9 @@ TEST(PipelinePreparedTest, prepared_and_one_shot_results_match)
         explanation.find(
             "[0] scalar fused stages 0..3: model-input packed-f32"),
         std::string::npos);
+    EXPECT_NE(
+        explanation.find("prepared tables: 16 bytes"),
+        std::string::npos);
 
     cvh::Mat prepared_output({1, 3, 2, 2}, CV_32FC1);
     cvh::PipelineWorkspace workspace(plan);
@@ -612,6 +826,8 @@ TEST(PipelinePreparedTest, prepared_and_one_shot_results_match)
     EXPECT_EQ(run_info.actual_route, cvh::PipelineRoute::Scalar);
     EXPECT_EQ(run_info.observed_isa, cvh::PipelineRoute::Scalar);
     EXPECT_FALSE(run_info.used_fallback);
+    ASSERT_NE(run_info.actual_kernel, nullptr);
+    EXPECT_STREQ(run_info.actual_kernel, "packed-f32-scalar");
 
     cvh::Mat one_shot_output;
     cvh::pipe(input, one_shot_output)
@@ -638,6 +854,13 @@ TEST(PipelinePreparedTest, explain_reports_explicit_execution_groups)
     EXPECT_NE(
         copy_plan.explain().find("[0] scalar direct copy"),
         std::string::npos);
+    cvh::Mat copied({3, 4}, CV_8UC3);
+    cvh::PipelineWorkspace copy_workspace(copy_plan);
+    cvh::PipelineRunInfo copy_info;
+    ASSERT_TRUE(copy_plan.tryRun(
+        makeInput(), copied, copy_workspace.view(), &copy_info).ok());
+    EXPECT_STREQ(copy_info.actual_kernel, "copy-scalar");
+    EXPECT_STREQ(cvh::cpu::last_kernel_route(), copy_info.actual_kernel);
 
     const cvh::PipelinePlan staged_plan =
         cvh::pipe(
@@ -652,6 +875,7 @@ TEST(PipelinePreparedTest, explain_reports_explicit_execution_groups)
     EXPECT_EQ(staged_plan.info().semantic_stage_count, 4);
     EXPECT_EQ(staged_plan.info().execution_group_count, 4);
     EXPECT_EQ(staged_plan.info().full_frame_intermediates, 3);
+    EXPECT_EQ(staged_plan.info().prepared_table_bytes, 48u);
     const std::string explanation = staged_plan.explain();
     EXPECT_NE(
         explanation.find("[0] scalar stages 0..0: resize"),
@@ -777,7 +1001,9 @@ TEST(PipelineRecipeTest, model_input_is_strict_equivalent_and_fingerprinted)
         recipe_plan.info().recipe_id,
         "cvh.model_input.packed_f32");
     EXPECT_EQ(recipe_plan.info().recipe_contract_version, 1u);
-    EXPECT_NE(recipe_plan.info().recipe_fingerprint, 0u);
+    EXPECT_EQ(
+        recipe_plan.info().recipe_fingerprint,
+        10752893683202642629ull);
     EXPECT_EQ(
         recipe_plan.info().recipe_fingerprint,
         same_recipe_plan.info().recipe_fingerprint);
@@ -940,6 +1166,226 @@ TEST(PipelineRecipeTest, model_input_rejects_unsupported_contracts)
     EXPECT_FALSE(plan.valid());
 }
 
+TEST(PipelinePreparedTest,
+     staged_plan_reports_exact_kernel_and_overwrites_route)
+{
+    cvh::ImageDescriptor input_descriptor;
+    input_descriptor.width = 2;
+    input_descriptor.height = 1;
+    input_descriptor.data_type = cvh::PipelineDataType::F32;
+    input_descriptor.color = cvh::Color::Gray;
+    input_descriptor.plane_count = 1;
+    cvh::ImageDescriptor output_descriptor = input_descriptor;
+    output_descriptor.width = 1;
+
+    const cvh::PipelinePlan plan =
+        cvh::pipe(input_descriptor, output_descriptor)
+            .normalize({1.0f}, {3.0f})
+            .resize(1, 1, cvh::Interpolation::Nearest)
+            .prepare();
+
+    ASSERT_GT(plan.info().execution_group_count, 1);
+    ASSERT_NE(plan.info().candidate_kernel, nullptr);
+    EXPECT_STREQ(plan.info().candidate_kernel, "staged-scalar");
+
+    cvh::Mat input({1, 2}, CV_32FC1);
+    input.at<float>(0, 0) = 4.0f;
+    input.at<float>(0, 1) = 7.0f;
+    cvh::Mat output({1, 1}, CV_32FC1);
+    cvh::PipelineWorkspace workspace(plan);
+    cvh::PipelineRunInfo run_info;
+    cvh::cpu::set_last_kernel_route("stale-route-sentinel");
+    const cvh::PipelineStatus status =
+        plan.tryRun(input, output, workspace.view(), &run_info);
+
+    ASSERT_TRUE(status.ok()) << status.message();
+    ASSERT_NE(run_info.actual_kernel, nullptr);
+    EXPECT_STREQ(run_info.actual_kernel, "staged-scalar");
+    EXPECT_STREQ(cvh::cpu::last_kernel_route(), "staged-scalar");
+}
+
+TEST(PipelineDispatchTest, linear_channel_reduction_matches_exact_scalar_with_roi_and_tail)
+{
+    using cvh::cpu::DispatchMode;
+    using cvh::PipelineRoute;
+    for (const int cols : {64, 71, 224})
+    {
+        for (const int width : {cols * 2 + 1, cols * 20 / 7, cols * 3 - 1})
+        {
+            const auto storage = makeLinearDispatchInput(width + 5, 39);
+            const auto input = storage(cvh::Range(1, 38), cvh::Range(1, width + 1));
+            for (const bool swap : {false, true})
+            {
+                const auto plan = prepareLinearDispatchPlan(
+                    width, 37, cols, 19, cvh::Layout::NCHW,
+                    swap ? cvh::PixelFormat::BGR8 : cvh::PixelFormat::RGB8, swap, swap);
+                const auto scalar = runLinearDispatch(plan, input, cols, 19, DispatchMode::ScalarOnly);
+                for (const auto mode : {DispatchMode::NeonOnly, DispatchMode::Avx2Only, DispatchMode::Auto})
+                {
+                    const auto result = runLinearDispatch(plan, input, cols, 19, mode);
+                    expectSameFloatMatBits(scalar.output, result.output);
+                    const bool neon = mode != DispatchMode::Avx2Only && cvh::cpu::neon_runtime_available();
+                    const bool avx = mode != DispatchMode::NeonOnly && cvh::cpu::avx2_fma_runtime_available();
+                    EXPECT_EQ(result.info.observed_isa, neon ? PipelineRoute::Neon :
+                              avx ? PipelineRoute::Avx2 : PipelineRoute::Scalar);
+                    EXPECT_STREQ(result.info.actual_kernel, neon ? "packed-f32-linear-nchw-neon-channels" :
+                                 avx ? "packed-f32-linear-nchw-avx2-pairs" : "packed-f32-scalar");
+                }
+            }
+        }
+    }
+}
+
+TEST(PipelineDispatchTest, packed_avx2_matches_scalar_on_full_rows_edges_and_tails)
+{
+    using cvh::cpu::DispatchMode;
+    for (const int width : {63, 64, 71, 224})
+    {
+        for (const int source_width : {1, 47, 2 * width, 3 * width, 640})
+        {
+            for (auto layout : {cvh::Layout::NCHW, cvh::Layout::NHWC})
+            {
+                SCOPED_TRACE(::testing::Message() << source_width << " to " << width);
+                const auto storage = makeLinearDispatchInput(source_width + 1, 23);
+                const auto input = storage(cvh::Range::all(), cvh::Range(1, source_width + 1));
+                const auto plan = prepareLinearDispatchPlan(
+                    source_width, 23, width, 17, layout, cvh::PixelFormat::BGR8, width != 71);
+                const auto scalar = runLinearDispatch(
+                    plan, input, width, 17, DispatchMode::ScalarOnly, layout);
+                const bool enabled = cvh::cpu::avx2_fma_runtime_available() &&
+                    width >= 64 && source_width > 1;
+                for (auto mode : {DispatchMode::Avx2Only, DispatchMode::Auto})
+                {
+                    const auto result = runLinearDispatch(plan, input, width, 17, mode, layout);
+                    expectSameFloatMatBits(scalar.output, result.output);
+                    EXPECT_EQ(result.info.observed_isa == cvh::PipelineRoute::Avx2, enabled);
+                    if (enabled)
+                    {
+                        EXPECT_EQ(result.dispatch_tag, cvh::cpu::DispatchTag::AVX2);
+                        const bool pairs = layout == cvh::Layout::NCHW &&
+                            2 * width < source_width && source_width < 3 * width;
+                        EXPECT_STREQ(plan.info().candidate_kernel, pairs
+                            ? "packed-f32-linear-nchw-avx2-pairs" : "packed-f32-avx2-gather");
+                        EXPECT_EQ(result.info.actual_route, cvh::PipelineRoute::Avx2);
+                    }
+                    else if (mode == DispatchMode::Avx2Only)
+                    {
+                        EXPECT_EQ(result.info.actual_route, cvh::PipelineRoute::Scalar);
+                        EXPECT_TRUE(result.info.used_fallback);
+                    }
+                }
+            }
+        }
+    }
+}
+
+TEST(PipelineDispatchTest, letterbox_fill_uses_output_channel_and_u8_rounding)
+{
+    for (int h : {20, 258})
+    {
+        const auto input = makeLinearDispatchInput(128, h);
+        for (auto layout : {cvh::Layout::NCHW, cvh::Layout::NHWC})
+        {
+            const auto descriptor = layout == cvh::Layout::NCHW
+                ? cvh::tensorDesc<float>({1, 3, 65, 64}, layout)
+                : cvh::tensorDesc<float>({1, 65, 64, 3}, layout);
+            const auto plan = cvh::pipe(
+                cvh::imageDesc(128, h, cvh::PixelFormat::BGR8), descriptor)
+                .color(cvh::Color::RGB)
+                .letterbox(64, 65, {0.5f, 114.5f, 254.5f}, cvh::Interpolation::Nearest)
+                .normalize({1.0f, 10.0f, 7.0f}, {3.0f, 7.0f, 11.0f})
+                .layout(layout).prepare();
+            const auto scalar = runLinearDispatch(
+                plan, input, 64, 65, cvh::cpu::DispatchMode::ScalarOnly, layout);
+            const float expected[] = {0.0f, 105.0f / 7.0f, 248.0f / 11.0f};
+            for (auto mode : {cvh::cpu::DispatchMode::Auto, cvh::cpu::DispatchMode::Avx2Only,
+                              cvh::cpu::DispatchMode::NeonOnly})
+            {
+                const auto actual = runLinearDispatch(plan, input, 64, 65, mode, layout);
+                expectSameFloatMatBits(scalar.output, actual.output);
+                const auto* values = reinterpret_cast<const float*>(actual.output.data);
+                for (int i = 0; i < 65 * 64; ++i)
+                {
+                    const int x = i % 64, y = i / 64;
+                    if (h == 20 ? (y >= 25 && y < 40) : (x >= 15 && x < 49))
+                        continue;
+                    for (int c = 0; c < 3; ++c)
+                    {
+                        const int index = layout == cvh::Layout::NCHW ? c * 65 * 64 + i : 3 * i + c;
+                        ASSERT_EQ(values[index], expected[c]);
+                    }
+                }
+            }
+        }
+    }
+}
+
+TEST(PipelineDispatchTest, packed_avx2_letterbox_handles_padding_and_last_source_pixel)
+{
+    for (int h : {19, 97})
+    {
+        const auto input = makeLinearDispatchInput(53, h);
+        for (auto interpolation : {cvh::Interpolation::Nearest, cvh::Interpolation::Linear})
+        {
+            const auto plan = cvh::pipe(
+                cvh::imageDesc(53, h, cvh::PixelFormat::BGR8),
+                cvh::tensorDesc<float>({1, 3, 64, 64}, cvh::Layout::NCHW))
+                .color(cvh::Color::RGB)
+                .letterbox(64, 64, 114.0f, interpolation)
+                .normalize({123.675f, 116.28f, 103.53f}, {58.395f, 57.12f, 57.375f})
+                .layout(cvh::Layout::NCHW).prepare();
+            const auto scalar = runLinearDispatch(
+                plan, input, 64, 64, cvh::cpu::DispatchMode::ScalarOnly);
+            for (auto mode : {cvh::cpu::DispatchMode::Auto, cvh::cpu::DispatchMode::Avx2Only})
+            {
+                const auto result = runLinearDispatch(plan, input, 64, 64, mode);
+                expectSameFloatMatBits(scalar.output, result.output);
+                EXPECT_EQ(result.info.observed_isa == cvh::PipelineRoute::Avx2,
+                          h == 19 && cvh::cpu::avx2_fma_runtime_available());
+            }
+        }
+    }
+}
+
+TEST(PipelineDispatchTest, nearest_half_width_avx2_matches_scalar_with_roi_padding_and_tail)
+{
+    using cvh::cpu::DispatchMode;
+    for (const int cols : {63, 64, 71})
+    {
+        const int width = 2 * cols;
+        const auto storage = makeLinearDispatchInput(width + 1, 38);
+        const auto input = storage(cvh::Range(1, 38), cvh::Range(1, width + 1));
+        for (bool letterbox : {false, true})
+        {
+            auto builder = cvh::pipe(
+                cvh::imageDesc(width, 37, cvh::PixelFormat::BGR8),
+                cvh::tensorDesc<float>({1, 3, 42, cols}, cvh::Layout::NCHW));
+            if (letterbox)
+                builder.color(cvh::Color::RGB)
+                    .letterbox(cols, 42, {0.5f, 114.5f, 254.5f}, cvh::Interpolation::Nearest)
+                    .normalize({123.675f, 116.28f, 103.53f}, {58.395f, 57.12f, 57.375f});
+            else
+                builder.resize(cols, 42, cvh::Interpolation::Nearest).normalize({11.5f}, {7.0f});
+            const auto plan = builder.layout(cvh::Layout::NCHW).prepare();
+            const auto scalar = runLinearDispatch(plan, input, cols, 42, DispatchMode::ScalarOnly);
+            for (auto mode : {DispatchMode::Auto, DispatchMode::Avx2Only, DispatchMode::NeonOnly})
+            {
+                const auto result = runLinearDispatch(plan, input, cols, 42, mode);
+                expectSameFloatMatBits(scalar.output, result.output);
+                const bool avx = cols >= 64 && mode != DispatchMode::NeonOnly &&
+                                 cvh::cpu::avx2_fma_runtime_available();
+                EXPECT_EQ(result.info.observed_isa == cvh::PipelineRoute::Avx2, avx);
+                if (avx)
+                {
+                    EXPECT_EQ(result.dispatch_tag, cvh::cpu::DispatchTag::AVX2);
+                    EXPECT_STREQ(result.info.actual_kernel, "packed-f32-nearest-x2-nchw-avx2");
+                    EXPECT_EQ(result.kernel_route, "map=exact2;load=contiguous48;tail=scalar");
+                }
+            }
+        }
+    }
+}
+
 TEST(PipelineDispatchTest, nearest_half_width_neon_matches_forced_scalar)
 {
     cvh::Mat storage({24, 24}, CV_8UC3);
@@ -1073,6 +1519,758 @@ TEST(PipelineDispatchTest, nearest_half_width_neon_matches_forced_scalar)
     EXPECT_EQ(small_info.observed_isa, cvh::PipelineRoute::Scalar);
     EXPECT_TRUE(small_info.used_fallback);
     ASSERT_NE(small_info.fallback_reason, nullptr);
+}
+
+TEST(PipelineDispatchTest,
+     linear_exact3_nchw_reports_kernel_and_matches_forced_scalar)
+{
+    constexpr int kInputWidth = 48;
+    constexpr int kOutputWidth = 16;
+    constexpr int kHeight = 7;
+    constexpr const char* kLinearKernel =
+        "packed-f32-linear-x3-nchw-neon-tbl3";
+    cvh::Mat storage =
+        makeLinearDispatchInput(kInputWidth + 2, kHeight);
+    const cvh::Mat input = storage(
+        cvh::Range::all(), cvh::Range(1, kInputWidth + 1));
+    ASSERT_FALSE(input.isContinuous());
+    EXPECT_NE(
+        reinterpret_cast<std::uintptr_t>(input.data) % 16u,
+        0u);
+    const cvh::PipelinePlan plan = prepareLinearDispatchPlan(
+        kInputWidth, kHeight, kOutputWidth, kHeight);
+
+    const PipelineDispatchResult scalar = runLinearDispatch(
+        plan,
+        input,
+        kOutputWidth,
+        kHeight,
+        cvh::cpu::DispatchMode::ScalarOnly);
+    EXPECT_EQ(scalar.info.actual_route, cvh::PipelineRoute::Scalar);
+    EXPECT_EQ(scalar.info.observed_isa, cvh::PipelineRoute::Scalar);
+    EXPECT_FALSE(scalar.info.used_fallback);
+    ASSERT_NE(scalar.info.actual_kernel, nullptr);
+    EXPECT_STREQ(scalar.info.actual_kernel, "packed-f32-scalar");
+    EXPECT_EQ(scalar.dispatch_tag, cvh::cpu::DispatchTag::Scalar);
+
+    const PipelineDispatchResult forced = runLinearDispatch(
+        plan,
+        input,
+        kOutputWidth,
+        kHeight,
+        cvh::cpu::DispatchMode::NeonOnly);
+    const PipelineDispatchResult automatic = runLinearDispatch(
+        plan,
+        input,
+        kOutputWidth,
+        kHeight,
+        cvh::cpu::DispatchMode::Auto);
+
+    ASSERT_NE(plan.info().candidate_kernel, nullptr);
+    ASSERT_NE(forced.info.actual_kernel, nullptr);
+    ASSERT_NE(automatic.info.actual_kernel, nullptr);
+    if (cvh::cpu::neon_runtime_available())
+    {
+        EXPECT_EQ(plan.info().candidate_route, cvh::PipelineRoute::Neon);
+        EXPECT_STREQ(plan.info().candidate_kernel, kLinearKernel);
+        EXPECT_EQ(forced.info.actual_route, cvh::PipelineRoute::Neon);
+        EXPECT_EQ(forced.info.observed_isa, cvh::PipelineRoute::Neon);
+        EXPECT_FALSE(forced.info.used_fallback);
+        EXPECT_STREQ(forced.info.actual_kernel, kLinearKernel);
+        EXPECT_EQ(forced.dispatch_tag, cvh::cpu::DispatchTag::NEON);
+        EXPECT_EQ(automatic.info.actual_route, cvh::PipelineRoute::Neon);
+        EXPECT_EQ(automatic.info.observed_isa, cvh::PipelineRoute::Neon);
+        EXPECT_FALSE(automatic.info.used_fallback);
+        EXPECT_STREQ(automatic.info.actual_kernel, kLinearKernel);
+        EXPECT_EQ(automatic.dispatch_tag, cvh::cpu::DispatchTag::NEON);
+    }
+    else
+    {
+        EXPECT_EQ(plan.info().candidate_route, cvh::PipelineRoute::Scalar);
+        EXPECT_STREQ(plan.info().candidate_kernel, "packed-f32-scalar");
+        EXPECT_EQ(forced.info.actual_route, cvh::PipelineRoute::Scalar);
+        EXPECT_EQ(forced.info.observed_isa, cvh::PipelineRoute::Scalar);
+        EXPECT_TRUE(forced.info.used_fallback);
+        ASSERT_NE(forced.info.fallback_reason, nullptr);
+        EXPECT_STREQ(forced.info.actual_kernel, "packed-f32-scalar");
+        EXPECT_EQ(forced.dispatch_tag, cvh::cpu::DispatchTag::Scalar);
+        EXPECT_EQ(automatic.info.actual_route, cvh::PipelineRoute::Scalar);
+        EXPECT_EQ(automatic.info.observed_isa, cvh::PipelineRoute::Scalar);
+        EXPECT_FALSE(automatic.info.used_fallback);
+        EXPECT_STREQ(automatic.info.actual_kernel, "packed-f32-scalar");
+        EXPECT_EQ(automatic.dispatch_tag, cvh::cpu::DispatchTag::Scalar);
+    }
+
+    expectSameFloatMatBits(scalar.output, forced.output);
+    expectSameFloatMatBits(scalar.output, automatic.output);
+}
+
+TEST(PipelineDispatchTest,
+     linear_exact3_vector_boundary_and_tail_match_forced_scalar)
+{
+    constexpr const char* kLinearKernel =
+        "packed-f32-linear-x3-nchw-neon-tbl3";
+
+    {
+        constexpr int kInputWidth = 45;
+        constexpr int kOutputWidth = 15;
+        constexpr int kHeight = 5;
+        const cvh::Mat input =
+            makeLinearDispatchInput(kInputWidth, kHeight);
+        const cvh::PipelinePlan plan = prepareLinearDispatchPlan(
+            kInputWidth, kHeight, kOutputWidth, kHeight);
+        EXPECT_EQ(plan.info().candidate_route, cvh::PipelineRoute::Scalar);
+        ASSERT_NE(plan.info().candidate_kernel, nullptr);
+        EXPECT_STREQ(plan.info().candidate_kernel, "packed-f32-scalar");
+
+        const PipelineDispatchResult scalar = runLinearDispatch(
+            plan,
+            input,
+            kOutputWidth,
+            kHeight,
+            cvh::cpu::DispatchMode::ScalarOnly);
+        const PipelineDispatchResult forced = runLinearDispatch(
+            plan,
+            input,
+            kOutputWidth,
+            kHeight,
+            cvh::cpu::DispatchMode::NeonOnly);
+        const PipelineDispatchResult automatic = runLinearDispatch(
+            plan,
+            input,
+            kOutputWidth,
+            kHeight,
+            cvh::cpu::DispatchMode::Auto);
+        EXPECT_EQ(forced.info.actual_route, cvh::PipelineRoute::Scalar);
+        EXPECT_EQ(forced.info.observed_isa, cvh::PipelineRoute::Scalar);
+        EXPECT_TRUE(forced.info.used_fallback);
+        ASSERT_NE(forced.info.actual_kernel, nullptr);
+        EXPECT_STREQ(forced.info.actual_kernel, "packed-f32-scalar");
+        EXPECT_EQ(automatic.info.actual_route, cvh::PipelineRoute::Scalar);
+        EXPECT_EQ(automatic.info.observed_isa, cvh::PipelineRoute::Scalar);
+        EXPECT_FALSE(automatic.info.used_fallback);
+        ASSERT_NE(automatic.info.actual_kernel, nullptr);
+        EXPECT_STREQ(automatic.info.actual_kernel, "packed-f32-scalar");
+        expectSameFloatMatBits(scalar.output, forced.output);
+        expectSameFloatMatBits(scalar.output, automatic.output);
+    }
+
+    {
+        constexpr int kInputWidth = 51;
+        constexpr int kOutputWidth = 17;
+        constexpr int kHeight = 5;
+        const cvh::Mat input =
+            makeLinearDispatchInput(kInputWidth, kHeight);
+        const cvh::PipelinePlan plan = prepareLinearDispatchPlan(
+            kInputWidth, kHeight, kOutputWidth, kHeight);
+        const PipelineDispatchResult scalar = runLinearDispatch(
+            plan,
+            input,
+            kOutputWidth,
+            kHeight,
+            cvh::cpu::DispatchMode::ScalarOnly);
+        const PipelineDispatchResult forced = runLinearDispatch(
+            plan,
+            input,
+            kOutputWidth,
+            kHeight,
+            cvh::cpu::DispatchMode::NeonOnly);
+        const PipelineDispatchResult automatic = runLinearDispatch(
+            plan,
+            input,
+            kOutputWidth,
+            kHeight,
+            cvh::cpu::DispatchMode::Auto);
+
+        ASSERT_NE(plan.info().candidate_kernel, nullptr);
+        ASSERT_NE(forced.info.actual_kernel, nullptr);
+        ASSERT_NE(automatic.info.actual_kernel, nullptr);
+        if (cvh::cpu::neon_runtime_available())
+        {
+            EXPECT_EQ(plan.info().candidate_route, cvh::PipelineRoute::Neon);
+            EXPECT_STREQ(plan.info().candidate_kernel, kLinearKernel);
+            EXPECT_EQ(forced.info.actual_route, cvh::PipelineRoute::Neon);
+            EXPECT_EQ(forced.info.observed_isa, cvh::PipelineRoute::Neon);
+            EXPECT_FALSE(forced.info.used_fallback);
+            EXPECT_STREQ(forced.info.actual_kernel, kLinearKernel);
+            EXPECT_EQ(automatic.info.actual_route, cvh::PipelineRoute::Neon);
+            EXPECT_EQ(automatic.info.observed_isa, cvh::PipelineRoute::Neon);
+            EXPECT_FALSE(automatic.info.used_fallback);
+            EXPECT_STREQ(automatic.info.actual_kernel, kLinearKernel);
+        }
+        else
+        {
+            EXPECT_EQ(plan.info().candidate_route, cvh::PipelineRoute::Scalar);
+            EXPECT_STREQ(
+                plan.info().candidate_kernel, "packed-f32-scalar");
+            EXPECT_EQ(forced.info.actual_route, cvh::PipelineRoute::Scalar);
+            EXPECT_EQ(forced.info.observed_isa, cvh::PipelineRoute::Scalar);
+            EXPECT_TRUE(forced.info.used_fallback);
+            EXPECT_STREQ(forced.info.actual_kernel, "packed-f32-scalar");
+            EXPECT_EQ(
+                automatic.info.actual_route, cvh::PipelineRoute::Scalar);
+            EXPECT_EQ(
+                automatic.info.observed_isa, cvh::PipelineRoute::Scalar);
+            EXPECT_FALSE(automatic.info.used_fallback);
+            EXPECT_STREQ(
+                automatic.info.actual_kernel, "packed-f32-scalar");
+        }
+        expectSameFloatMatBits(scalar.output, forced.output);
+        expectSameFloatMatBits(scalar.output, automatic.output);
+    }
+
+    for (const int output_width : {31, 32, 33})
+    {
+        constexpr int kHeight = 3;
+        const int input_width = output_width * 3;
+        SCOPED_TRACE("output_width=" + std::to_string(output_width));
+        const cvh::Mat input =
+            makeLinearDispatchInput(input_width, kHeight);
+        const cvh::PipelinePlan plan = prepareLinearDispatchPlan(
+            input_width, kHeight, output_width, kHeight);
+        const PipelineDispatchResult scalar = runLinearDispatch(
+            plan,
+            input,
+            output_width,
+            kHeight,
+            cvh::cpu::DispatchMode::ScalarOnly);
+        const PipelineDispatchResult forced = runLinearDispatch(
+            plan,
+            input,
+            output_width,
+            kHeight,
+            cvh::cpu::DispatchMode::NeonOnly);
+        const cvh::PipelineRoute expected_route =
+            cvh::cpu::neon_runtime_available()
+            ? cvh::PipelineRoute::Neon
+            : cvh::PipelineRoute::Scalar;
+        EXPECT_EQ(forced.info.actual_route, expected_route);
+        EXPECT_EQ(forced.info.observed_isa, expected_route);
+        EXPECT_EQ(
+            forced.info.used_fallback,
+            !cvh::cpu::neon_runtime_available());
+        expectSameFloatMatBits(scalar.output, forced.output);
+    }
+}
+
+TEST(PipelineDispatchTest, linear_near_exact3_ratios_remain_scalar)
+{
+    constexpr int kOutputWidth = 16;
+    constexpr int kHeight = 5;
+    for (cvh::Layout layout :
+         {cvh::Layout::NCHW, cvh::Layout::NHWC})
+    {
+        const bool nhwc = layout == cvh::Layout::NHWC;
+        for (int input_width : {47, 49})
+        {
+            SCOPED_TRACE(
+                ::testing::Message()
+                << "layout=" << static_cast<int>(layout)
+                << " input_width=" << input_width);
+            const cvh::Mat input =
+                makeLinearDispatchInput(input_width, kHeight);
+            const cvh::PipelinePlan plan = prepareLinearDispatchPlan(
+                input_width,
+                kHeight,
+                kOutputWidth,
+                kHeight,
+                layout,
+                nhwc
+                    ? cvh::PixelFormat::RGB8
+                    : cvh::PixelFormat::BGR8,
+                !nhwc,
+                nhwc);
+            const LinearDispatchModes result = runLinearDispatchModes(
+                plan, input, kOutputWidth, kHeight, layout);
+            expectLinearDispatchModes(
+                plan,
+                result,
+                false,
+                "packed-f32-linear-x3-nchw-neon-tbl3");
+        }
+    }
+}
+
+TEST(PipelineDispatchTest, linear_exact3_fma_boundary_uses_fused_rounding)
+{
+    constexpr int kInputWidth = 51;
+    constexpr int kOutputWidth = 17;
+    constexpr int kInputHeight = 2;
+    constexpr int kOutputHeight = 5;
+    constexpr const char* kLinearKernel =
+        "packed-f32-linear-x3-nchw-neon-tbl3";
+    cvh::Mat input({kInputHeight, kInputWidth}, CV_8UC3);
+    for (int y = 0; y < kInputHeight; ++y)
+    {
+        const uchar value = static_cast<uchar>(y == 0 ? 2 : 7);
+        std::fill(
+            input.data + static_cast<std::size_t>(y) * input.step(0),
+            input.data + static_cast<std::size_t>(y) * input.step(0) +
+                static_cast<std::size_t>(kInputWidth) * 3,
+            value);
+    }
+    const cvh::PipelinePlan plan =
+        cvh::pipe(
+            cvh::imageDesc(
+                kInputWidth, kInputHeight, cvh::PixelFormat::BGR8),
+            cvh::tensorDesc<float>(
+                {1, 3, kOutputHeight, kOutputWidth},
+                cvh::Layout::NCHW))
+            .resize(
+                kOutputWidth,
+                kOutputHeight,
+                cvh::Interpolation::Linear)
+            .normalize({0.0f}, {1.0f})
+            .layout(cvh::Layout::NCHW)
+            .prepare();
+
+    const LinearDispatchModes result = runLinearDispatchModes(
+        plan,
+        input,
+        kOutputWidth,
+        kOutputHeight,
+        cvh::Layout::NCHW);
+    expectLinearDispatchModes(plan, result, true, kLinearKernel);
+
+    for (const cvh::Mat* output :
+         {&result.scalar.output,
+          &result.forced.output,
+          &result.automatic.output})
+    {
+        const float* values =
+            reinterpret_cast<const float*>(output->data);
+        for (int channel = 0; channel < 3; ++channel)
+        {
+            for (int x = 0; x < kOutputWidth; ++x)
+            {
+                const std::size_t index =
+                    static_cast<std::size_t>(channel) *
+                        kOutputHeight * kOutputWidth +
+                    x;
+                // Clamp the first row, then check the 2.5 and 6.5 ties
+                // on the two interior rows including the vector tail.
+                const float expected[] = {2, 3, 5, 7, 7};
+                for (int y = 0; y < kOutputHeight; ++y)
+                {
+                    EXPECT_FLOAT_EQ(values[index + y * kOutputWidth], expected[y])
+                        << "channel=" << channel << " x=" << x << " y=" << y;
+                }
+            }
+        }
+    }
+}
+
+TEST(PipelineDispatchTest, linear_exact2_nchw_padded_roi_reports_ld3_kernel)
+{
+    constexpr int kInputWidth = 32;
+    constexpr int kOutputWidth = 16;
+    constexpr int kHeight = 7;
+    cvh::Mat storage =
+        makeLinearDispatchInput(kInputWidth + 2, kHeight);
+    const cvh::Mat input = storage(
+        cvh::Range::all(), cvh::Range(1, kInputWidth + 1));
+    ASSERT_FALSE(input.isContinuous());
+    EXPECT_NE(
+        reinterpret_cast<std::uintptr_t>(input.data) % 16u,
+        0u);
+
+    const cvh::PipelinePlan plan = prepareLinearDispatchPlan(
+        kInputWidth, kHeight, kOutputWidth, kHeight);
+    const LinearDispatchModes result = runLinearDispatchModes(
+        plan, input, kOutputWidth, kHeight, cvh::Layout::NCHW);
+    expectLinearDispatchModes(
+        plan, result, true, kLinearX2NchwKernel);
+}
+
+TEST(PipelineDispatchTest,
+     linear_exact2_nhwc_rgb_single_normalize_reports_ld3_kernel)
+{
+    constexpr int kInputWidth = 32;
+    constexpr int kOutputWidth = 16;
+    constexpr int kHeight = 7;
+    const cvh::Mat input =
+        makeLinearDispatchInput(kInputWidth, kHeight);
+    const cvh::PipelinePlan plan = prepareLinearDispatchPlan(
+        kInputWidth,
+        kHeight,
+        kOutputWidth,
+        kHeight,
+        cvh::Layout::NHWC,
+        cvh::PixelFormat::RGB8,
+        false,
+        true);
+    const LinearDispatchModes result = runLinearDispatchModes(
+        plan, input, kOutputWidth, kHeight, cvh::Layout::NHWC);
+    expectLinearDispatchModes(
+        plan, result, true, kLinearX2NhwcKernel);
+}
+
+TEST(PipelineDispatchTest,
+     linear_exact2_width_boundaries_and_tails_are_bit_exact)
+{
+    constexpr int kHeight = 3;
+    for (cvh::Layout layout :
+         {cvh::Layout::NCHW, cvh::Layout::NHWC})
+    {
+        const bool nhwc = layout == cvh::Layout::NHWC;
+        for (int output_width : {15, 16, 17, 31, 32, 33})
+        {
+            SCOPED_TRACE(
+                ::testing::Message()
+                << "layout=" << static_cast<int>(layout)
+                << " output_width=" << output_width);
+            const int input_width = output_width * 2;
+            const cvh::Mat input =
+                makeLinearDispatchInput(input_width, kHeight);
+            const cvh::PipelinePlan plan = prepareLinearDispatchPlan(
+                input_width,
+                kHeight,
+                output_width,
+                kHeight,
+                layout,
+                nhwc
+                    ? cvh::PixelFormat::RGB8
+                    : cvh::PixelFormat::BGR8,
+                !nhwc,
+                nhwc);
+            const LinearDispatchModes result = runLinearDispatchModes(
+                plan, input, output_width, kHeight, layout);
+            expectLinearDispatchModes(
+                plan,
+                result,
+                output_width >= 16,
+                nhwc ? kLinearX2NhwcKernel : kLinearX2NchwKernel);
+        }
+    }
+}
+
+TEST(PipelineDispatchTest, linear_near_exact2_ratios_remain_scalar)
+{
+    constexpr int kOutputWidth = 16;
+    constexpr int kHeight = 3;
+    for (cvh::Layout layout :
+         {cvh::Layout::NCHW, cvh::Layout::NHWC})
+    {
+        const bool nhwc = layout == cvh::Layout::NHWC;
+        for (int input_width : {31, 33})
+        {
+            SCOPED_TRACE(
+                ::testing::Message()
+                << "layout=" << static_cast<int>(layout)
+                << " input_width=" << input_width);
+            const cvh::Mat input =
+                makeLinearDispatchInput(input_width, kHeight);
+            const cvh::PipelinePlan plan = prepareLinearDispatchPlan(
+                input_width,
+                kHeight,
+                kOutputWidth,
+                kHeight,
+                layout,
+                nhwc
+                    ? cvh::PixelFormat::RGB8
+                    : cvh::PixelFormat::BGR8,
+                !nhwc,
+                nhwc);
+            const LinearDispatchModes result = runLinearDispatchModes(
+                plan, input, kOutputWidth, kHeight, layout);
+            expectLinearDispatchModes(
+                plan,
+                result,
+                false,
+                nhwc ? kLinearX2NhwcKernel : kLinearX2NchwKernel);
+        }
+    }
+}
+
+TEST(PipelineDispatchTest,
+     linear_exact2_preserves_bilinear_rounding_order)
+{
+    constexpr int kInputWidth = 32;
+    constexpr int kOutputWidth = 16;
+    constexpr int kInputHeight = 2;
+    constexpr int kOutputHeight = 1;
+    cvh::Mat input({kInputHeight, kInputWidth}, CV_8UC3);
+    for (int x = 0; x < kInputWidth; ++x)
+    {
+        const uchar top_value = static_cast<uchar>(x & 1);
+        for (int channel = 0; channel < 3; ++channel)
+        {
+            input.at<uchar>(0, x, channel) = top_value;
+            input.at<uchar>(1, x, channel) = 0;
+        }
+    }
+    const cvh::PipelinePlan plan =
+        cvh::pipe(
+            cvh::imageDesc(
+                kInputWidth, kInputHeight, cvh::PixelFormat::BGR8),
+            cvh::tensorDesc<float>(
+                {1, 3, kOutputHeight, kOutputWidth},
+                cvh::Layout::NCHW))
+            .resize(
+                kOutputWidth,
+                kOutputHeight,
+                cvh::Interpolation::Linear)
+            .normalize({0.0f}, {1.0f})
+            .layout(cvh::Layout::NCHW)
+            .prepare();
+    const LinearDispatchModes result = runLinearDispatchModes(
+        plan,
+        input,
+        kOutputWidth,
+        kOutputHeight,
+        cvh::Layout::NCHW);
+    expectLinearDispatchModes(
+        plan, result, true, kLinearX2NchwKernel);
+
+    for (const cvh::Mat* output :
+         {&result.scalar.output,
+          &result.forced.output,
+          &result.automatic.output})
+    {
+        const float* values =
+            reinterpret_cast<const float*>(output->data);
+        for (std::size_t index = 0; index < output->total(); ++index)
+        {
+            EXPECT_FLOAT_EQ(values[index], 0.0f) << "index=" << index;
+        }
+    }
+}
+
+TEST(PipelineDispatchTest,
+     linear_exact2_replicates_extreme_edge_values)
+{
+    constexpr int kInputWidth = 32;
+    constexpr int kOutputWidth = 16;
+    constexpr int kInputHeight = 2;
+    constexpr int kOutputHeight = 5;
+    cvh::Mat input({kInputHeight, kInputWidth}, CV_8UC3);
+    for (int x = 0; x < kInputWidth; ++x)
+    {
+        const bool high_top = ((x / 2) & 1) != 0;
+        const uchar top_value =
+            static_cast<uchar>(high_top ? 255 : 0);
+        const uchar bottom_value =
+            static_cast<uchar>(high_top ? 0 : 255);
+        for (int channel = 0; channel < 3; ++channel)
+        {
+            input.at<uchar>(0, x, channel) = top_value;
+            input.at<uchar>(1, x, channel) = bottom_value;
+        }
+    }
+    const cvh::PipelinePlan plan =
+        cvh::pipe(
+            cvh::imageDesc(
+                kInputWidth, kInputHeight, cvh::PixelFormat::BGR8),
+            cvh::tensorDesc<float>(
+                {1, 3, kOutputHeight, kOutputWidth},
+                cvh::Layout::NCHW))
+            .resize(
+                kOutputWidth,
+                kOutputHeight,
+                cvh::Interpolation::Linear)
+            .normalize({0.0f}, {1.0f})
+            .layout(cvh::Layout::NCHW)
+            .prepare();
+    const LinearDispatchModes result = runLinearDispatchModes(
+        plan,
+        input,
+        kOutputWidth,
+        kOutputHeight,
+        cvh::Layout::NCHW);
+    expectLinearDispatchModes(
+        plan, result, true, kLinearX2NchwKernel);
+
+    for (const cvh::Mat* output :
+         {&result.scalar.output,
+          &result.forced.output,
+          &result.automatic.output})
+    {
+        const float* values =
+            reinterpret_cast<const float*>(output->data);
+        for (int channel = 0; channel < 3; ++channel)
+        {
+            for (int x = 0; x < kOutputWidth; ++x)
+            {
+                const std::size_t index =
+                    static_cast<std::size_t>(channel) *
+                        kOutputHeight * kOutputWidth +
+                    x;
+                const float expected = (x & 1) != 0 ? 255.0f : 0.0f;
+                EXPECT_FLOAT_EQ(values[index], expected)
+                    << "channel=" << channel << " x=" << x;
+            }
+        }
+    }
+}
+
+TEST(PipelineDispatchTest,
+     linear_exact2_fma_boundary_vector_and_tail_are_bit_exact)
+{
+    constexpr int kInputWidth = 34;
+    constexpr int kOutputWidth = 17;
+    constexpr int kInputHeight = 2;
+    constexpr int kOutputHeight = 5;
+    cvh::Mat input({kInputHeight, kInputWidth}, CV_8UC3);
+    for (int y = 0; y < kInputHeight; ++y)
+    {
+        const uchar value = static_cast<uchar>(y == 0 ? 2 : 7);
+        std::fill(
+            input.data + static_cast<std::size_t>(y) * input.step(0),
+            input.data + static_cast<std::size_t>(y) * input.step(0) +
+                static_cast<std::size_t>(kInputWidth) * 3,
+            value);
+    }
+
+    for (cvh::Layout layout :
+         {cvh::Layout::NCHW, cvh::Layout::NHWC})
+    {
+        SCOPED_TRACE(
+            ::testing::Message()
+            << "layout=" << static_cast<int>(layout));
+        const cvh::TensorDescriptor output_descriptor =
+            layout == cvh::Layout::NCHW
+            ? cvh::tensorDesc<float>(
+                  {1, 3, kOutputHeight, kOutputWidth}, layout)
+            : cvh::tensorDesc<float>(
+                  {1, kOutputHeight, kOutputWidth, 3}, layout);
+        const cvh::PipelinePlan plan =
+            cvh::pipe(
+                cvh::imageDesc(
+                    kInputWidth,
+                    kInputHeight,
+                    cvh::PixelFormat::RGB8),
+                output_descriptor)
+                .resize(
+                    kOutputWidth,
+                    kOutputHeight,
+                    cvh::Interpolation::Linear)
+                .normalize({0.0f}, {1.0f})
+                .layout(layout)
+                .prepare();
+        const LinearDispatchModes result = runLinearDispatchModes(
+            plan, input, kOutputWidth, kOutputHeight, layout);
+        expectLinearDispatchModes(
+            plan,
+            result,
+            true,
+            layout == cvh::Layout::NCHW
+                ? kLinearX2NchwKernel
+                : kLinearX2NhwcKernel);
+
+        for (const cvh::Mat* output :
+             {&result.scalar.output,
+              &result.forced.output,
+              &result.automatic.output})
+        {
+            const float* values =
+                reinterpret_cast<const float*>(output->data);
+            for (int channel = 0; channel < 3; ++channel)
+            {
+                for (int x = 0; x < kOutputWidth; ++x)
+                {
+                    const std::size_t index =
+                        layout == cvh::Layout::NCHW
+                        ? (static_cast<std::size_t>(channel) *
+                               kOutputHeight) *
+                                  kOutputWidth +
+                              x
+                        : static_cast<std::size_t>(x) * 3 + channel;
+                    // Clamp the first row, then check the 2.5 and 6.5 ties
+                    // on the two interior rows including the vector tail.
+                    const float expected[] = {2, 3, 5, 7, 7};
+                    for (int y = 0; y < kOutputHeight; ++y)
+                    {
+                        EXPECT_FLOAT_EQ(values[index + y * (layout == cvh::Layout::NCHW ? kOutputWidth : kOutputWidth * 3)], expected[y])
+                            << "channel=" << channel << " x=" << x << " y=" << y;
+                    }
+                }
+            }
+        }
+    }
+}
+
+TEST(PipelineDispatchTest, linear_nhwc_reports_forced_neon_fallback)
+{
+    cvh::Mat input({17, 48}, CV_8UC3);
+    for (int y = 0; y < input.size[0]; ++y)
+    {
+        for (int x = 0; x < input.size[1]; ++x)
+        {
+            for (int channel = 0; channel < 3; ++channel)
+            {
+                input.at<uchar>(y, x, channel) = static_cast<uchar>(
+                    (y * 29 + x * 13 + channel * 61) & 0xff);
+            }
+        }
+    }
+
+    const cvh::PipelinePlan plan =
+        cvh::pipe(
+            cvh::imageDesc(48, 17, cvh::PixelFormat::BGR8),
+            cvh::tensorDesc<float>({1, 13, 16, 3}, cvh::Layout::NHWC))
+            .color(cvh::Color::RGB)
+            .resize(16, 13, cvh::Interpolation::Linear)
+            .normalize({1.0f, 2.0f, 3.0f}, {2.0f, 4.0f, 8.0f})
+            .layout(cvh::Layout::NHWC)
+            .prepare();
+
+    EXPECT_EQ(plan.info().candidate_route, cvh::PipelineRoute::Scalar);
+    ASSERT_NE(plan.info().candidate_kernel, nullptr);
+    EXPECT_STREQ(plan.info().candidate_kernel, "packed-f32-scalar");
+
+    cvh::Mat scalar_output({1, 13, 16, 3}, CV_32FC1);
+    cvh::Mat forced_output({1, 13, 16, 3}, CV_32FC1);
+    cvh::Mat auto_output({1, 13, 16, 3}, CV_32FC1);
+    cvh::PipelineWorkspace scalar_workspace(plan);
+    cvh::PipelineWorkspace forced_workspace(plan);
+    cvh::PipelineWorkspace auto_workspace(plan);
+    cvh::PipelineRunInfo scalar_info;
+    cvh::PipelineRunInfo forced_info;
+    cvh::PipelineRunInfo auto_info;
+
+    {
+        const cvh::test::DispatchModeGuard guard(
+            cvh::cpu::DispatchMode::ScalarOnly);
+        plan.run(
+            input,
+            scalar_output,
+            scalar_workspace.view(),
+            &scalar_info);
+    }
+    {
+        const cvh::test::DispatchModeGuard guard(
+            cvh::cpu::DispatchMode::NeonOnly);
+        plan.run(
+            input,
+            forced_output,
+            forced_workspace.view(),
+            &forced_info);
+    }
+    {
+        const cvh::test::DispatchModeGuard guard(
+            cvh::cpu::DispatchMode::Auto);
+        plan.run(input, auto_output, auto_workspace.view(), &auto_info);
+    }
+
+    EXPECT_EQ(scalar_info.actual_route, cvh::PipelineRoute::Scalar);
+    EXPECT_EQ(scalar_info.observed_isa, cvh::PipelineRoute::Scalar);
+    EXPECT_FALSE(scalar_info.used_fallback);
+    EXPECT_EQ(forced_info.actual_route, cvh::PipelineRoute::Scalar);
+    EXPECT_EQ(forced_info.observed_isa, cvh::PipelineRoute::Scalar);
+    EXPECT_TRUE(forced_info.used_fallback);
+    ASSERT_NE(forced_info.fallback_reason, nullptr);
+    EXPECT_STREQ(
+        forced_info.fallback_reason,
+        "prepared plan has no NEON predicate");
+    ASSERT_NE(forced_info.actual_kernel, nullptr);
+    EXPECT_STREQ(forced_info.actual_kernel, "packed-f32-scalar");
+    EXPECT_EQ(auto_info.actual_route, cvh::PipelineRoute::Scalar);
+    EXPECT_EQ(auto_info.observed_isa, cvh::PipelineRoute::Scalar);
+    EXPECT_FALSE(auto_info.used_fallback);
+    ASSERT_NE(auto_info.actual_kernel, nullptr);
+    EXPECT_STREQ(auto_info.actual_kernel, "packed-f32-scalar");
+    expectSameFloatMat(scalar_output, forced_output);
+    expectSameFloatMat(scalar_output, auto_output);
 }
 
 TEST(PipelineDispatchTest, nearest_letterbox_neon_matches_forced_scalar)
@@ -1605,6 +2803,8 @@ TEST(PipelineYuvTest, nv12_nv21_color_contract_matches_independent_reference)
                                           3);
                                 cvh::PipelineWorkspace workspace(plan);
                                 cvh::PipelineRunInfo run_info;
+                                cvh::cpu::set_last_kernel_route(
+                                    "stale-route-sentinel");
                                 const cvh::PipelineStatus status = plan.tryRun(
                                     input,
                                     output_view,
@@ -1617,6 +2817,9 @@ TEST(PipelineYuvTest, nv12_nv21_color_contract_matches_independent_reference)
                                 EXPECT_EQ(
                                     run_info.observed_isa,
                                     cvh::PipelineRoute::Scalar);
+                                EXPECT_STREQ(
+                                    cvh::cpu::last_kernel_route(),
+                                    "pipeline-scalar-yuv420");
                                 const std::vector<float> expected =
                                     referenceYuvModelInput(
                                         input,
@@ -2008,6 +3211,41 @@ TEST(PipelineLetterboxTest, packed_fused_matches_staged_reference)
             expectSameFloatMat(output, expected);
         }
     }
+}
+
+TEST(PipelineLetterboxTest, extreme_finite_padding_is_bounded_only_for_u8)
+{
+    const auto input = makeInput();
+    const auto bgr = cvh::imageDesc(4, 3, cvh::PixelFormat::BGR8);
+    for (int height : {6, 8})
+    {
+        const auto plan = cvh::pipe(
+            bgr, cvh::tensorDesc<float>({1, height, 8, 3}, cvh::Layout::NHWC))
+            .color(cvh::Color::RGB)
+            .letterbox(8, height, {1e30f, -1e30f, 12.5f}, cvh::Interpolation::Nearest)
+            .normalize({0.0f}, {1.0f})
+            .layout(cvh::Layout::NHWC).prepare();
+        ASSERT_EQ(plan.info().execution_group_count, 1);
+        cvh::PipelineWorkspace workspace(plan);
+        cvh::Mat output({1, height, 8, 3}, CV_32FC1);
+        plan.run(input, output, workspace.view());
+        const float* first = reinterpret_cast<const float*>(output.data);
+        EXPECT_EQ(first[0], height == 6 ? 30.0f : 255.0f);
+        EXPECT_EQ(first[1], height == 6 ? 20.0f : 0.0f);
+        EXPECT_EQ(first[2], height == 6 ? 10.0f : 13.0f);
+    }
+
+    auto target = cvh::imageDesc(4, 5, cvh::PixelFormat::BGR8);
+    target.data_type = cvh::PipelineDataType::F32;
+    const auto staged = cvh::pipe(bgr, target)
+        .normalize({0.0f}, {1.0f})
+        .letterbox(4, 5, {1e30f, -1e30f, 12.5f}).prepare();
+    cvh::PipelineWorkspace workspace(staged);
+    cvh::Mat output({5, 4}, CV_32FC3);
+    staged.run(input, output, workspace.view());
+    EXPECT_EQ(output.at<float>(0, 0, 0), 1e30f);
+    EXPECT_EQ(output.at<float>(0, 0, 1), -1e30f);
+    EXPECT_EQ(output.at<float>(0, 0, 2), 12.5f);
 }
 
 TEST(PipelineLetterboxTest, yuv_recipe_fuses_and_matches_reference)
@@ -2842,21 +4080,34 @@ TEST(PipelinePropertyTest, deterministic_legal_chains_match_sequential_reference
 
 TEST(PipelinePreparedTest, immutable_plan_runs_concurrently_with_separate_workspaces)
 {
-    const cvh::Mat input = makeInput();
+    cvh::Mat input({17, 48}, CV_8UC3);
+    for (int y = 0; y < input.size[0]; ++y)
+    {
+        for (int x = 0; x < input.size[1]; ++x)
+        {
+            for (int channel = 0; channel < 3; ++channel)
+            {
+                input.at<uchar>(y, x, channel) = static_cast<uchar>(
+                    (y * 23 + x * 19 + channel * 47) & 0xff);
+            }
+        }
+    }
     const cvh::PipelinePlan plan =
         cvh::pipe(
-            cvh::imageDesc(4, 3, cvh::PixelFormat::BGR8),
-            cvh::tensorDesc<float>({1, 3, 2, 3}, cvh::Layout::NCHW))
+            cvh::imageDesc(48, 17, cvh::PixelFormat::BGR8),
+            cvh::tensorDesc<float>({1, 3, 13, 16}, cvh::Layout::NCHW))
             .color(cvh::Color::RGB)
-            .resize(3, 2)
+            .resize(16, 13, cvh::Interpolation::Linear)
             .normalize({1.0f, 2.0f, 3.0f}, {2.0f, 3.0f, 4.0f})
             .layout(cvh::Layout::NCHW)
             .prepare();
 
+    EXPECT_GT(plan.info().prepared_table_bytes, 0u);
+
     cvh::PipelineWorkspace first_workspace(plan);
     cvh::PipelineWorkspace second_workspace(plan);
-    cvh::Mat first_output({1, 3, 2, 3}, CV_32FC1);
-    cvh::Mat second_output({1, 3, 2, 3}, CV_32FC1);
+    cvh::Mat first_output({1, 3, 13, 16}, CV_32FC1);
+    cvh::Mat second_output({1, 3, 13, 16}, CV_32FC1);
     cvh::PipelineStatus first_status;
     cvh::PipelineStatus second_status;
 

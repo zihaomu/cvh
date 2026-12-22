@@ -69,6 +69,9 @@ struct ImplementationResult
 {
     std::string name;
     std::string algorithm_path;
+    std::string candidate_kernel = "not_reported";
+    std::string actual_kernel = "not_reported";
+    std::string prepared_table_bytes = "not_reported";
     std::string candidate_route;
     std::string actual_route;
     std::string observed_isa;
@@ -810,7 +813,7 @@ Summary summarize(const std::vector<double>& samples)
 std::string samplesString(const std::vector<double>& samples)
 {
     std::ostringstream output;
-    output << std::fixed << std::setprecision(6);
+    output << std::setprecision(std::numeric_limits<double>::max_digits10);
     for (std::size_t index = 0; index < samples.size(); ++index)
     {
         if (index != 0)
@@ -870,6 +873,11 @@ ImplementationResult makeCvhResult(
     result.algorithm_path = algorithm_path;
     const cvh::PipelineInfo& info = runner.info();
     const cvh::PipelineRunInfo& run_info = runner.runInfo();
+    if (info.candidate_kernel)
+        result.candidate_kernel = info.candidate_kernel;
+    if (run_info.actual_kernel)
+        result.actual_kernel = run_info.actual_kernel;
+    result.prepared_table_bytes = std::to_string(info.prepared_table_bytes);
     result.candidate_route = routeName(info.candidate_route);
     result.actual_route = routeName(run_info.actual_route);
     result.observed_isa = routeName(run_info.observed_isa);
@@ -900,7 +908,7 @@ void writeCsvHeader(std::ostream& output)
         << "warmup,iters,repeats,threads,min_ms,p50_ms,p90_ms,p95_ms,max_ms,"
         << "cv,speedup_vs_staged,speedup_vs_opencv,checksum,validation,"
         << "max_abs_error,max_rel_error,different_values,first_difference,"
-        << "samples_ms,status,note\n";
+        << "samples_ms,status,note,candidate_kernel,actual_kernel,prepared_table_bytes\n";
 }
 
 void writeCsvRow(std::ostream& output,
@@ -918,7 +926,7 @@ void writeCsvRow(std::ostream& output,
     const double speedup_vs_opencv = result.summary.p50_ms > 0.0
         ? opencv_p50 / result.summary.p50_ms
         : 0.0;
-    output << std::fixed << std::setprecision(6)
+    output << std::setprecision(std::numeric_limits<double>::max_digits10)
            << "2,opencv_compare,pipeline," << spec.id << ','
            << args.profile << ',' << args.session << ',' << cache_mode << ','
            << ring_frames << ',' << result.name << ','
@@ -978,6 +986,8 @@ void writeCsvRow(std::ostream& output,
                    : "unstable")
            << ','
            << (spec.primary ? "primary_manifest_case" : "secondary_case")
+           << ',' << result.candidate_kernel << ',' << result.actual_kernel
+           << ',' << result.prepared_table_bytes
            << '\n';
 }
 

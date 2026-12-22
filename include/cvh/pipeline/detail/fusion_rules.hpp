@@ -18,6 +18,20 @@ inline bool isModelInputGeometry(const PipelinePlannedStage& stage)
     return interpolation == INTER_NEAREST || interpolation == INTER_LINEAR;
 }
 
+// Called only for a validated packed F32 fusion. Require at least eight
+// vector blocks per row and full-width content for padded output.
+inline bool isPackedF32Avx2Candidate(const PipelinePlanImpl& plan)
+{
+    const auto& geometry = plan.stages[plan.stages.size() == 4 ? 1 : 0];
+    const int width = plan.input.image.width;
+    return width >= 2 && width <= 0x7fffffff / 3 &&
+           geometry.output.image.width >= 64 &&
+           (geometry.operation.kind != PipelineOperationKind::Letterbox ||
+            (geometry.transform.pad_left == 0 &&
+             geometry.transform.resized_width == geometry.output.image.width &&
+             geometry.transform.resized_height > 0));
+}
+
 inline bool isPackedF32ModelInputFusion(
     const PipelinePlanImpl& plan)
 {
@@ -63,13 +77,32 @@ inline bool isPackedF32ModelInputFusion(
            pipelineColorChannels(geometry.output.image.color) == 3;
 }
 
-inline bool isPackedF32NeonCandidate(const PipelinePlanImpl& plan)
+// A fractional horizontal reduction between 2x and 3x fits sixteen
+// adjacent output samples (both taps) into a 48-pixel source window.
+inline bool isLinearChannelReduction(const PipelinePlanImpl& plan)
 {
-#if CVH_DETAIL_HAVE_NEON_KERNEL
-    if (!isPackedF32ModelInputFusion(plan))
-    {
+    const auto& g = plan.stages[plan.stages.size() == 4 ? 1 : 0];
+    const int width = g.input.image.width;
+    const int cols = g.output.image.width;
+    if (plan.output.tensor.layout != Layout::NCHW ||
+        g.operation.kind != PipelineOperationKind::Resize ||
+        g.operation.resize.interpolation != INTER_LINEAR ||
+        cols < 64 || width > 0x7fffffff / 3 ||
+        width <= 2LL * cols || width >= 3LL * cols)
         return false;
+    for (int x = 0; x < cols; ++x)
+    {
+        if (g.x1[x] != g.x0[x] + 1 ||
+            (x && (g.x0[x] < g.x0[x - 1] || g.x0[x] - g.x0[x - 1] > 3)))
+            return false;
     }
+    return true;
+}
+
+// With nearest sampling, an exact 2:1 width maps x to 2*x. Both
+// backends use the prepared vertical map independently of this ratio.
+inline bool isNearestX2Nchw(const PipelinePlanImpl& plan)
+{
     std::size_t index = plan.stages.size() == 4 ? 1 : 0;
     const PipelinePlannedStage& geometry = plan.stages[index];
     const bool resize =
@@ -96,10 +129,30 @@ inline bool isPackedF32NeonCandidate(const PipelinePlanImpl& plan)
            static_cast<std::size_t>(content_width) *
                    static_cast<std::size_t>(content_height) >=
                256;
-#else
-    (void)plan;
-    return false;
-#endif
+}
+
+// Called only after validating packed F32 fusion. The exact kernels use
+// consecutive loads, so prove their tap pattern against the existing tables.
+// A width ratio alone is insufficient when float coordinates lose precision.
+inline bool hasExactLinearTaps(const PipelinePlannedStage& g, int ratio)
+{
+    const int cols = g.output.image.width;
+    if (g.operation.kind != PipelineOperationKind::Resize ||
+        g.operation.resize.interpolation != INTER_LINEAR || cols < 16 ||
+        (ratio != 2 && ratio != 3) ||
+        g.input.image.width != static_cast<std::int64_t>(cols) * ratio ||
+        g.input.image.width > 0x7fffffff / 3 ||
+        g.x0.size() != static_cast<std::size_t>(cols) ||
+        g.x1.size() != g.x0.size() || g.wx.size() != g.x0.size())
+        return false;
+    for (int x = 0; x < cols; ++x)
+    {
+        const int first = x * ratio + (ratio == 3 ? 1 : 0);
+        if (g.x0[x] != first || g.x1[x] != first + 1 ||
+            g.wx[x] != (ratio == 3 ? 0.f : 0.5f))
+            return false;
+    }
+    return true;
 }
 
 inline bool isYuvF32ModelInputFusion(const PipelinePlanImpl& plan)

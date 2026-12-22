@@ -88,3 +88,33 @@ Prior measurements cover [edges and filters](https://github.com/zihaomu/cvh/blob
 [bilateral weights](https://github.com/zihaomu/cvh/blob/0dabec7/doc/cvh-p8-g35.md),
 [aligned Gaussian storage](https://github.com/zihaomu/cvh/blob/0dabec7/doc/cvh-p8-g36.md)
 and [Sobel](https://github.com/zihaomu/cvh/blob/0dabec7/doc/cvh-p8-g44.md).
+
+## 5. Prepared model input
+
+Use one packed traversal for padding, layout, scalar fallback and vector
+tails. Keep the AVX2 gather, adjacent-pair and nearest paths, and the NEON
+nearest, fractional and exact reductions. Verify both coordinate indices
+and the horizontal weight before selecting exact reduction. Each 16-pixel
+tile reads 32 or 48 packed pixels from the row. The 3:1 center tap uses
+one constant index vector. No plan allocates per-tile descriptors.
+
+The 640×640 Linear coordinate tables occupy 15,360 bytes with 32-bit
+integers and floats, down from 29,760 in the [archived candidate](https://github.com/zihaomu/cvh/blob/0dabec7/doc/cvh-p8-g47.md).
+Check the byte counts alongside zero run-time allocations, forced dispatch,
+bitwise equality, layout, odd tails, wrong tap predicates and ROI coverage.
+The comparison CSV includes prepared bytes, candidate and actual kernel names.
+The first local ARM64 Release run passed 60 Pipeline tests, the zero-allocation
+smoke, the pinned OpenCV differential suite and the quick comparison.
+
+Review identified a float-to-int overflow for extreme finite letterbox
+padding. Clamp U8 pads during planning and retain the F32 range. The new
+regression covers both padding and exact fits. The direct copy probe also
+checks that the CPU route agrees with the reported execution kernel.
+
+Three interleaved M5 Release sessions exposed a PF5 nearest resize regression
+at `2fd5cf6`. Median hot p50 rose from 0.129 ms at `264ca38` to 0.144 ms.
+Pass the normalization record by value to keep output stores independent of
+the mean and standard deviation. This keeps the shared loop and the same
+NEON kernel. Check PF1–PF6 with both cache modes and one thread, 20 warmups,
+50 iterations and 15 repeats. See [PR #12](https://github.com/zihaomu/cvh/pull/12)
+for the retest and variability.
