@@ -221,6 +221,7 @@ Each step has its own commit and experiment record. The last row links to the hi
 - [G43 Linux 正态随机数的整数转换](cvh-p8-g43.md)
 - [G44 AVX2 一阶 Sobel 导数](cvh-p8-g44.md)
 - [G45 M5 三通道透视插值](cvh-p8-g45.md)
+- [G46 Pipeline 进程周期与指令计数](cvh-p8-g46.md)
 
 ## Project Reviews
 

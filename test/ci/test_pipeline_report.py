@@ -30,6 +30,9 @@ class PipelineReport(unittest.TestCase):
                     records = list(csv.DictReader(stream))
                 for row in records:
                     row["thread_cpu_samples_ms"] = ";".join(["0.1"] * int(row["repeats"]))
+                    row["process_cpu_samples_ms"] = row["thread_cpu_samples_ms"]
+                    row["process_cycles_per_frame"] = ";".join(["300000"] * int(row["repeats"]))
+                    row["process_instructions_per_frame"] = ";".join(["600000"] * int(row["repeats"]))
                 with (folder / name).open("w", newline="") as stream:
                     writer = csv.DictWriter(stream, fieldnames=list(records[0]))
                     writer.writeheader()
@@ -44,6 +47,7 @@ class PipelineReport(unittest.TestCase):
         subprocess.run(command, cwd=tmp.name, check=True)
         report = (Path(tmp.name) / "report.md").read_text(encoding="utf-8")
         self.assertEqual("Thread CPU time was recorded" in report, with_cpu_time)
+        self.assertEqual("Process counters covered" in report, with_cpu_time)
         return report.split("## Decision\n", 1)[1], Path(tmp.name) / "aggregate.csv"
 
     def test_fast_predicates_do_not_override_an_unstable_family(self):
@@ -77,6 +81,25 @@ class PipelineReport(unittest.TestCase):
             series = value if value == "0.1" else ";".join([value] * count)
             with self.subTest(value=value), self.assertRaisesRegex(ValueError, "thread_cpu_samples_ms"):
                 recompute(dict(row, thread_cpu_samples_ms=series))
+
+    def test_process_counters_must_be_complete_and_paired(self):
+        recompute = runpy.run_path(str(REPORT))["recompute_row_timing"]
+        with (M5 / "pipeline-1.csv").open(newline="") as stream:
+            row = next(csv.DictReader(stream))
+        count = int(row["repeats"])
+        cpu = [str(i + 1) for i in range(count)]
+        row["process_cpu_samples_ms"] = ";".join(cpu)
+        with self.assertRaisesRegex(ValueError, "incomplete process counters"):
+            recompute(row)
+        row["process_cycles_per_frame"] = ";".join(str(int(t) * 3000000) for t in cpu)
+        row["process_instructions_per_frame"] = ";".join(["6000000"] * count)
+        recompute(row)
+        self.assertEqual(row["_cycles_per_ns_cv"], 0)
+        self.assertEqual(row["_instructions_cv"], 0)
+        self.assertGreater(row["_cpi_cv"], 0.03)
+        for bad in ("0", "-1", "nan", "inf", "bad", "1;2"):
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "process_cycles_per_frame"):
+                recompute(dict(row, process_cycles_per_frame=";".join([bad] * count)))
 
 
 if __name__ == "__main__":

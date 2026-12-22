@@ -165,15 +165,29 @@ def recompute_row_timing(row: dict) -> None:
     row["_timing_cv"] = recomputed["cv"]
     # Older CSVs and clocks without sufficient resolution have no CPU series.
     # Keep this data separate from the wall-clock gate and confidence interval.
-    cpu_samples = row.get("thread_cpu_samples_ms")
-    if cpu_samples:
+    def read_series(field: str) -> List[float]:
         try:
-            cpu = [float(token) for token in cpu_samples.split(";")]
+            series = [float(token) for token in row[field].split(";")]
         except ValueError as error:
-            raise ValueError("non-numeric thread_cpu_samples_ms") from error
-        if len(cpu) != repeats or not all(math.isfinite(x) and x > 0 for x in cpu):
-            raise ValueError("thread_cpu_samples_ms requires one finite positive value per repeat")
+            raise ValueError(f"non-numeric {field}") from error
+        if len(series) != repeats or not all(math.isfinite(x) and x > 0 for x in series):
+            raise ValueError(f"{field} requires one finite positive value per repeat")
+        return series
+
+    if row.get("thread_cpu_samples_ms"):
+        cpu = read_series("thread_cpu_samples_ms")
         row["_thread_cpu_cv"] = statistics.pstdev(cpu) / statistics.mean(cpu)
+    counters = ("process_cpu_samples_ms", "process_cycles_per_frame", "process_instructions_per_frame")
+    if any(row.get(key) for key in counters):
+        if not all(row.get(key) for key in counters):
+            raise ValueError("incomplete process counters")
+        cpu, cycles, instructions = map(read_series, counters)
+        rate = [c / t / 1e6 for c, t in zip(cycles, cpu)]
+        cpi = [c / n for c, n in zip(cycles, instructions)]
+        for name, values in (("cycles_per_ns", rate), ("cpi", cpi), ("instructions", instructions)):
+            if not all(math.isfinite(x) and x > 0 for x in values):
+                raise ValueError(f"invalid process counter ratio {name}")
+            row[f"_{name}_cv"] = statistics.pstdev(values) / statistics.mean(values)
 
 
 def read_sessions(paths: Iterable[Path]) -> Tuple[Dict[RowKey, List[dict]], List[int]]:
@@ -965,6 +979,19 @@ def main() -> int:
                 f"Of {len(high)} with high elapsed-time CV, {steady_cpu} had thread CPU "
                 f"CV at or below {args.cv_limit:.0%}. Only elapsed time for fused Auto "
                 "and OpenCV determines each session's stability.\n"
+            )
+        counted = [row for row in unstable_rows if "_cycles_per_ns_cv" in row]
+        if counted:
+            def high_cv(key: str) -> int:
+                return sum(row[key] > args.cv_limit for row in counted)
+
+            output.write(
+                f"- Process counters covered {len(counted)} unstable rows. "
+                f"CV exceeded {args.cv_limit:.0%} for instructions per frame in "
+                f"{high_cv('_instructions_cv')} rows, cycles per instruction in "
+                f"{high_cv('_cpi_cv')} and cycles per CPU nanosecond in "
+                f"{high_cv('_cycles_per_ns_cv')}. Counts can overlap. These process-wide "
+                "measurements include helper threads and do not affect the stability decision.\n"
             )
         if metadata:
             source = metadata[0]

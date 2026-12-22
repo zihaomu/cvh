@@ -46,6 +46,13 @@
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
+#if defined(__APPLE__)
+#include <TargetConditionals.h>
+#if TARGET_OS_OSX
+#include <libproc.h>
+#include <sys/resource.h>
+#endif
+#endif
 #endif
 
 #ifndef CVH_PIPELINE_PROOF_MANIFEST
@@ -117,8 +124,35 @@ struct ImplementationResult
     ErrorMetrics validation{};
     std::vector<double> samples_ms;
     std::vector<double> thread_cpu_samples_ms;
+    std::vector<double> process_cpu_samples_ms;
+    std::vector<double> process_cycles_per_frame;
+    std::vector<double> process_instructions_per_frame;
     Summary summary{};
 };
+
+struct ProcessCounters
+{
+    std::uint64_t cpu_ns = 0;
+    std::uint64_t cycles = 0;
+    std::uint64_t instructions = 0;
+};
+
+// These process-wide counts include any helper threads. Do not substitute
+// them for thread CPU time or infer a core's clock rate from elapsed time.
+ProcessCounters processCounters()
+{
+#if defined(__APPLE__) && TARGET_OS_OSX && defined(RUSAGE_INFO_V4) && defined(CLOCK_PROCESS_CPUTIME_ID)
+    rusage_info_v4 usage{};
+    timespec cpu{};
+    if (proc_pid_rusage(getpid(), RUSAGE_INFO_V4, reinterpret_cast<rusage_info_t*>(&usage)) == 0 &&
+        clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &cpu) == 0)
+    {
+        return {static_cast<std::uint64_t>(cpu.tv_sec) * 1000000000 + cpu.tv_nsec,
+                usage.ri_cycles, usage.ri_instructions};
+    }
+#endif
+    return {};
+}
 
 // Read outside the wall-clock interval. The second clock is diagnostic
 // only and may be unavailable or too coarse for a short sample.
@@ -1069,7 +1103,8 @@ void writeCsvHeader(std::ostream& output)
         << "warmup,iters,repeats,threads,min_ms,p50_ms,p90_ms,p95_ms,max_ms,"
         << "cv,speedup_vs_staged,speedup_vs_opencv,checksum,validation,"
         << "max_abs_error,max_rel_error,different_values,first_difference,"
-        << "samples_ms,status,note,thread_cpu_samples_ms\n";
+        << "samples_ms,status,note,thread_cpu_samples_ms,process_cpu_samples_ms,"
+        << "process_cycles_per_frame,process_instructions_per_frame\n";
 }
 
 void writeCsvRow(std::ostream& output,
@@ -1160,6 +1195,14 @@ void writeCsvRow(std::ostream& output,
            << (spec.primary ? "primary_manifest_case" : "secondary_case") << ',';
     if (result.thread_cpu_samples_ms.size() == result.samples_ms.size())
         output << samplesString(result.thread_cpu_samples_ms);
+    if (result.process_cpu_samples_ms.size() == result.samples_ms.size())
+    {
+        output << ',' << samplesString(result.process_cpu_samples_ms)
+               << ',' << samplesString(result.process_cycles_per_frame)
+               << ',' << samplesString(result.process_instructions_per_frame);
+    }
+    else
+        output << ",,,";
     output << '\n';
 }
 
@@ -2020,6 +2063,7 @@ void executeCase(const Args& args,
         {
             select_dispatch(implementation);
             std::size_t last_frame = 0;
+            const auto process_begin = processCounters();
             const auto cpu_begin = threadCpuNs();
             const auto begin = std::chrono::steady_clock::now();
             for (int iteration = 0; iteration < args.iters; ++iteration)
@@ -2028,6 +2072,7 @@ void executeCase(const Args& args,
             }
             const auto end = std::chrono::steady_clock::now();
             const auto cpu_end = threadCpuNs();
+            const auto process_end = processCounters();
             // Consume the output outside the timed region so the optimizer
             // cannot treat the measured stores as dead.
             g_sink ^= checksumFloats(
@@ -2041,6 +2086,17 @@ void executeCase(const Args& args,
             if (cpu_begin >= 0 && cpu_end > cpu_begin)
                 result.thread_cpu_samples_ms.push_back(
                     static_cast<double>(cpu_end - cpu_begin) / (1000000.0 * args.iters));
+            if (process_begin.cpu_ns && process_begin.cycles && process_begin.instructions &&
+                process_end.cpu_ns > process_begin.cpu_ns && process_end.cycles > process_begin.cycles &&
+                process_end.instructions > process_begin.instructions)
+            {
+                result.process_cpu_samples_ms.push_back(
+                    (process_end.cpu_ns - process_begin.cpu_ns) / (1000000.0 * args.iters));
+                result.process_cycles_per_frame.push_back(
+                    static_cast<double>(process_end.cycles - process_begin.cycles) / args.iters);
+                result.process_instructions_per_frame.push_back(
+                    static_cast<double>(process_end.instructions - process_begin.instructions) / args.iters);
+            }
         }
     }
 
