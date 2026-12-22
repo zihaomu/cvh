@@ -217,6 +217,7 @@ Each step has its own commit and experiment record. The last row links to the hi
 - [G38 M5 上用 SME 计算单精度矩阵乘法](cvh-p8-g38.md)
 - [G39 分离 Pipeline 的线程时间与实际耗时](cvh-p8-g39.md)
 - [G40 双平台验收与计时诊断](cvh-p8-g40.md)
+- [G41 Linux 512 方阵预打包复测](cvh-p8-g41.md)
 - [G42 NEON 三通道转置](cvh-p8-g42.md)
 - [G43 Linux 正态随机数的整数转换](cvh-p8-g43.md)
 - [G44 AVX2 一阶 Sobel 导数](cvh-p8-g44.md)
