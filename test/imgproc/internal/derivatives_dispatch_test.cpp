@@ -254,14 +254,15 @@ TEST(DerivativesDispatchInternalTest,
                         derivative_x ? 0 : 1,
                         3, 1.0, 0.0,
                         border_type | BORDER_ISOLATED);
-                    // Direct NEON covers all six depth/channel pairs. The UI
-                    // derivative kernel only accepts U8C1 -> F32C1.
+                    // Direct NEON covers both depths. AVX2 covers F32 output.
                     const auto fallback = channels == 1 && output_depth == CV_32F
                         ? cvh::test::expected_fixed_width_dispatch_tag()
                         : cpu::DispatchTag::Scalar;
+                    const bool avx = output_depth == CV_32F && cpu::avx2_fma_runtime_available();
                     EXPECT_EQ(
                         cpu::last_dispatch_tag(),
-                        cpu::neon_runtime_available() ? cpu::DispatchTag::NEON : fallback)
+                        cpu::neon_runtime_available() ? cpu::DispatchTag::NEON :
+                        avx ? cpu::DispatchTag::AVX2 : fallback)
                         << "channels=" << channels << " depth=" << output_depth;
                     EXPECT_EQ(
                         std::memcmp(
@@ -335,6 +336,7 @@ TEST(DerivativesDispatchInternalTest,
         source, mode_output, CV_32F,
         1, 0, 3, 1.0, 0.0, BORDER_REPLICATE);
     EXPECT_NE(cpu::last_dispatch_tag(), cpu::DispatchTag::NEON);
+    EXPECT_NE(cpu::last_dispatch_tag(), cpu::DispatchTag::AVX2);
 
     cpu::set_dispatch_mode(cpu::DispatchMode::NeonOnly);
     cpu::reset_last_dispatch_tag();
@@ -346,4 +348,31 @@ TEST(DerivativesDispatchInternalTest,
         cpu::neon_runtime_available()
             ? cpu::DispatchTag::NEON
             : cpu::DispatchTag::Scalar);
+}
+
+TEST(DerivativesDispatchInternalTest, sobel_avx2_preserves_roi_edges_and_channel_tails)
+{
+    const cvh::test::DispatchModeGuard guard;
+    for (int channels : {1, 3, 4})
+        for (int width : {5, 6, 7, 8, 9, 17, 18, 19, 35, 67})
+        {
+            Mat parent({21, width + 7}, CV_MAKETYPE(CV_8U, channels));
+            fill_derivative_pattern(parent);
+            const Mat src = parent(Range(2, 19), Range(3, width + 3));
+            for (int border : {BORDER_REPLICATE, BORDER_REFLECT, BORDER_REFLECT_101})
+                for (int isolated : {0, static_cast<int>(BORDER_ISOLATED)})
+                    for (int dx : {0, 1})
+                    {
+                        Mat reference, output;
+                        cpu::set_dispatch_mode(cpu::DispatchMode::ScalarOnly);
+                        Sobel(src, reference, CV_32F, dx, 1 - dx, 3, 1, 0, border | isolated);
+                        cpu::set_dispatch_mode(cpu::DispatchMode::Avx2Only);
+                        cpu::reset_last_dispatch_tag();
+                        Sobel(src, output, CV_32F, dx, 1 - dx, 3, 1, 0, border | isolated);
+                        const bool avx = (width - 2) * channels >= 16 && cpu::avx2_fma_runtime_available();
+                        EXPECT_EQ(cpu::last_dispatch_tag(), avx ? cpu::DispatchTag::AVX2 : cpu::DispatchTag::Scalar);
+                        ASSERT_EQ(0, std::memcmp(reference.data, output.data,
+                                                 reference.total() * reference.elemSize()));
+                    }
+        }
 }

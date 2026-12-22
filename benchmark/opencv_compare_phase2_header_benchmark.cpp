@@ -323,7 +323,12 @@ std::vector<Phase2BenchmarkResult> run_phase2_benchmarks(
             spec.id == Phase2OpId::RanduF32C3 ||
             spec.id == Phase2OpId::RandnF32C3 ||
             spec.id == Phase2OpId::RanduU8C1Roi;
-        if (dispatch_tag == cvh::cpu::DispatchTag::OpenCVUI)
+        if (dispatch_tag == cvh::cpu::DispatchTag::AVX2)
+        {
+            result.dispatch_path = "avx2";
+            result.kernel_route = cvh::cpu::last_kernel_route();
+        }
+        else if (dispatch_tag == cvh::cpu::DispatchTag::OpenCVUI)
         {
             result.dispatch_path = "opencv_ui";
         }

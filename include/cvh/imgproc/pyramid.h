@@ -123,37 +123,38 @@ inline PyramidIndexTable make_upsample_indices(
     int output_cols,
     int border_type)
 {
+    // In the expanded grid, odd positions are inserted zeros. Only
+    // windows crossing an endpoint need the general border mapping.
+    const auto axis = [border_type](int input, int output) {
+        const int expanded = input * 2;
+        std::vector<int> indices(static_cast<size_t>(output) * 5u, -1);
+        const auto edge = [&](int x) {
+            for (int k = 0; k < 5; ++k)
+            {
+                const int pos = detail::border_interpolate(x + k - 2, expanded, border_type);
+                if ((pos & 1) == 0)
+                    indices[static_cast<size_t>(x) * 5u + k] = pos / 2;
+            }
+        };
+        int x = 0;
+        for (; x < std::min(2, output); ++x)
+            edge(x);
+        const int end = std::min(output, expanded - 2);
+        for (; x + 1 < end; x += 2)
+        {
+            const int center = x / 2;
+            int* pair = indices.data() + static_cast<size_t>(x) * 5u;
+            pair[0] = center - 1;
+            pair[2] = pair[6] = center;
+            pair[4] = pair[8] = center + 1;
+        }
+        for (; x < output; ++x)
+            edge(x);
+        return indices;
+    };
     PyramidIndexTable indices;
-    indices.x.assign(static_cast<size_t>(output_cols) * 5u, -1);
-    for (int x = 0; x < output_cols; ++x)
-    {
-        for (int kx = -2; kx <= 2; ++kx)
-        {
-            const int expanded_x = detail::border_interpolate(
-                x + kx, cols * 2, border_type);
-            if ((expanded_x & 1) == 0)
-            {
-                indices.x[static_cast<size_t>(x) * 5u +
-                          static_cast<size_t>(kx + 2)] =
-                    expanded_x / 2;
-            }
-        }
-    }
-    indices.y.assign(static_cast<size_t>(output_rows) * 5u, -1);
-    for (int y = 0; y < output_rows; ++y)
-    {
-        for (int ky = -2; ky <= 2; ++ky)
-        {
-            const int expanded_y = detail::border_interpolate(
-                y + ky, rows * 2, border_type);
-            if ((expanded_y & 1) == 0)
-            {
-                indices.y[static_cast<size_t>(y) * 5u +
-                          static_cast<size_t>(ky + 2)] =
-                    expanded_y / 2;
-            }
-        }
-    }
+    indices.x = axis(cols, output_cols);
+    indices.y = axis(rows, output_rows);
     return indices;
 }
 

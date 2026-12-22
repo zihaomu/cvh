@@ -69,3 +69,20 @@ observed route. See the archived [video measurements](https://github.com/zihaomu
 [packed decode and projection tests](https://github.com/zihaomu/cvh/blob/0dabec7/doc/cvh-p8-g29.md),
 [remap and color tables](https://github.com/zihaomu/cvh/blob/0dabec7/doc/cvh-p8-g35.md)
 and [NEON boundary measurements](https://github.com/zihaomu/cvh/blob/0dabec7/doc/cvh-p8-g45.md).
+
+## 4. Edges, filters and template matching
+
+Use bounded integer direction comparisons for Canny and visit weak edges
+during tracing. Share neighboring template products and vectorize the Sobel
+interior while keeping scalar borders. Reuse a three-row squared-box buffer
+and aligned Gaussian storage. Keep bilateral weights limited to the measured
+radius-two gray case. Share the upsample index builder between axes.
+
+The exact header inventory covers 231 Imgproc cases. Exercise overflow
+bounds, offsets, odd widths, forced dispatch and isolated views with
+`cvh_test_imgproc`. Retain the historical Gaussian case names for comparisons
+and document their actual 5×5 input in the report.
+Prior measurements cover [edges and filters](https://github.com/zihaomu/cvh/blob/0dabec7/doc/cvh-p8-g29.md),
+[bilateral weights](https://github.com/zihaomu/cvh/blob/0dabec7/doc/cvh-p8-g35.md),
+[aligned Gaussian storage](https://github.com/zihaomu/cvh/blob/0dabec7/doc/cvh-p8-g36.md)
+and [Sobel](https://github.com/zihaomu/cvh/blob/0dabec7/doc/cvh-p8-g44.md).
