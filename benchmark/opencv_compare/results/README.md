@@ -8,6 +8,18 @@ a short-call diagnostic.
 
 ## Current Snapshot
 
+[2026-12-22 P8 matrix and image operations](2026-12-22-p8-layout/README.md)
+compares e2cea97 with fd29f29. It covers AVX2 Gaussian row alignment,
+three-channel transposition, SME matrix multiplication on M5 and thread CPU
+time during Pipeline measurements. Both release timing gates remain open.
+
+| Host | Product Auto | Raw data | Configuration |
+| --- | --- | --- | --- |
+| Apple M5 | [English report](2026-12-22-p8-layout-apple-m5-opencv-upstream-performance.en.md) | [CSV](2026-12-22-p8-layout-apple-m5-opencv-upstream-performance.csv) | [Metadata](2026-12-22-p8-layout-apple-m5-opencv-upstream-performance.meta.json) |
+| Linux AMD EPYC 9V45 | [English report](2026-12-22-p8-layout-linux-x86-64-opencv-upstream-performance.en.md) | [CSV](2026-12-22-p8-layout-linux-x86-64-opencv-upstream-performance.csv) | [Metadata](2026-12-22-p8-layout-linux-x86-64-opencv-upstream-performance.meta.json) |
+
+## Previous pixel operations and PF6 measurements
+
 [2026-12-21 P8 pixel operations and PF6](2026-12-21-p8-pixel/README.md)
 compares 6d17148 with a2e1c7f. It covers JET color mapping, floating-point
 remap coordinates, bilateral weights, M5 matrix multiplication experiments

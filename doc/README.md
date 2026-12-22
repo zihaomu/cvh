@@ -6,6 +6,10 @@ binary dependency of the normal cvh package.
 
 ## Getting started and release
 
+- [P8 matrix and image operations](../benchmark/opencv_compare/results/2026-12-22-p8-layout/README.md)
+  compares fd29f29 with e2cea97 on Apple M5 and AMD EPYC 9V45.
+  The [G40 review](cvh-p8-g40.md) covers Linux filter controls, GEMM,
+  transpose performance and Pipeline stability.
 - [P8 pixel operations and PF6](../benchmark/opencv_compare/results/2026-12-21-p8-pixel/README.md)
   covers a2e1c7f on Apple M5 and AMD EPYC 9V45. The [G35 review](cvh-p8-g35.md)
   includes the performance gates, repeated controls and remaining bottlenecks.
@@ -207,10 +211,12 @@ Each step has its own commit and experiment record. The last row links to the hi
 - [G35 双平台验收与剩余瓶颈](cvh-p8-g35.md)
 
 ### P8 filtering, transpose, matrix multiplication and timing stability
+
 - [G36 固定高斯滤波 AVX2 中间行的对齐](cvh-p8-g36.md)
 - [G37 AVX2 三通道转置与连续写入](cvh-p8-g37.md)
 - [G38 M5 上用 SME 计算单精度矩阵乘法](cvh-p8-g38.md)
 - [G39 分离 Pipeline 的线程时间与实际耗时](cvh-p8-g39.md)
+- [G40 双平台验收与计时诊断](cvh-p8-g40.md)
 
 ## Project Reviews
 

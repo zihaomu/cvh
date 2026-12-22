@@ -14,15 +14,17 @@ affiliated with or endorsed by the OpenCV project.
 
 Repository: [github.com/zihaomu/cvh](https://github.com/zihaomu/cvh)
 
-> **Latest performance report:** [Apple M5 vs OpenCV, P8 pixel operations and PF6 · 2026-12-21](benchmark/opencv_compare/results/2026-12-21-p8-pixel-apple-m5-opencv-upstream-performance.en.md)
+> **Latest performance report:** [Apple M5 vs OpenCV, P8 matrix and image operations · 2026-12-22](benchmark/opencv_compare/results/2026-12-22-p8-layout-apple-m5-opencv-upstream-performance.en.md)
 >
-> [Linux x86-64 vs OpenCV](benchmark/opencv_compare/results/2026-12-21-p8-pixel-linux-x86-64-opencv-upstream-performance.en.md) · [Two-platform review](benchmark/opencv_compare/results/2026-12-21-p8-pixel/README.md) · [Result archive](benchmark/opencv_compare/results/README.md)
+> [Linux x86-64 vs OpenCV](benchmark/opencv_compare/results/2026-12-22-p8-layout-linux-x86-64-opencv-upstream-performance.en.md) · [Two-platform review](benchmark/opencv_compare/results/2026-12-22-p8-layout/README.md) · [Result archive](benchmark/opencv_compare/results/README.md)
 >
 > Across 369 supported single-threaded Auto cases, the geometric mean of
-> OpenCV time divided by cvh time was 0.9099 on Apple M5 and 0.8344 on
-> AMD EPYC 9V45. Compared with 6d17148, 1080p float-map remapping took
-> 30.6% less time on M5 and 60.3% less on Linux. Internal timing and
-> Pipeline stability checks remain open.
+> OpenCV time divided by cvh time was 0.9839 on Apple M5 and 0.8676 on AMD EPYC
+> 9V45. Compared with e2cea97, a 512×512 FP32 matrix product took 92.4% less
+> time on M5. On Linux, transposing 1080p three-channel U8 images took 74.3%
+> less time. Internal timing and Pipeline stability checks remain open.
+>
+> [Previous pixel operations and PF6 results](benchmark/opencv_compare/results/2026-12-21-p8-pixel/README.md)
 >
 > [Previous filter and input results](benchmark/opencv_compare/results/2026-12-21-p8-filters/README.md)
 >
