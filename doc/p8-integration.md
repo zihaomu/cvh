@@ -82,6 +82,8 @@ The exact header inventory covers 231 Imgproc cases. Exercise overflow
 bounds, offsets, odd widths, forced dispatch and isolated views with
 `cvh_test_imgproc`. Retain the historical Gaussian case names for comparisons
 and document their actual 5×5 input in the report.
+Review caught narrow horizontal UI tails and stale dispatch diagnostics.
+Check widths 12 and 15 and switch filter paths without resetting the probe.
 Prior measurements cover [edges and filters](https://github.com/zihaomu/cvh/blob/0dabec7/doc/cvh-p8-g29.md),
 [bilateral weights](https://github.com/zihaomu/cvh/blob/0dabec7/doc/cvh-p8-g35.md),
 [aligned Gaussian storage](https://github.com/zihaomu/cvh/blob/0dabec7/doc/cvh-p8-g36.md)

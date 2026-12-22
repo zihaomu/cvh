@@ -1734,6 +1734,8 @@ void append_shape_rows(const Args& args, const ShapeCase& shape, std::vector<Res
             dst,
             args);
         rows.push_back(make_row(args, shape, "SOBEL", "DX1_K3_U8C1_TO_F32", CV_32FC1, shape.rows, shape.cols, gray_bytes, result));
+        rows.back().dispatch_path = cvh::cpu::dispatch_tag_name(cvh::cpu::last_dispatch_tag());
+        rows.back().note = cvh::cpu::last_kernel_route();
     }
 
     {
@@ -1856,6 +1858,8 @@ void append_shape_rows(const Args& args, const ShapeCase& shape, std::vector<Res
             dst,
             args);
         rows.push_back(make_row(args, shape, "CANNY", "A3_L1_U8C1", CV_8UC1, shape.rows, shape.cols, gray_bytes, result));
+        rows.back().dispatch_path = cvh::cpu::dispatch_tag_name(cvh::cpu::last_dispatch_tag());
+        rows.back().note = cvh::detail::last_canny_algorithm_path();
     }
 
     {

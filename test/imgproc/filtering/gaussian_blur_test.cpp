@@ -99,6 +99,9 @@ TEST(GaussianBlurTest, fixed5_simd_matches_scalar_at_ring_boundaries_and_tails)
                             (view_cols - 4) * channels >= 32 && cpu::avx2_fma_runtime_available();
                         EXPECT_EQ(cpu::last_dispatch_tag() == cpu::DispatchTag::AVX2, expect_avx2)
                             << "channels=" << channels << " cols=" << cols << " flags=" << flags;
+                        if (mode == cpu::DispatchMode::OpenCVUIOnly && channels == 1 &&
+                            isolated && (cols == 12 || cols == 15))
+                            EXPECT_EQ(cpu::last_dispatch_tag(), cvh::test::expected_fixed_width_dispatch_tag());
                         for (int y = 0; y < 9; ++y)
                             EXPECT_EQ(std::memcmp(scalar.data + y * scalar.step(0),
                                                   actual.data + y * actual.step(0), cols * channels), 0);
@@ -106,4 +109,9 @@ TEST(GaussianBlurTest, fixed5_simd_matches_scalar_at_ring_boundaries_and_tails)
                 }
             }
         }
+    Mat input({9, 67}, CV_8UC1), output;
+    input.setTo(Scalar::all(7));
+    GaussianBlur(input, output, Size(5, 5), 0.);
+    GaussianBlur(input, output, Size(3, 3), 0.);
+    EXPECT_STREQ(cpu::last_kernel_route(), "unknown");
 }

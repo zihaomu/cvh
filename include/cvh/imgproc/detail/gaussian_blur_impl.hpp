@@ -328,7 +328,9 @@ inline bool try_gaussian5x5_fixed_u8(const Mat& src,
         }
     }
 
-    const bool ran_ui = use_ui && row_stride >= 16;
+    // The horizontal tail uses eight lanes even on a row too short
+    // for the sixteen-lane vertical pass.
+    const bool ran_ui = use_ui && (row_stride >= 16 || (cols - 4) * channels >= 8);
     cpu::set_last_dispatch_tag(use_avx2 ? cpu::DispatchTag::AVX2 :
                                ran_ui ? cpu::DispatchTag::OpenCVUI : cpu::DispatchTag::Scalar);
     cpu::set_last_kernel_route(use_avx2 ? "gauss5x5:ring=avx2;align=32;tail=scalar" :
@@ -1364,6 +1366,7 @@ inline const char* last_gaussianblur_dispatch_path()
 inline void gaussianBlur_fast_impl(const Mat& src, Mat& dst, Size ksize, double sigmaX, double sigmaY, int borderType)
 {
     using namespace gaussian_blur_fastpath;
+    cpu::set_last_kernel_route("unknown");
     cpu::set_last_dispatch_tag(cpu::DispatchTag::Scalar);
     set_last_gaussianblur_dispatch_path("fallback");
 

@@ -366,6 +366,7 @@ TEST(DerivativesDispatchInternalTest, sobel_avx2_preserves_roi_edges_and_channel
                         Mat reference, output;
                         cpu::set_dispatch_mode(cpu::DispatchMode::ScalarOnly);
                         Sobel(src, reference, CV_32F, dx, 1 - dx, 3, 1, 0, border | isolated);
+                        EXPECT_STREQ(cpu::last_kernel_route(), "unknown");
                         cpu::set_dispatch_mode(cpu::DispatchMode::Avx2Only);
                         cpu::reset_last_dispatch_tag();
                         Sobel(src, output, CV_32F, dx, 1 - dx, 3, 1, 0, border | isolated);

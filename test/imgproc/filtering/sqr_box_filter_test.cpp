@@ -103,4 +103,9 @@ TEST(SqrBoxFilterTest, centered_f64_ring_matches_wide_sum_with_roi_and_alias)
     for (int y = 0; y < 7; ++y)
         for (int x = 0; x < 17; ++x)
             EXPECT_EQ(overlapping_dst.at<double>(y, x), reference.at<double>(y, x));
+    Mat floating({7, 17}, CV_32FC1);
+    floating.setTo(Scalar::all(1));
+    sqrBoxFilter(floating, reference, CV_64F, Size(3, 3));
+    EXPECT_STREQ(cpu::last_kernel_route(), "squared_box_generic");
+    EXPECT_EQ(cpu::last_dispatch_tag(), cpu::DispatchTag::Scalar);
 }

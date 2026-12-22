@@ -323,6 +323,8 @@ inline void sqrBoxFilter(const Mat& src,
         CV_Error(Error::StsBadArg, "sqrBoxFilter unsupported ddepth");
     }
 
+    cpu::set_last_dispatch_tag(cpu::DispatchTag::Scalar);
+    cpu::set_last_kernel_route("squared_box_generic");
     const Mat source = src.data == dst.data ? src.clone() : src;
     if (sqr_box_detail::squared_box_u8_wide(
             source,
