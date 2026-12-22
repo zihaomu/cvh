@@ -626,6 +626,13 @@ void append_color_matrix_rows(const Args& args, const ShapeCase& shape, std::vec
     }
 }
 
+// Preserve the algorithm name while distinguishing actual AVX2 runs.
+const char* gaussian_benchmark_path()
+{
+    return cvh::cpu::last_dispatch_tag() == cvh::cpu::DispatchTag::AVX2
+        ? "gauss5x5_fixedpoint_avx2" : cvh::detail::last_gaussianblur_dispatch_path();
+}
+
 enum class MatrixFilterOp
 {
     Box,
@@ -683,7 +690,7 @@ void append_filter_matrix_case(const Args& args,
                 [&]() { cvh::GaussianBlur(src, dst, cvh::Size(5, 5), 0.0, 0.0, cvh::BORDER_REPLICATE); },
                 dst,
                 args);
-            dispatch_path = cvh::detail::last_gaussianblur_dispatch_path();
+            dispatch_path = gaussian_benchmark_path();
             break;
         case MatrixFilterOp::Filter2D:
             op_name = "FILTER2D";
@@ -905,7 +912,7 @@ void append_roi_rows(const Args& args, const ShapeCase& shape, std::vector<Resul
         args);
     auto gaussian_row = make_row(args, shape, "GAUSSIANBLUR", "5x5_U8C3_ROI", CV_8UC3, shape.rows, shape.cols, logical_bytes(u8c3), gaussian_result);
     gaussian_row.layout = "roi";
-    gaussian_row.dispatch_path = cvh::detail::last_gaussianblur_dispatch_path();
+    gaussian_row.dispatch_path = gaussian_benchmark_path();
     rows.push_back(gaussian_row);
 
     cvh::Mat filter_dst;
@@ -983,7 +990,7 @@ void append_recreate_rows(const Args& args, const ShapeCase& shape, std::vector<
             args);
         auto row = make_row(args, shape, "GAUSSIANBLUR", "5x5_U8C1_RECREATE", CV_8UC1, shape.rows, shape.cols, logical_bytes(gray), result);
         row.allocation_mode = "recreate";
-        row.dispatch_path = cvh::detail::last_gaussianblur_dispatch_path();
+        row.dispatch_path = gaussian_benchmark_path();
         rows.push_back(row);
     }
 
@@ -1100,7 +1107,7 @@ void append_shape_rows(const Args& args, const ShapeCase& shape, std::vector<Res
             dst,
             args);
         auto row = make_row(args, shape, "GAUSSIANBLUR", "5x5_U8C1", CV_8UC1, shape.rows, shape.cols, gray_bytes, result);
-        row.dispatch_path = cvh::detail::last_gaussianblur_dispatch_path();
+        row.dispatch_path = gaussian_benchmark_path();
         rows.push_back(row);
     }
 
@@ -1175,11 +1182,10 @@ void append_shape_rows(const Args& args, const ShapeCase& shape, std::vector<Res
             shape.cols,
             gray_bytes + logical_bytes(dst),
             result);
-        row.dispatch_path = "precomputed_lut";
+        row.dispatch_path = cvh::cpu::dispatch_tag_name(cvh::cpu::last_dispatch_tag());
         row.allocation_mode = "reuse";
-        row.note =
-            "component=public_reuse;border_indices=precomputed;"
-            "color_lut=f32";
+        row.note = std::string("component=public_reuse;border_indices=precomputed;color_lut=f32;algorithm=")
+                   + cvh::bilateral_filter_detail::last_bilateral_algorithm_path();
         rows.push_back(row);
     }
 
@@ -1728,6 +1734,8 @@ void append_shape_rows(const Args& args, const ShapeCase& shape, std::vector<Res
             dst,
             args);
         rows.push_back(make_row(args, shape, "SOBEL", "DX1_K3_U8C1_TO_F32", CV_32FC1, shape.rows, shape.cols, gray_bytes, result));
+        rows.back().dispatch_path = cvh::cpu::dispatch_tag_name(cvh::cpu::last_dispatch_tag());
+        rows.back().note = cvh::cpu::last_kernel_route();
     }
 
     {
@@ -1836,9 +1844,10 @@ void append_shape_rows(const Args& args, const ShapeCase& shape, std::vector<Res
             shape.cols,
             gray_bytes + logical_bytes(dst),
             result);
-        row.dispatch_path = "sliding_wide_sum";
-        row.note =
-            "square_u8;horizontal_vertical_rolling_sum;accumulator=s64";
+        row.dispatch_path = cvh::cpu::last_kernel_route();
+        row.note = row.dispatch_path == "squared_box_3x3_ring_s32"
+            ? "square_u8;rows=3;accumulator=s32"
+            : "square_u8;horizontal_vertical_rolling_sum;accumulator=s64";
         rows.push_back(std::move(row));
     }
 
@@ -1849,6 +1858,8 @@ void append_shape_rows(const Args& args, const ShapeCase& shape, std::vector<Res
             dst,
             args);
         rows.push_back(make_row(args, shape, "CANNY", "A3_L1_U8C1", CV_8UC1, shape.rows, shape.cols, gray_bytes, result));
+        rows.back().dispatch_path = cvh::cpu::dispatch_tag_name(cvh::cpu::last_dispatch_tag());
+        rows.back().note = cvh::detail::last_canny_algorithm_path();
     }
 
     {
@@ -2322,14 +2333,9 @@ void append_v01_histogram_template_rows(const Args& args,
             rows);
         const cvh::cpu::DispatchTag dispatch =
             cvh::cpu::last_dispatch_tag();
-        rows.back().dispatch_path =
-            dispatch == cvh::cpu::DispatchTag::OpenCVUI
-                ? "opencv_ui"
-                : "public_header_scalar";
-        rows.back().note =
-            dispatch == cvh::cpu::DispatchTag::OpenCVUI
-                ? "method-specialized correlation; squared-window integral"
-                : "typed scalar fallback; squared-window integral";
+        rows.back().dispatch_path = dispatch == cvh::cpu::DispatchTag::Scalar
+            ? "public_header_scalar" : cvh::cpu::dispatch_tag_name(dispatch);
+        rows.back().note = cvh::cpu::last_kernel_route();
     }
 }
 

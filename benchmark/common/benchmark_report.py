@@ -203,9 +203,13 @@ def compare_internal(args: argparse.Namespace) -> int:
             f"- Max slowdown gate: `{args.max_slowdown:.2%}`",
             f"- Geomean speedup: `{summary['geomean_speedup']:.4f}`",
             "",
-            "## Top Regressions",
-            "",
         ]
+        if args.suite == "imgproc":
+            lines.extend([
+                "GAUSSIANBLUR matrix cases with historical `3x3_*` keys run a 5×5 kernel.",
+                "",
+            ])
+        lines.extend(["## Top Regressions", ""])
         table_rows = [
             [
                 item["case"],

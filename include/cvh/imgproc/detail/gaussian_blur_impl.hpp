@@ -3,6 +3,7 @@
 
 #include "fastpath_common.hpp"
 #include "filter_ui.hpp"
+#include "../../core/detail/cpu_features.hpp"
 
 #include <array>
 #include <cstdint>
@@ -21,6 +22,64 @@ inline void set_last_gaussianblur_dispatch_path(const char* path)
 {
     g_last_gaussianblur_dispatch_path = path ? path : "fallback";
 }
+
+#if CVH_DETAIL_HAVE_AVX2_KERNEL
+// The horizontal result is at most 4080. Even after the vertical pass
+// and the rounding bias the largest unsigned sum is 65408.
+CVH_DETAIL_TARGET_AVX2 inline __m256i gaussian5_u16_avx2(
+    __m256i a, __m256i b, __m256i c, __m256i d, __m256i e)
+{
+    const auto inner = _mm256_add_epi16(_mm256_add_epi16(b, d), c);
+    return _mm256_add_epi16(_mm256_add_epi16(a, e),
+        _mm256_add_epi16(_mm256_slli_epi16(inner, 2), _mm256_slli_epi16(c, 1)));
+}
+
+CVH_DETAIL_TARGET_AVX2 inline __m256i gaussian_load_u8_avx2(const uchar* p)
+{
+    return _mm256_cvtepu8_epi16(_mm_loadu_si128(reinterpret_cast<const __m128i*>(p)));
+}
+
+CVH_DETAIL_TARGET_AVX2 inline int gaussian5_horizontal_avx2(
+    const uchar* input, std::uint16_t* output, int offset, int end, int channels)
+{
+    for (; offset <= end - 16; offset += 16)
+    {
+        const auto* p = input + offset;
+        const auto sum = gaussian5_u16_avx2(
+            gaussian_load_u8_avx2(p - 2 * channels), gaussian_load_u8_avx2(p - channels),
+            gaussian_load_u8_avx2(p), gaussian_load_u8_avx2(p + channels),
+            gaussian_load_u8_avx2(p + 2 * channels));
+        _mm256_storeu_si256(reinterpret_cast<__m256i*>(output + offset), sum);
+    }
+    return offset;
+}
+
+CVH_DETAIL_TARGET_AVX2 inline __m256i gaussian5_vertical_sum_avx2(
+    const std::array<const std::uint16_t*, 5>& rows, int x)
+{
+    const auto sum = gaussian5_u16_avx2(
+        _mm256_load_si256(reinterpret_cast<const __m256i*>(rows[0] + x)),
+        _mm256_load_si256(reinterpret_cast<const __m256i*>(rows[1] + x)),
+        _mm256_load_si256(reinterpret_cast<const __m256i*>(rows[2] + x)),
+        _mm256_load_si256(reinterpret_cast<const __m256i*>(rows[3] + x)),
+        _mm256_load_si256(reinterpret_cast<const __m256i*>(rows[4] + x)));
+    return _mm256_srli_epi16(_mm256_add_epi16(sum, _mm256_set1_epi16(128)), 8);
+}
+
+CVH_DETAIL_TARGET_AVX2 inline int gaussian5_vertical_avx2(
+    const std::array<const std::uint16_t*, 5>& rows, uchar* output, int end)
+{
+    int x = 0;
+    for (; x <= end - 32; x += 32)
+    {
+        const auto packed = _mm256_packus_epi16(
+            gaussian5_vertical_sum_avx2(rows, x), gaussian5_vertical_sum_avx2(rows, x + 16));
+        _mm256_storeu_si256(reinterpret_cast<__m256i*>(output + x),
+                            _mm256_permute4x64_epi64(packed, 0xd8));
+    }
+    return x;
+}
+#endif
 
 inline bool try_gaussian5x5_fixed_u8(const Mat& src,
                                      Mat& dst,
@@ -45,18 +104,21 @@ inline bool try_gaussian5x5_fixed_u8(const Mat& src,
     dst.create(src.shape(), src.type());
     const std::size_t dst_step = dst.step(0);
 
-    std::vector<std::uint16_t> row_ring(
-        static_cast<std::size_t>(row_stride) * 5u);
-    std::vector<std::uint16_t> zero_row;
-    if (border_type == BORDER_CONSTANT)
-    {
-        zero_row.resize(static_cast<std::size_t>(row_stride), 0u);
-    }
+    const auto mode = cpu::dispatch_mode();
+    const bool use_avx2 = row_stride - 4 * channels >= 32 &&
+        (mode == cpu::DispatchMode::Auto || mode == cpu::DispatchMode::Avx2Only) &&
+        cpu::avx2_fma_runtime_available();
+    // Every vertical AVX2 load starts at a multiple of 16 words. Align both
+    // the base and pitch, including the optional constant-border row.
+    const std::size_t mask = use_avx2 ? 15u : 0u;
+    const std::size_t pitch = (static_cast<std::size_t>(row_stride) + mask) & ~mask;
+    std::vector<std::uint16_t> storage(pitch * (border_type == BORDER_CONSTANT ? 6u : 5u) + mask);
+    auto* ring = use_avx2 ? lite_mat_detail::alignPtr(storage.data(), 32) : storage.data();
     std::array<int, 5> ring_keys;
     ring_keys.fill(std::numeric_limits<int>::min());
 #if CVH_DETAIL_HAVE_OPENCV_UI && CV_SIMD128 && \
     (CV_NEON || CV_SSE2 || CV_AVX2 || CV_AVX512_SKX)
-    const bool use_ui = cpu::opencv_ui_allowed();
+    const bool use_ui = !use_avx2 && cpu::opencv_ui_allowed();
 #else
     const bool use_ui = false;
 #endif
@@ -89,6 +151,10 @@ inline bool try_gaussian5x5_fixed_u8(const Mat& src,
 
         int offset = interior_begin * channels;
         const int byte_end = interior_end * channels;
+#if CVH_DETAIL_HAVE_AVX2_KERNEL
+        if (use_avx2)
+            offset = gaussian5_horizontal_avx2(input, output, offset, byte_end, channels);
+#endif
 #if CVH_DETAIL_HAVE_OPENCV_UI && CV_SIMD128 && \
     (CV_NEON || CV_SSE2 || CV_AVX2 || CV_AVX512_SKX)
         if (use_ui)
@@ -187,11 +253,7 @@ inline bool try_gaussian5x5_fixed_u8(const Mat& src,
                 }
             }
             CV_Assert(slot >= 0);
-            horizontal(
-                sy,
-                row_ring.data() +
-                    static_cast<std::size_t>(slot) *
-                        static_cast<std::size_t>(row_stride));
+            horizontal(sy, ring + static_cast<std::size_t>(slot) * pitch);
             ring_keys[static_cast<std::size_t>(slot)] = sy;
         }
 
@@ -201,8 +263,7 @@ inline bool try_gaussian5x5_fixed_u8(const Mat& src,
             const int sy = requested[static_cast<std::size_t>(k)];
             if (sy < 0)
             {
-                source_rows[static_cast<std::size_t>(k)] =
-                    zero_row.data();
+                source_rows[static_cast<std::size_t>(k)] = ring + 5 * pitch;
                 continue;
             }
             const auto it =
@@ -210,14 +271,16 @@ inline bool try_gaussian5x5_fixed_u8(const Mat& src,
             CV_Assert(it != ring_keys.end());
             const int slot = static_cast<int>(it - ring_keys.begin());
             source_rows[static_cast<std::size_t>(k)] =
-                row_ring.data() +
-                static_cast<std::size_t>(slot) *
-                    static_cast<std::size_t>(row_stride);
+                ring + static_cast<std::size_t>(slot) * pitch;
         }
 
         uchar* output =
             dst.data + static_cast<std::size_t>(y) * dst_step;
         int offset = 0;
+#if CVH_DETAIL_HAVE_AVX2_KERNEL
+        if (use_avx2)
+            offset = gaussian5_vertical_avx2(source_rows, output, row_stride);
+#endif
 #if CVH_DETAIL_HAVE_OPENCV_UI && CV_SIMD128 && \
     (CV_NEON || CV_SSE2 || CV_AVX2 || CV_AVX512_SKX)
         if (use_ui)
@@ -265,10 +328,13 @@ inline bool try_gaussian5x5_fixed_u8(const Mat& src,
         }
     }
 
-    cpu::set_last_dispatch_tag(
-        use_ui && row_stride >= 16
-            ? cpu::DispatchTag::OpenCVUI
-            : cpu::DispatchTag::Scalar);
+    // The horizontal tail uses eight lanes even on a row too short
+    // for the sixteen-lane vertical pass.
+    const bool ran_ui = use_ui && (row_stride >= 16 || (cols - 4) * channels >= 8);
+    cpu::set_last_dispatch_tag(use_avx2 ? cpu::DispatchTag::AVX2 :
+                               ran_ui ? cpu::DispatchTag::OpenCVUI : cpu::DispatchTag::Scalar);
+    cpu::set_last_kernel_route(use_avx2 ? "gauss5x5:ring=avx2;align=32;tail=scalar" :
+                               ran_ui ? "gauss5x5:ring=opencv_ui" : "gauss5x5:ring=scalar");
     return true;
 }
 
@@ -1300,6 +1366,7 @@ inline const char* last_gaussianblur_dispatch_path()
 inline void gaussianBlur_fast_impl(const Mat& src, Mat& dst, Size ksize, double sigmaX, double sigmaY, int borderType)
 {
     using namespace gaussian_blur_fastpath;
+    cpu::set_last_kernel_route("unknown");
     cpu::set_last_dispatch_tag(cpu::DispatchTag::Scalar);
     set_last_gaussianblur_dispatch_path("fallback");
 

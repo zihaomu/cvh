@@ -50,21 +50,17 @@ inline bool try_canny_from_derivatives_fastpath_s16(const Mat& dx,
     const std::size_t dy_step = dy.step(0);
     const float low_threshold = static_cast<float>(std::min(threshold1, threshold2));
     const float high_threshold = static_cast<float>(std::max(threshold1, threshold2));
-    const double tan_pi_8 = std::tan(CV_PI / 8.0);
-    const double tan_3pi_8 = std::tan(CV_PI * 3.0 / 8.0);
-
-    std::vector<float> magnitude_ring(
-        static_cast<std::size_t>(cols) * 3u,
-        0.0f);
-    std::vector<float> zero_magnitude(
-        static_cast<std::size_t>(cols),
-        0.0f);
+    // A zero halo lets the first and last columns use the same comparisons.
+    const std::size_t pitch = static_cast<std::size_t>(cols) + 2;
+    std::vector<float> magnitude_ring(pitch * 4u, 0.0f);
+    const auto magnitude = [&](int y) {
+        return magnitude_ring.data() + static_cast<std::size_t>(y % 3) * pitch + 1;
+    };
+    const float* zero_magnitude = magnitude_ring.data() + 3 * pitch + 1;
     const auto compute_magnitude_row = [&](int y) {
         const short* dx_row = reinterpret_cast<const short*>(dx.data + static_cast<std::size_t>(y) * dx_step);
         const short* dy_row = reinterpret_cast<const short*>(dy.data + static_cast<std::size_t>(y) * dy_step);
-        float* mag_row =
-            magnitude_ring.data() +
-            static_cast<std::size_t>(y % 3) * cols;
+        float* mag_row = magnitude(y);
         for (int x = 0; x < cols; ++x)
         {
             const int gx = dx_row[x];
@@ -82,128 +78,71 @@ inline bool try_canny_from_derivatives_fastpath_s16(const Mat& dx,
     };
     compute_magnitude_row(0);
 
-    const int map_cols = cols + 2;
-    std::vector<uchar> edge_state(
-        static_cast<std::size_t>(rows + 2) *
-            static_cast<std::size_t>(map_cols),
-        static_cast<uchar>(0));
+    std::vector<uchar> edge_state((static_cast<std::size_t>(rows) + 2) * pitch, 0);
     for (int y = 0; y < rows; ++y)
     {
         if (y + 1 < rows)
-        {
             compute_magnitude_row(y + 1);
-        }
-        const short* dx_row = reinterpret_cast<const short*>(dx.data + static_cast<std::size_t>(y) * dx_step);
-        const short* dy_row = reinterpret_cast<const short*>(dy.data + static_cast<std::size_t>(y) * dy_step);
-        const float* previous_magnitude =
-            y > 0
-                ? magnitude_ring.data() +
-                      static_cast<std::size_t>((y - 1) % 3) * cols
-                : zero_magnitude.data();
-        const float* current_magnitude =
-            magnitude_ring.data() +
-            static_cast<std::size_t>(y % 3) * cols;
-        const float* next_magnitude =
-            y + 1 < rows
-                ? magnitude_ring.data() +
-                      static_cast<std::size_t>((y + 1) % 3) * cols
-                : zero_magnitude.data();
-        uchar* state_row =
-            edge_state.data() +
-            static_cast<std::size_t>(y + 1) * map_cols + 1u;
+        const auto* dx_row = reinterpret_cast<const short*>(dx.data + static_cast<std::size_t>(y) * dx_step);
+        const auto* dy_row = reinterpret_cast<const short*>(dy.data + static_cast<std::size_t>(y) * dy_step);
+        const float* prev = y > 0 ? magnitude(y - 1) : zero_magnitude;
+        const float* curr = magnitude(y);
+        const float* next = y + 1 < rows ? magnitude(y + 1) : zero_magnitude;
+        uchar* state = edge_state.data() + (y + 1) * pitch + 1;
         for (int x = 0; x < cols; ++x)
         {
-            const float a = current_magnitude[x];
-            if (a <= low_threshold)
-            {
-                continue;
-            }
-
-            const int gx = dx_row[x];
-            const int gy = dy_row[x];
-            const int ax = std::abs(gx);
-            const int ay = std::abs(gy);
-            float b = 0.0f;
-            float c = 0.0f;
-            bool keep = false;
-            if (static_cast<double>(ay) < tan_pi_8 * ax)
-            {
-                b = x + 1 < cols ? current_magnitude[x + 1] : 0.0f;
-                c = x > 0 ? current_magnitude[x - 1] : 0.0f;
-                keep = a >= b && a > c;
-            }
-            else if (static_cast<double>(ay) > tan_3pi_8 * ax)
-            {
-                b = next_magnitude[x];
-                c = previous_magnitude[x];
-                keep = a >= b && a > c;
-            }
-            else if ((gx ^ gy) >= 0)
-            {
-                b = x + 1 < cols ? next_magnitude[x + 1] : 0.0f;
-                c = x > 0 ? previous_magnitude[x - 1] : 0.0f;
-                keep = a > b && a > c;
-            }
-            else
-            {
-                b = x + 1 < cols ? previous_magnitude[x + 1] : 0.0f;
-                c = x > 0 ? next_magnitude[x - 1] : 0.0f;
-                keep = a > b && a > c;
-            }
-            if (keep)
-            {
-                state_row[x] =
-                    a > high_threshold ? static_cast<uchar>(2)
-                                       : static_cast<uchar>(1);
-            }
+            const int gx = dx_row[x], gy = dy_row[x];
+            const int ax = std::abs(gx), ay = std::abs(gy);
+            // 13860/33461 is a convergent of tan(pi/8). Its error is
+            // below 1/33461^2, so all S16 slopes (denominator <= 32768)
+            // compare identically. The products fit signed 32-bit integers.
+            const int horizontal = ay * 33461 < ax * 13860;
+            const int vertical = ax * 33461 < ay * 13860;
+            const int same_sign = (gx ^ gy) >= 0;
+            const float a = curr[x];
+            const int along_x = (a > curr[x - 1]) & (a >= curr[x + 1]);
+            const int along_y = (a > prev[x]) & (a >= next[x]);
+            const int down = (a > prev[x - 1]) & (a > next[x + 1]);
+            const int up = (a > prev[x + 1]) & (a > next[x - 1]);
+            const int diagonal = (same_sign & down) | ((!same_sign) & up);
+            const int keep = (horizontal & along_x) | (vertical & along_y) |
+                             ((!(horizontal | vertical)) & diagonal);
+            state[x] = (keep & !(a <= low_threshold)) ? (a > high_threshold ? 255 : 1) : 0;
         }
     }
 
-    std::vector<uchar> edge_map(count, static_cast<uchar>(0));
-    const int neighbor_offsets[8] = {
-        1,
-        1 - map_cols,
-        -map_cols,
-        -1 - map_cols,
-        -1,
-        -1 + map_cols,
-        map_cols,
-        1 + map_cols,
-    };
-
-    std::vector<int> stack;
-    stack.reserve(count / 8u + 8u);
-
+    // Strong edges already have their final value. Only traverse a weak
+    // component when one of its pixels touches a strong edge.
+    const std::ptrdiff_t stride = static_cast<std::ptrdiff_t>(pitch);
+    const std::ptrdiff_t neighbors[] = {-stride - 1, -stride, -stride + 1, -1, 1,
+                                       stride - 1, stride, stride + 1};
+    std::vector<uchar*> stack;
+    stack.reserve(count / 128 + 8);
     for (int y = 0; y < rows; ++y)
     {
+        uchar* state = edge_state.data() + (y + 1) * pitch + 1;
         for (int x = 0; x < cols; ++x)
         {
-            const int seed_idx = y * cols + x;
-            const int seed_map_idx = (y + 1) * map_cols + x + 1;
-            if (edge_state[static_cast<std::size_t>(seed_map_idx)] != 2)
-            {
+            if (state[x] != 1)
                 continue;
-            }
-
-            edge_state[static_cast<std::size_t>(seed_map_idx)] = 0;
-            edge_map[static_cast<std::size_t>(seed_idx)] = 255;
-            stack.push_back(seed_map_idx);
-
+            uchar* seed = state + x;
+            int nearby = 0;
+            for (auto delta : neighbors)
+                nearby |= seed[delta];
+            if (nearby != 255)
+                continue;
+            *seed = 255;
+            stack.push_back(seed);
             while (!stack.empty())
             {
-                const int p = stack.back();
+                uchar* pixel = stack.back();
                 stack.pop_back();
-
-                for (int k = 0; k < 8; ++k)
+                for (auto delta : neighbors)
                 {
-                    const int neighbor = p + neighbor_offsets[k];
-                    if (edge_state[static_cast<std::size_t>(neighbor)] != 0)
+                    if (pixel[delta] == 1)
                     {
-                        edge_state[static_cast<std::size_t>(neighbor)] = 0;
-                        const int ny = neighbor / map_cols - 1;
-                        const int nx = neighbor % map_cols - 1;
-                        edge_map[static_cast<std::size_t>(ny * cols + nx)] = 255;
-                        stack.push_back(neighbor);
+                        pixel[delta] = 255;
+                        stack.push_back(pixel + delta);
                     }
                 }
             }
@@ -211,12 +150,12 @@ inline bool try_canny_from_derivatives_fastpath_s16(const Mat& dx,
     }
 
     edges.create(std::vector<int>{rows, cols}, CV_8UC1);
-    const std::size_t edge_step = edges.step(0);
     for (int y = 0; y < rows; ++y)
     {
-        std::memcpy(edges.data + static_cast<std::size_t>(y) * edge_step,
-                    edge_map.data() + static_cast<std::size_t>(y) * static_cast<std::size_t>(cols),
-                    static_cast<std::size_t>(cols));
+        const uchar* state = edge_state.data() + (y + 1) * pitch + 1;
+        uchar* out = edges.data + static_cast<std::size_t>(y) * edges.step(0);
+        for (int x = 0; x < cols; ++x)
+            out[x] = state[x] == 255 ? 255 : 0;
     }
 
     return true;

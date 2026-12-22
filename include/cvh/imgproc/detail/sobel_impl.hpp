@@ -11,6 +11,50 @@ namespace detail
 
 namespace sobel_fastpath
 {
+#if CVH_DETAIL_HAVE_AVX2_KERNEL
+CVH_DETAIL_TARGET_AVX2 inline __m256i sobel_load16(const uchar* p)
+{
+    return _mm256_cvtepu8_epi16(_mm_loadu_si128(reinterpret_cast<const __m128i*>(p)));
+}
+
+template<bool Horizontal>
+CVH_DETAIL_TARGET_AVX2 inline void sobel3_interior(
+    const uchar* top, const uchar* mid, const uchar* bottom,
+    float* out, int cols, int channels)
+{
+    // A byte offset of one pixel selects the same channel on either side.
+    // The final 16 lanes can overlap the preceding store, never either edge.
+    const std::size_t end = static_cast<std::size_t>(cols - 1) * channels;
+    for (std::size_t start = channels; start < end; start += 16)
+    {
+        const auto i = std::min(start, end - 16);
+        const auto left = i - channels;
+        const auto right = i + channels;
+        const auto tl = sobel_load16(top + left);
+        const auto tr = sobel_load16(top + right);
+        const auto bl = sobel_load16(bottom + left);
+        const auto br = sobel_load16(bottom + right);
+        __m256i outer, center;
+        if constexpr (Horizontal)
+        {
+            outer = _mm256_sub_epi16(_mm256_add_epi16(tr, br), _mm256_add_epi16(tl, bl));
+            center = _mm256_sub_epi16(sobel_load16(mid + right), sobel_load16(mid + left));
+        }
+        else
+        {
+            outer = _mm256_sub_epi16(_mm256_add_epi16(bl, br), _mm256_add_epi16(tl, tr));
+            center = _mm256_sub_epi16(sobel_load16(bottom + i), sobel_load16(top + i));
+        }
+        // The signed gradient is in [-1020, 1020], exactly representable in F32.
+        const auto g = _mm256_add_epi16(outer, _mm256_add_epi16(center, center));
+        const auto lo = _mm256_cvtepi16_epi32(_mm256_castsi256_si128(g));
+        const auto hi = _mm256_cvtepi16_epi32(_mm256_extracti128_si256(g, 1));
+        _mm256_storeu_ps(out + i, _mm256_cvtepi32_ps(lo));
+        _mm256_storeu_ps(out + i + 8, _mm256_cvtepi32_ps(hi));
+    }
+}
+#endif
+
 inline bool try_sobel_fastpath_u8(const Mat& src,
                            Mat& dst,
                            int ddepth,
@@ -74,7 +118,17 @@ inline bool try_sobel_fastpath_u8(const Mat& src,
         return false;
     }
 
-    if (ksize == 3 && out_depth == CV_32F && channels == 1 &&
+#if CVH_DETAIL_HAVE_AVX2_KERNEL
+    const auto mode = cpu::dispatch_mode();
+    const bool use_avx2 = ksize == 3 && out_depth == CV_32F && scale == 1.0 && delta == 0.0 &&
+        (channels == 1 || channels == 3 || channels == 4) && cols > 2 &&
+        static_cast<std::size_t>(cols - 2) * channels >= 16 &&
+        (mode == cpu::DispatchMode::Auto || mode == cpu::DispatchMode::Avx2Only) &&
+        cpu::avx2_fma_runtime_available();
+#else
+    constexpr bool use_avx2 = false;
+#endif
+    if (!use_avx2 && ksize == 3 && out_depth == CV_32F && channels == 1 &&
         !sample_window.use_parent_window)
     {
         const std::vector<int> kernel =
@@ -261,8 +315,7 @@ inline bool try_sobel_fastpath_u8(const Mat& src,
             const uchar* row1 = base_data + static_cast<std::size_t>(y_idx[1]) * src_step;
             const uchar* row2 = base_data + static_cast<std::size_t>(y_idx[2]) * src_step;
 
-            for (int x = 0; x < cols; ++x)
-            {
+            const auto scalar_pixel = [&](int x) {
                 const int* x_ofs = x_offsets.data() + static_cast<std::size_t>(x) * 3u;
                 const int sx0 = x_ofs[0];
                 const int sx1 = x_ofs[1];
@@ -292,8 +345,30 @@ inline bool try_sobel_fastpath_u8(const Mat& src,
 
                     dst_row[dx_base + c] = static_cast<float>(static_cast<double>(gv) * scale + delta);
                 }
+            };
+#if CVH_DETAIL_HAVE_AVX2_KERNEL
+            if (use_avx2)
+            {
+                const int offset = sample_window.col_offset * channels;
+                scalar_pixel(0);
+                if (dx == 1)
+                    sobel3_interior<true>(row0 + offset, row1 + offset, row2 + offset,
+                                          dst_row, cols, channels);
+                else
+                    sobel3_interior<false>(row0 + offset, row1 + offset, row2 + offset,
+                                           dst_row, cols, channels);
+                scalar_pixel(cols - 1);
+                return;
             }
+#endif
+            for (int x = 0; x < cols; ++x)
+                scalar_pixel(x);
         });
+        if (use_avx2)
+        {
+            cpu::set_last_dispatch_tag(cpu::DispatchTag::AVX2);
+            cpu::set_last_kernel_route("sobel3_u8:border=scalar;interior=avx2;store=f32;tail=avx2_overlap");
+        }
         return true;
     }
 
@@ -356,6 +431,7 @@ inline void sobel_fast_impl(const Mat& src,
                         double delta,
                         int borderType)
 {
+    cpu::set_last_kernel_route("unknown");
     cpu::set_last_dispatch_tag(cpu::DispatchTag::Scalar);
     if (ksize == 3 && derivative3_neon::try_single(
             src, dst, ddepth, dx, dy, 1, 2,
