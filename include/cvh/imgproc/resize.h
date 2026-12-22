@@ -2,12 +2,14 @@
 #define CVH_IMGPROC_RESIZE_H
 
 #include "../detail/config.h"
+#include "../detail/linear_resize_f32.hpp"
 #include "../core/detail/dispatch_control.h"
 #include "detail/common.h"
 #if CVH_DETAIL_HAVE_OPENCV_UI
 #include "../core/simd/opencv_ui.h"
 #endif
 
+#include <cstring>
 #include <type_traits>
 #include <vector>
 
@@ -116,8 +118,55 @@ inline void resize_linear_u8c1_downsample2_opencv_intrin_impl(const Mat& src, Ma
 }
 #endif
 
+inline void resize_linear_f32(const Mat& src, Mat& dst, double fx, double fy)
+{
+    const int channels = src.channels();
+    const int cols = dst.size[1];
+    const int rows = dst.size[0];
+    const LinearF32Axis horizontal(src.size[1], cols, fx);
+    const LinearF32Axis vertical(src.size[0], rows, fy);
+    std::vector<LinearF32Tap> columns(static_cast<size_t>(cols));
+    for (int x = 0; x < cols; ++x)
+        columns[x] = horizontal(x);
+
+    const size_t src_step = src.step(0);
+    const size_t dst_step = dst.step(0);
+    const auto load = [](const uchar* row, size_t index) {
+        float value;
+        std::memcpy(&value, row + index * sizeof(float), sizeof(float));
+        return value;
+    };
+    for (int y = 0; y < rows; ++y)
+    {
+        const LinearF32Tap v = vertical(y);
+        const uchar* top = src.data + v.first * src_step;
+        const uchar* bottom = src.data + v.second * src_step;
+        uchar* out = dst.data + y * dst_step;
+        const auto interpolate_row = [&](size_t cn) {
+            for (int x = 0; x < cols; ++x)
+            {
+                const LinearF32Tap h = columns[x];
+                for (size_t c = 0; c < cn; ++c)
+                {
+                    const size_t left = h.first * cn + c;
+                    const size_t right = h.second * cn + c;
+                    const float a = interpolateLinearF32(load(top, left), load(top, right), h.weight);
+                    const float b = interpolateLinearF32(load(bottom, left), load(bottom, right), h.weight);
+                    const float value = interpolateLinearF32(a, b, v.weight);
+                    std::memcpy(out + (x * cn + c) * sizeof(float), &value, sizeof(float));
+                }
+            }
+        };
+        if (channels == 1)
+            interpolate_row(1);
+        else
+            interpolate_row(static_cast<size_t>(channels));
+    }
+}
+
 template <typename T>
-inline void resize_fallback_impl_typed(const Mat& src, Mat& dst, int interpolation)
+inline void resize_fallback_impl_typed(const Mat& src, Mat& dst, int interpolation,
+                                       double fx = 0, double fy = 0)
 {
     const int src_rows = src.size[0];
     const int src_cols = src.size[1];
@@ -130,71 +179,68 @@ inline void resize_fallback_impl_typed(const Mat& src, Mat& dst, int interpolati
     const uchar* src_data = src.data;
     uchar* dst_data = dst.data;
 
-    if (interpolation == INTER_NEAREST_EXACT)
+    if (interpolation == INTER_NEAREST || interpolation == INTER_NEAREST_EXACT)
     {
-        const int64_t ifx = ((static_cast<int64_t>(src_cols) << 16) + dst_cols / 2) / dst_cols;
-        const int64_t ifx0 = ifx / 2 - (src_cols % 2);
-        const int64_t ify = ((static_cast<int64_t>(src_rows) << 16) + dst_rows / 2) / dst_rows;
-        const int64_t ify0 = ify / 2 - (src_rows % 2);
-
-        std::vector<int> x_ofs(static_cast<size_t>(dst_cols), 0);
+        // Build the column map once. Preserve the supplied ratio when implicit
+        // dimension rounding would change it, and keep Exact's fixed-point grid.
+        const auto axis = [interpolation](int input, int output, double scale) {
+            const int64_t step = ((static_cast<int64_t>(input) << 16) + output / 2) / output;
+            const int64_t offset = step / 2 - input % 2;
+            const double inverse = scale > 0 ? 1.0 / scale : 0.0;
+            return [=](int pos) {
+                if (interpolation == INTER_NEAREST_EXACT)
+                    return std::clamp(static_cast<int>((step * pos + offset) >> 16), 0, input - 1);
+                if (inverse > 0)
+                    return std::min(input - 1, static_cast<int>(pos * inverse));
+                return static_cast<int>(static_cast<int64_t>(pos) * input / output);
+            };
+        };
+        const auto source_x = axis(src_cols, dst_cols, fx);
+        const auto source_y = axis(src_rows, dst_rows, fy);
+        const size_t pixel_bytes = sizeof(T) * channels;
+        std::vector<size_t> offsets(static_cast<size_t>(dst_cols));
         for (int x = 0; x < dst_cols; ++x)
-        {
-            const int sx = static_cast<int>((ifx * x + ifx0) >> 16);
-            x_ofs[static_cast<size_t>(x)] = std::clamp(sx, 0, src_cols - 1);
-        }
+            offsets[x] = static_cast<size_t>(source_x(x)) * pixel_bytes;
 
+        // Constant copy sizes avoid a runtime channel loop per pixel. Byte
+        // copies also preserve NaN payloads and work with unaligned storage.
         for (int y = 0; y < dst_rows; ++y)
         {
-            const int sy = static_cast<int>((ify * y + ify0) >> 16);
-            const int clamped_sy = std::clamp(sy, 0, src_rows - 1);
-
-            const T* src_row = reinterpret_cast<const T*>(src_data + static_cast<size_t>(clamped_sy) * src_step);
-            T* dst_row = reinterpret_cast<T*>(dst_data + static_cast<size_t>(y) * dst_step);
-            for (int x = 0; x < dst_cols; ++x)
+            const uchar* in = src_data + static_cast<size_t>(source_y(y)) * src_step;
+            uchar* out = dst_data + static_cast<size_t>(y) * dst_step;
+            const auto copy_row = [&](size_t bytes) {
+                for (int x = 0; x < dst_cols; ++x)
+                    std::memcpy(out + x * bytes, in + offsets[x], bytes);
+            };
+            switch (channels)
             {
-                const int sx = x_ofs[static_cast<size_t>(x)];
-                const T* src_px = src_row + static_cast<size_t>(sx) * channels;
-                T* dst_px = dst_row + static_cast<size_t>(x) * channels;
-                for (int c = 0; c < channels; ++c)
-                {
-                    dst_px[c] = src_px[c];
-                }
+                case 1: copy_row(sizeof(T)); break;
+                case 2: copy_row(2 * sizeof(T)); break;
+                case 3: copy_row(3 * sizeof(T)); break;
+                case 4: copy_row(4 * sizeof(T)); break;
+                default: copy_row(pixel_bytes); break;
             }
         }
         return;
     }
 
-    if (interpolation == INTER_NEAREST)
+    if constexpr (std::is_same<T, float>::value)
     {
-        for (int y = 0; y < dst_rows; ++y)
-        {
-            const int sy = std::min(src_rows - 1, (y * src_rows) / dst_rows);
-            const T* src_row = reinterpret_cast<const T*>(src_data + static_cast<size_t>(sy) * src_step);
-            T* dst_row = reinterpret_cast<T*>(dst_data + static_cast<size_t>(y) * dst_step);
-            for (int x = 0; x < dst_cols; ++x)
-            {
-                const int sx = std::min(src_cols - 1, (x * src_cols) / dst_cols);
-                const T* src_px = src_row + static_cast<size_t>(sx) * channels;
-                T* dst_px = dst_row + static_cast<size_t>(x) * channels;
-                for (int c = 0; c < channels; ++c)
-                {
-                    dst_px[c] = src_px[c];
-                }
-            }
-        }
+        resize_linear_f32(src, dst, fx, fy);
         return;
     }
 
-    const float scale_x = static_cast<float>(src_cols) / static_cast<float>(dst_cols);
-    const float scale_y = static_cast<float>(src_rows) / static_cast<float>(dst_rows);
+    const float scale_x = fx > 0 ? static_cast<float>(1.0 / fx)
+                                 : static_cast<float>(src_cols) / dst_cols;
+    const float scale_y = fy > 0 ? static_cast<float>(1.0 / fy)
+                                 : static_cast<float>(src_rows) / dst_rows;
 
     for (int y = 0; y < dst_rows; ++y)
     {
         const float fy_src = (static_cast<float>(y) + 0.5f) * scale_y - 0.5f;
         const int y0 = std::clamp(static_cast<int>(std::floor(fy_src)), 0, src_rows - 1);
         const int y1 = std::min(y0 + 1, src_rows - 1);
-        const float wy = fy_src - static_cast<float>(y0);
+        const float wy = std::max(0.0f, fy_src - static_cast<float>(y0));
 
         const T* src_row0 = reinterpret_cast<const T*>(src_data + static_cast<size_t>(y0) * src_step);
         const T* src_row1 = reinterpret_cast<const T*>(src_data + static_cast<size_t>(y1) * src_step);
@@ -205,7 +251,7 @@ inline void resize_fallback_impl_typed(const Mat& src, Mat& dst, int interpolati
             const float fx_src = (static_cast<float>(x) + 0.5f) * scale_x - 0.5f;
             const int x0 = std::clamp(static_cast<int>(std::floor(fx_src)), 0, src_cols - 1);
             const int x1 = std::min(x0 + 1, src_cols - 1);
-            const float wx = fx_src - static_cast<float>(x0);
+            const float wx = std::max(0.0f, fx_src - static_cast<float>(x0));
 
             const T* p00 = src_row0 + static_cast<size_t>(x0) * channels;
             const T* p01 = src_row0 + static_cast<size_t>(x1) * channels;
@@ -231,6 +277,7 @@ inline void resize_fallback(const Mat& src, Mat& dst, Size dsize, double fx, dou
 
     const int src_rows = src.size[0];
     const int src_cols = src.size[1];
+    const bool implicit_size = dsize.width <= 0 || dsize.height <= 0;
     const int dst_cols = detail::resolve_resize_dim(src_cols, dsize.width, fx);
     const int dst_rows = detail::resolve_resize_dim(src_rows, dsize.height, fy);
     CV_Assert(dst_cols > 0 && dst_rows > 0 && "resize: invalid output size");
@@ -249,7 +296,7 @@ inline void resize_fallback(const Mat& src, Mat& dst, Size dsize, double fx, dou
     }
 
 #if CVH_DETAIL_HAVE_OPENCV_UI
-    if (cpu::opencv_ui_allowed() &&
+    if (!implicit_size && cpu::opencv_ui_allowed() &&
         resize_linear_u8c1_downsample2_opencv_intrin_supported(src, dst_rows, dst_cols, interpolation))
     {
         resize_linear_u8c1_downsample2_opencv_intrin_impl(src, dst);
@@ -262,11 +309,11 @@ inline void resize_fallback(const Mat& src, Mat& dst, Size dsize, double fx, dou
 
     if (src_depth == CV_8U)
     {
-        resize_fallback_impl_typed<uchar>(src, dst, interpolation);
+        resize_fallback_impl_typed<uchar>(src, dst, interpolation, implicit_size ? fx : 0, implicit_size ? fy : 0);
         return;
     }
 
-    resize_fallback_impl_typed<float>(src, dst, interpolation);
+    resize_fallback_impl_typed<float>(src, dst, interpolation, implicit_size ? fx : 0, implicit_size ? fy : 0);
 }
 
 }  // namespace detail

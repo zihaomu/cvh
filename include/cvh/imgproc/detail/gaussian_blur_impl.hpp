@@ -555,6 +555,7 @@ inline bool try_gaussian_blur_fastpath_u8(const Mat& src, Mat& dst, Size ksize, 
     const bool fixed5x5 =
         kx == 5 && ky == 5 && sigmaX <= 0.0 && sigmaY <= 0.0;
 
+    const bool fixed3x3 = kx == 3 && ky == 3 && sigmaX <= 0.0 && sigmaY <= 0.0;
     if (sigmaX <= 0.0)
     {
         sigmaX = default_gaussian_sigma_for_ksize(kx);
@@ -597,8 +598,10 @@ inline bool try_gaussian_blur_fastpath_u8(const Mat& src, Mat& dst, Size ksize, 
         return true;
     }
 
-    const std::vector<float> kernel_x = build_gaussian_kernel_1d(kx, sigmaX);
-    const std::vector<float> kernel_y = build_gaussian_kernel_1d(ky, sigmaY);
+    const std::vector<float> kernel_x = fixed3x3 ? std::vector<float>{0.25f, 0.5f, 0.25f}
+                                              : build_gaussian_kernel_1d(kx, sigmaX);
+    const std::vector<float> kernel_y = fixed3x3 ? std::vector<float>{0.25f, 0.5f, 0.25f}
+                                              : build_gaussian_kernel_1d(ky, sigmaY);
     const int rx = kx / 2;
     const int ry = ky / 2;
 
@@ -939,6 +942,7 @@ inline bool try_gaussian_blur_fastpath_f32(const Mat& src, Mat& dst, Size ksize,
     const bool fixed5x5 =
         kx == 5 && ky == 5 && sigmaX <= 0.0 && sigmaY <= 0.0;
 
+    const bool fixed3x3 = kx == 3 && ky == 3 && sigmaX <= 0.0 && sigmaY <= 0.0;
     if (sigmaX <= 0.0)
     {
         sigmaX = default_gaussian_sigma_for_ksize(kx);
@@ -981,8 +985,10 @@ inline bool try_gaussian_blur_fastpath_f32(const Mat& src, Mat& dst, Size ksize,
         return true;
     }
 
-    const std::vector<float> kernel_x = build_gaussian_kernel_1d(kx, sigmaX);
-    const std::vector<float> kernel_y = build_gaussian_kernel_1d(ky, sigmaY);
+    const std::vector<float> kernel_x = fixed3x3 ? std::vector<float>{0.25f, 0.5f, 0.25f}
+                                              : build_gaussian_kernel_1d(kx, sigmaX);
+    const std::vector<float> kernel_y = fixed3x3 ? std::vector<float>{0.25f, 0.5f, 0.25f}
+                                              : build_gaussian_kernel_1d(ky, sigmaY);
     const int rx = kx / 2;
     const int ry = ky / 2;
 

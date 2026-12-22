@@ -71,9 +71,9 @@ inline void cvtColorTwoPlane(const Mat& y,
             const int vv = nv21 ? first : second;
             const int d = uu - 128;
             const int e = vv - 128;
-            const int blue_chroma = 516 * d + 128;
-            const int green_chroma = -100 * d - 208 * e + 128;
-            const int red_chroma = 409 * e + 128;
+            const int blue_chroma = detail::yuv_limited::ub * d + detail::yuv_limited::bias;
+            const int green_chroma = detail::yuv_limited::ug * d + detail::yuv_limited::vg * e + detail::yuv_limited::bias;
+            const int red_chroma = detail::yuv_limited::vr * e + detail::yuv_limited::bias;
 
             const uchar* y_rows[2] = {y_row0, y_row1};
             uchar* output_rows[2] = {output0, output1};
@@ -86,13 +86,13 @@ inline void cvtColorTwoPlane(const Mat& y,
                         std::max(
                             static_cast<int>(y_rows[block_row][x]) - 16,
                             0);
-                    const int luminance = 298 * c;
+                    const int luminance = detail::yuv_limited::y * c;
                     const uchar blue = saturate_cast<uchar>(
-                        (luminance + blue_chroma) >> 8);
+                        (luminance + blue_chroma) >> detail::yuv_limited::shift);
                     const uchar green = saturate_cast<uchar>(
-                        (luminance + green_chroma) >> 8);
+                        (luminance + green_chroma) >> detail::yuv_limited::shift);
                     const uchar red = saturate_cast<uchar>(
-                        (luminance + red_chroma) >> 8);
+                        (luminance + red_chroma) >> detail::yuv_limited::shift);
                     uchar* pixel =
                         output_rows[block_row] +
                         static_cast<size_t>(x) * 3u;

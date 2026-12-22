@@ -279,32 +279,23 @@ inline void yuv_limited_to_bgr8(
     const int16x8_t ee = vsubq_s16(
         vreinterpretq_s16_u16(vmovl_u8(vv)), vdupq_n_s16(128));
 
-    auto finish = [](int32x4_t lo, int32x4_t hi) {
-        lo = vaddq_s32(lo, vdupq_n_s32(128));
-        hi = vaddq_s32(hi, vdupq_n_s32(128));
-        return vqmovun_s16(vcombine_s16(
-            vqshrn_n_s32(lo, 8), vqshrn_n_s32(hi, 8)));
+    auto convert = [](int16x4_t c, int16x4_t d, int16x4_t e,
+                      int16x4_t& b, int16x4_t& g, int16x4_t& r) {
+        const int32x4_t luma = vmulq_n_s32(vmovl_s16(c), yuv_limited::y);
+        const int32x4_t u = vmovl_s16(d), v = vmovl_s16(e);
+        const auto finish = [](int32x4_t value) {
+            return vmovn_s32(vrshrq_n_s32(value, yuv_limited::shift));
+        };
+        b = finish(vmlaq_n_s32(luma, u, yuv_limited::ub));
+        g = finish(vmlaq_n_s32(vmlaq_n_s32(luma, u, yuv_limited::ug), v, yuv_limited::vg));
+        r = finish(vmlaq_n_s32(luma, v, yuv_limited::vr));
     };
-
-    int32x4_t b_lo = vmull_n_s16(vget_low_s16(cc), 298);
-    int32x4_t b_hi = vmull_n_s16(vget_high_s16(cc), 298);
-    b_lo = vmlal_n_s16(b_lo, vget_low_s16(dd), 516);
-    b_hi = vmlal_n_s16(b_hi, vget_high_s16(dd), 516);
-    bb = finish(b_lo, b_hi);
-
-    int32x4_t g_lo = vmull_n_s16(vget_low_s16(cc), 298);
-    int32x4_t g_hi = vmull_n_s16(vget_high_s16(cc), 298);
-    g_lo = vmlsl_n_s16(g_lo, vget_low_s16(dd), 100);
-    g_hi = vmlsl_n_s16(g_hi, vget_high_s16(dd), 100);
-    g_lo = vmlsl_n_s16(g_lo, vget_low_s16(ee), 208);
-    g_hi = vmlsl_n_s16(g_hi, vget_high_s16(ee), 208);
-    gg = finish(g_lo, g_hi);
-
-    int32x4_t r_lo = vmull_n_s16(vget_low_s16(cc), 298);
-    int32x4_t r_hi = vmull_n_s16(vget_high_s16(cc), 298);
-    r_lo = vmlal_n_s16(r_lo, vget_low_s16(ee), 409);
-    r_hi = vmlal_n_s16(r_hi, vget_high_s16(ee), 409);
-    rr = finish(r_lo, r_hi);
+    int16x4_t b0, b1, g0, g1, r0, r1;
+    convert(vget_low_s16(cc), vget_low_s16(dd), vget_low_s16(ee), b0, g0, r0);
+    convert(vget_high_s16(cc), vget_high_s16(dd), vget_high_s16(ee), b1, g1, r1);
+    bb = vqmovun_s16(vcombine_s16(b0, b1));
+    gg = vqmovun_s16(vcombine_s16(g0, g1));
+    rr = vqmovun_s16(vcombine_s16(r0, r1));
 }
 
 inline void store_yuv_limited_16(

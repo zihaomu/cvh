@@ -194,6 +194,10 @@ bool validate_core_reduce_arg(CoreDepthId depth,
                               const void* actual_data,
                               std::size_t actual_bytes);
 
+bool validate_normalize_u8(int rows, int cols, int channels, void* src, std::size_t step,
+                           void* mask, std::size_t mask_step, int mode, double alpha, double beta,
+                           const void* actual, std::size_t bytes);
+
 bool validate_core_normalize_l2_f64(CoreDepthId depth,
                                     int rows,
                                     int cols,
@@ -383,6 +387,20 @@ bool validate_imgproc_geometry_sampling(
     const void* actual_data,
     std::size_t actual_bytes);
 
+enum class RoiFilter { Pad, Box, Gaussian, GaussianTie };
+enum class PaddedOp { Erode, Dilate, Gradient, TopHat, BlackHat, Nv12, Nv21 };
+bool validate_padded_image(PaddedOp op, const void* actual, std::size_t bytes);
+
+bool validate_roi_filter(RoiFilter op, int top, int left, int border,
+                         const void* actual, std::size_t bytes);
+
+bool validate_resize_f32(int rows, int cols, int channels, void* src, std::size_t step,
+                          int width, int height, double fx, double fy, int method,
+                          int out_rows, int out_cols, const void* actual, std::size_t bytes);
+
+bool validate_resize_scale(double fx, double fy, int method, int rows, int cols,
+                           const void* actual, std::size_t bytes);
+
 bool validate_imgproc_resize_linear_u8(int src_rows,
                                        int src_cols,
                                        int dst_rows,
@@ -419,6 +437,9 @@ bool validate_imgproc_sobel3_u8(int rows,
 
 bool validate_phase2_random_zero_stddev(const void* actual_data,
                                         std::size_t actual_bytes);
+
+bool validate_affine_f32_c3_to_c4(int rows, int cols, void* src, std::size_t step,
+                                  void* matrix, const void* actual, std::size_t bytes);
 
 bool validate_phase2_transform(const void* actual_data,
                                std::size_t actual_bytes);

@@ -243,8 +243,15 @@ public:
     size_t stepBuf[MAT_MAX_DIM] = {0};
     int matType;
 
-    struct MatExtrInfo;
-    std::shared_ptr<MatExtrInfo> extrInfo; // 保存backend的信息, TODO 暂时没用到
+    // A 2D view shares the original extent, including for caller-owned data.
+    // A byte stride alone cannot distinguish pixels from row padding.
+    struct MatExtrInfo
+    {
+        uchar* base;
+        int rows, cols;
+        size_t stride;
+    };
+    std::shared_ptr<MatExtrInfo> extrInfo;
 };
 
 ///////////////////////////////// Matrix Expressions //////////////

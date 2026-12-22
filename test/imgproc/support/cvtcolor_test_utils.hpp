@@ -519,15 +519,9 @@ inline uchar yuv420_limited_to_u8(int yy, int uu, int vv, int channel)
     const int d = uu - 128;
     const int e = vv - 128;
 
-    if (channel == 0)
-    {
-        return saturate_cast<uchar>((298 * c + 516 * d + 128) >> 8);
-    }
-    if (channel == 1)
-    {
-        return saturate_cast<uchar>((298 * c - 100 * d - 208 * e + 128) >> 8);
-    }
-    return saturate_cast<uchar>((298 * c + 409 * e + 128) >> 8);
+    const double chroma[] = {2116026.0 * d, -409993.0 * d - 852492.0 * e, 1673527.0 * e};
+    const double value = (1220542.0 * c + chroma[channel]) / 1048576.0;
+    return static_cast<uchar>(std::clamp(std::floor(value + 0.5), 0.0, 255.0));
 }
 
 Mat yuv420sp_to_color3_reference_u8(const Mat& src, bool nv21_layout, bool rgb_order)

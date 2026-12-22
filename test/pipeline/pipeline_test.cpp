@@ -229,7 +229,7 @@ std::vector<float> referenceYuvModelInput(
             : std::min(y0 + 1, source.descriptor.height - 1);
         const float weight_y = nearest
             ? 0.0f
-            : mapped_y - static_cast<float>(y0);
+            : std::max(mapped_y, 0.0f) - static_cast<float>(y0);
         for (int x = 0; x < target_width; ++x)
         {
             const float mapped_x =
@@ -248,7 +248,7 @@ std::vector<float> referenceYuvModelInput(
                 : std::min(x0 + 1, source.descriptor.width - 1);
             const float weight_x = nearest
                 ? 0.0f
-                : mapped_x - static_cast<float>(x0);
+                : std::max(mapped_x, 0.0f) - static_cast<float>(x0);
             const std::array<uchar, 3> pixel00 =
                 referenceYuvToRgb(source, x0, y0);
             const std::array<uchar, 3> pixel01 = nearest
@@ -2646,6 +2646,25 @@ TEST(PipelineValidationTest, one_shot_rejects_same_mat_without_mutating_input)
     EXPECT_EQ(input.size[1], original_cols);
 }
 
+TEST(PipelinePropertyTest, normalize_then_linear_resize_matches_f32_image_sampling)
+{
+    cvh::Mat input({13, 640}, CV_8UC3);
+    for (std::size_t i = 0; i < input.total() * 3; ++i)
+        input.data[i] = static_cast<uchar>((i * 37 + 9) & 255u);
+    cvh::Mat normalized;
+    cvh::pipe(input, normalized).normalize({10.f}, {1.25f}).run();
+    for (int width : {1, 480, 829})
+    {
+        cvh::Mat expected, actual;
+        cvh::resize(normalized, expected, cvh::Size(width, 19), 0., 0., cvh::INTER_LINEAR);
+        cvh::pipe(input, actual)
+            .normalize({10.f}, {1.25f})
+            .resize(width, 19, cvh::Interpolation::Linear)
+            .run();
+        expectSameFloatMat(actual, expected);
+    }
+}
+
 TEST(PipelinePropertyTest, deterministic_legal_chains_match_sequential_reference)
 {
     std::mt19937 random(0xC0FFEEu);
@@ -2913,4 +2932,17 @@ TEST(PipelineBorrowedViewTest, immutable_plan_runs_concurrently_with_separate_wo
     {
         EXPECT_FLOAT_EQ(first_output[index], second_output[index]);
     }
+}
+
+TEST(PipelineResizeTest, linear_replicates_top_left_edges)
+{
+    cvh::Mat src({2, 2}, CV_8UC1), dst;
+    src = 180;
+    src.data[0] = 100;
+    cvh::pipe(src, dst).resize(4, 4).run();
+    const uchar expected[] = {100,120,160,180, 120,135,165,180,
+                              160,165,175,180, 180,180,180,180};
+    ASSERT_EQ(dst.total(), sizeof(expected));
+    for (std::size_t i = 0; i < sizeof(expected); ++i)
+        EXPECT_EQ(dst.data[i], expected[i]) << i;
 }

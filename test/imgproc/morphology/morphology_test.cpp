@@ -1,6 +1,7 @@
 #include "test/imgproc/support/morphology_derivatives_test_utils.hpp"
 #include "test/support/dispatch_mode_guard.hpp"
 
+#include <algorithm>
 #include <string>
 
 TEST(MorphologyTest, erode_dilate_u8_c1_matches_reference)
@@ -122,6 +123,45 @@ TEST(MorphologyTest, rect3x3_c3_c4_odd_roi_matches_in_forced_scalar_and_ui)
                 EXPECT_EQ(max_abs_diff_u8(scalar_actual, expected), 0);
                 EXPECT_EQ(max_abs_diff_u8(ui_actual, expected), 0);
             }
+        }
+    }
+}
+
+TEST(MorphologyTest, gradient_and_hats_respect_padded_input_and_output)
+{
+    for (int channels : {1, 3, 4})
+    for (int width : {1, 17, 35})
+    for (int operation : {MORPH_GRADIENT, MORPH_TOPHAT, MORPH_BLACKHAT})
+    for (auto mode : {cpu::DispatchMode::Auto, cpu::DispatchMode::OpenCVUIOnly,
+                      cpu::DispatchMode::ScalarOnly})
+    {
+        cvh::test::DispatchModeGuard guard(mode);
+        SCOPED_TRACE(::testing::Message() << channels << " channels, width " << width
+                     << ", op " << operation << ", mode " << int(mode));
+        const int type = CV_MAKETYPE(CV_8U, channels);
+        Mat storage({7, width + 5}, type);
+        fill_u8_pattern(storage);
+        Mat src = storage.colRange(1, width + 1);
+        Mat reference;
+        const int border = BORDER_REPLICATE | BORDER_ISOLATED;
+        morphologyEx(src.clone(), reference, operation, Mat(), Point(-1, -1), 1, border);
+        Mat padded({7, width + 7}, type);
+        padded.setTo(Scalar::all(173));
+        Mat dst = padded.colRange(2, width + 2);
+        Mat in_place = src.clone();
+        morphologyEx(in_place, in_place, operation, Mat(), Point(-1, -1), 1, border);
+        EXPECT_EQ(max_abs_diff_u8(in_place, reference), 0);
+        const uchar* start = dst.data;
+        morphologyEx(src, dst, operation, Mat(), Point(-1, -1), 1, border);
+        ASSERT_EQ(dst.data, start);
+        for (int y = 0; y < 7; ++y)
+        {
+            const uchar* row = padded.data + y * padded.step(0);
+            const uchar* expected = reference.data + y * reference.step(0);
+            ASSERT_TRUE(std::equal(expected, expected + width * channels, row + 2 * channels));
+            for (int x = 0; x < (width + 7) * channels; ++x)
+                if (x < 2 * channels || x >= (width + 2) * channels)
+                    ASSERT_EQ(row[x], 173);
         }
     }
 }

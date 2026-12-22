@@ -48,6 +48,10 @@ TEST(CopyMakeBorderTest, roi_non_contiguous_matches_reference)
 
     Mat actual;
     copyMakeBorder(roi, actual, 1, 2, 2, 1, BORDER_REFLECT, Scalar::all(0.0));
+    const Mat expanded = full(Range(1, 9), Range(0, 11));
+    const Mat parent_expected = copy_make_border_reference<uchar>(expanded, 0, 1, 1, 0, BORDER_REFLECT, Scalar::all(0.0));
+    EXPECT_EQ(max_abs_diff_u8(actual, parent_expected), 0);
+    copyMakeBorder(roi, actual, 1, 2, 2, 1, BORDER_REFLECT | BORDER_ISOLATED);
     const Mat expected = copy_make_border_reference<uchar>(roi, 1, 2, 2, 1, BORDER_REFLECT, Scalar::all(0.0));
     EXPECT_EQ(max_abs_diff_u8(actual, expected), 0);
 }
@@ -79,4 +83,30 @@ TEST(CopyMakeBorderTest, throws_on_invalid_arguments)
     src_u8.setTo(Scalar::all(7.0));
     EXPECT_THROW(copyMakeBorder(src_u8, dst, -1, 0, 0, 0, BORDER_CONSTANT), Exception);
     EXPECT_THROW(copyMakeBorder(src_u8, dst, 1, 1, 1, 1, BORDER_TRANSPARENT), Exception);
+}
+
+TEST(CopyMakeBorderTest, nested_external_view_keeps_parent_extent_and_stride)
+{
+    uchar storage[35] = {};
+    Mat parent({5, 7}, CV_8UC1, storage);
+    for (int i = 0; i < 35; ++i)
+        storage[i] = static_cast<uchar>(i);
+    Mat roi;
+    roi = parent(Range(0, 4), Range(1, 6))(Range(1, 4), Range(1, 4));
+    Mat padded;
+    copyMakeBorder(roi, padded, 1, 1, 1, 1, BORDER_CONSTANT);
+    for (int y = 0; y < 5; ++y)
+        for (int x = 0; x < 5; ++x)
+            EXPECT_EQ(padded.at<uchar>(y, x), y * 7 + x + 1);
+    copyMakeBorder(roi, padded, 1, 1, 1, 1, BORDER_CONSTANT | BORDER_ISOLATED);
+    EXPECT_EQ(padded.at<uchar>(0, 0), 0);
+    EXPECT_EQ(padded.at<uchar>(1, 1), 9);
+    const Mat detached = roi.clone();
+    copyMakeBorder(detached, padded, 1, 1, 1, 1, BORDER_REPLICATE);
+    EXPECT_EQ(padded.at<uchar>(0, 0), 9);
+    GaussianBlur(roi, roi, Size(3, 3), 0);
+    EXPECT_EQ(roi.at<uchar>(0, 0), 9);
+    EXPECT_EQ(storage[9], 9);
+    boxFilter(roi, roi, -1, Size(3, 3));
+    EXPECT_EQ(roi.at<uchar>(2, 2), 25);
 }

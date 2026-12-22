@@ -1,6 +1,7 @@
 #ifndef CVH_CORE_DETAIL_GEMM_AVX2_HPP
 #define CVH_CORE_DETAIL_GEMM_AVX2_HPP
 
+#include "gemm_reduction.hpp"
 #include "cvh/core/detail/isa_intrinsics.hpp"
 
 #include <cstddef>
@@ -12,12 +13,12 @@ namespace gemm_avx2 {
 #if CVH_DETAIL_HAVE_AVX2_KERNEL
 
 template <int Rows>
-CVH_DETAIL_TARGET_AVX2_FMA inline void kernel_nn_block_f32(
+CVH_DETAIL_TARGET_AVX2_FMA inline void kernel_nn_panel_f32(
     const float* a,
     const float* b,
     float* c,
     int n,
-    int k)
+    int k, int begin, int end)
 {
     constexpr int nr = 16;
     int col = 0;
@@ -30,7 +31,7 @@ CVH_DETAIL_TARGET_AVX2_FMA inline void kernel_nn_block_f32(
             sums[row][1] = _mm256_setzero_ps();
         }
 
-        for (int inner = 0; inner < k; ++inner)
+        for (int inner = begin; inner < end; ++inner)
         {
             const float* b_row =
                 b + static_cast<std::size_t>(inner) *
@@ -57,6 +58,11 @@ CVH_DETAIL_TARGET_AVX2_FMA inline void kernel_nn_block_f32(
                 c + static_cast<std::size_t>(row) *
                         static_cast<std::size_t>(n) +
                 static_cast<std::size_t>(col);
+            if (begin)
+            {
+                sums[row][0] = _mm256_add_ps(sums[row][0], _mm256_loadu_ps(c_row));
+                sums[row][1] = _mm256_add_ps(sums[row][1], _mm256_loadu_ps(c_row + 8));
+            }
             _mm256_storeu_ps(c_row, sums[row][0]);
             _mm256_storeu_ps(c_row + 8, sums[row][1]);
         }
@@ -69,7 +75,7 @@ CVH_DETAIL_TARGET_AVX2_FMA inline void kernel_nn_block_f32(
         {
             sums[row] = _mm256_setzero_ps();
         }
-        for (int inner = 0; inner < k; ++inner)
+        for (int inner = begin; inner < end; ++inner)
         {
             const __m256 bv = _mm256_loadu_ps(
                 b + static_cast<std::size_t>(inner) *
@@ -86,18 +92,17 @@ CVH_DETAIL_TARGET_AVX2_FMA inline void kernel_nn_block_f32(
         }
         for (int row = 0; row < Rows; ++row)
         {
-            _mm256_storeu_ps(
-                c + static_cast<std::size_t>(row) *
-                        static_cast<std::size_t>(n) +
-                    static_cast<std::size_t>(col),
-                sums[row]);
+            float* out = c + static_cast<std::size_t>(row) * n + col;
+            if (begin)
+                sums[row] = _mm256_add_ps(sums[row], _mm256_loadu_ps(out));
+            _mm256_storeu_ps(out, sums[row]);
         }
     }
 
     for (; col < n; ++col)
     {
         float sums[Rows] = {};
-        for (int inner = 0; inner < k; ++inner)
+        for (int inner = begin; inner < end; ++inner)
         {
             const float bv =
                 b[static_cast<std::size_t>(inner) *
@@ -114,11 +119,27 @@ CVH_DETAIL_TARGET_AVX2_FMA inline void kernel_nn_block_f32(
         }
         for (int row = 0; row < Rows; ++row)
         {
-            c[static_cast<std::size_t>(row) *
-                  static_cast<std::size_t>(n) +
-              static_cast<std::size_t>(col)] = sums[row];
+            float& out = c[static_cast<std::size_t>(row) * n + col];
+            out = begin ? out + sums[row] : sums[row];
         }
     }
+}
+
+template <int Rows>
+CVH_DETAIL_TARGET_AVX2_FMA inline void kernel_nn_block_f32(
+    const float* a,
+    const float* b,
+    float* c,
+    int n,
+    int k)
+{
+    int begin = 0;
+    do
+    {
+        const int end = gemm_nn_panel_end(k, begin);
+        kernel_nn_panel_f32<Rows>(a, b, c, n, k, begin, end);
+        begin = end;
+    } while (begin < k);
 }
 
 CVH_DETAIL_TARGET_AVX2_FMA inline bool kernel_nn_f32(

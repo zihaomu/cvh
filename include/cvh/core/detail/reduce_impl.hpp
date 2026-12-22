@@ -355,6 +355,63 @@ inline void prepare_normalize_dst(const Mat& src,
     }
 }
 
+// OpenCV converts U8 using float coefficients and nearest-even rounding.
+// For larger inputs each of the 256 possible results is computed just once.
+inline bool apply_normalize_u8(const Mat& src, Mat& dst, const Mat& mask,
+                               double scale, double shift)
+{
+    const float a = static_cast<float>(scale);
+    const float b = static_cast<float>(shift);
+    const auto convert = [a, b](int x) -> uchar {
+        const float value = x * a + b;
+        if (!(value > 0.f))
+            return 0;
+#if defined(__x86_64__) || defined(_M_X64) || defined(__i386__) || defined(_M_IX86)
+        // The reference's x86 float-to-int conversion returns INT_MIN on overflow.
+        if (value >= static_cast<float>(std::numeric_limits<int>::max()))
+            return 0;
+#endif
+        return value >= 255.f ? 255 : static_cast<uchar>(std::nearbyint(value));
+    };
+    const size_t channels = static_cast<size_t>(src.channels());
+    const size_t count = src.total() * channels;
+    constexpr int levels = 256;
+    const bool use_table = count >= levels;
+    uchar table[levels];
+    if (use_table)
+        for (int x = 0; x < levels; ++x)
+            table[x] = convert(x);
+
+    const size_t rows = src.dims > 1 ? static_cast<size_t>(src.size[0]) : 1;
+    const size_t width = count / rows;
+    for (size_t y = 0; y < rows; ++y)
+    {
+        const uchar* in = src.data + y * src.step(0);
+        uchar* out = dst.data + y * dst.step(0);
+        if (mask.empty())
+        {
+            if (use_table)
+                for (size_t x = 0; x < width; ++x)
+                    out[x] = table[in[x]];
+            else
+                for (size_t x = 0; x < width; ++x)
+                    out[x] = convert(in[x]);
+        }
+        else
+        {
+            const uchar* selected = mask.data + y * mask.step(0);
+            for (size_t i = 0, x = 0; x < width; ++i, x += channels)
+            {
+                if (!selected[i])
+                    continue;
+                for (size_t c = 0; c < channels; ++c)
+                    out[x + c] = use_table ? table[in[x + c]] : convert(in[x + c]);
+            }
+        }
+    }
+    return use_table;
+}
+
 inline void apply_normalize(const Mat& src,
                             Mat& dst,
                             const Mat& mask,
@@ -1205,6 +1262,7 @@ inline void normalize(const Mat& src,
     bool used_ui = false;
     bool used_neon = false;
     bool used_neon_apply = false;
+    const bool u8_output = src.depth() == CV_8U && dst.depth() == CV_8U;
     if (normType == NORM_MINMAX)
     {
         reduce_detail::Extrema extrema;
@@ -1229,6 +1287,8 @@ inline void normalize(const Mat& src,
                         : cpu::DispatchTag::Scalar);
             return;
         }
+        if (u8_output && alpha > beta)
+            std::swap(alpha, beta);
         if (extrema.max_value != extrema.min_value)
         {
             scale = (beta - alpha) / (extrema.max_value - extrema.min_value);
@@ -1247,6 +1307,15 @@ inline void normalize(const Mat& src,
     else
     {
         CV_Error_(Error::StsBadArg, ("normalize unsupported normType=%d", normType));
+    }
+    if (u8_output)
+    {
+        const bool table = reduce_detail::apply_normalize_u8(src, dst, mask, scale, shift);
+        cpu::set_last_dispatch_tag(used_ui ? cpu::DispatchTag::OpenCVUI : cpu::DispatchTag::Scalar);
+        cpu::set_last_kernel_route(used_ui
+            ? (table ? "normalize:reduce=opencv_ui;apply=u8_lut" : "normalize:reduce=opencv_ui;apply=u8_scalar")
+            : (table ? "normalize:reduce=scalar;apply=u8_lut" : "normalize:reduce=scalar;apply=u8_scalar"));
+        return;
     }
     if (used_neon && mask.empty() &&
         detail::reduction_neon::apply_normalize_f32c1(

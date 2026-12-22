@@ -4,6 +4,7 @@
 #include "cvh/core/mat.h"
 #include "cvh/core/basic_op.h"
 #include "cvh/core/detail/gemm_isa.hpp"
+#include "cvh/core/detail/gemm_reduction.hpp"
 #include "cvh/core/detail/gemm_ui.hpp"
 #include "cvh/core/parallel.h"
 #include "cvh/core/system.h"
@@ -12,6 +13,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <limits>
+#include <type_traits>
 
 namespace cvh
 {
@@ -147,11 +149,17 @@ inline void gemm_kernel_nn_row_scalar(const float* a, const WeightT* b, float* c
 {
     for (int col = 0; col < n; ++col)
     {
+        int begin = 0;
         float sum = 0.0f;
-        for (int kk = 0; kk < k; ++kk)
+        do
         {
-            sum += a[kk] * gemm_weight_value(b[static_cast<size_t>(kk) * static_cast<size_t>(n) + col]);
-        }
+            const int end = std::is_same_v<WeightT, float> ? detail::gemm_nn_panel_end(k, begin) : k;
+            float partial = 0.0f;
+            for (int kk = begin; kk < end; ++kk)
+                partial += a[kk] * gemm_weight_value(b[static_cast<size_t>(kk) * n + col]);
+            sum = begin ? sum + partial : partial;
+            begin = end;
+        } while (begin < k);
         c[col] = sum;
     }
 }

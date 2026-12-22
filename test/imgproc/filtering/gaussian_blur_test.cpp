@@ -18,7 +18,7 @@ TEST(GaussianBlurTest, gaussian_blur_roi_and_inplace_match_reference)
     ASSERT_FALSE(roi.isContinuous());
 
     const Size roi_ksize(7, 5);
-    const Mat roi_expected = gaussian_blur_reference_u8(roi, roi_ksize, 1.4, 1.2, BORDER_REFLECT);
+    const Mat roi_expected = gaussian_blur_reference_u8(parent, roi_ksize, 1.4, 1.2, BORDER_REFLECT)(Range(2, 10), Range(1, 13));
     Mat roi_actual;
     GaussianBlur(roi, roi_actual, roi_ksize, 1.4, 1.2, BORDER_REFLECT);
     EXPECT_LE(max_abs_diff_u8(roi_actual, roi_expected), 1);
@@ -57,7 +57,7 @@ TEST(GaussianBlurTest, supports_cv32f_gaussian_roi_and_inplace)
 
     Mat actual;
     GaussianBlur(roi, actual, Size(5, 7), 1.2, 1.6, BORDER_REPLICATE);
-    const Mat expected = gaussian_blur_reference_f32(roi, Size(5, 7), 1.2, 1.6, BORDER_REPLICATE);
+    const Mat expected = gaussian_blur_reference_f32(base, Size(5, 7), 1.2, 1.6, BORDER_REPLICATE)(Range(2, 9), Range(1, 12));
     EXPECT_LE(max_abs_diff_f32(actual, expected), 2e-4f);
 
     Mat in_place = roi.clone();

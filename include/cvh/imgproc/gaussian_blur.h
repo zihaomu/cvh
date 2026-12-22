@@ -195,6 +195,15 @@ inline void GaussianBlur(const Mat& src,
                          double sigmaY = 0.0,
                          int borderType = BORDER_DEFAULT)
 {
+    int kx, ky;
+    if (src.extrInfo && !(borderType & BORDER_ISOLATED) && !src.empty() &&
+        detail::resolve_gaussian_kernel_size(ksize, sigmaX, sigmaY, kx, ky))
+    {
+        detail::filter_parent_roi(src, dst, kx / 2, ky / 2, [&](const Mat& view, Mat& output) {
+            detail::gaussianBlur_fast_impl(view, output, ksize, sigmaX, sigmaY, borderType);
+        });
+        return;
+    }
     detail::gaussianBlur_fast_impl(src, dst, ksize, sigmaX, sigmaY, borderType);
 }
 

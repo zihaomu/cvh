@@ -558,6 +558,13 @@ inline int cvtcolor_validate_yuv444p_layout_u8(const Mat& src)
     return src.size[0] / 3;
 }
 
+// Limited-range BT.601. Keep 20 fractional bits through the chroma sum.
+// All terms fit signed 32-bit lanes for byte inputs.
+namespace yuv_limited {
+constexpr int y = 1220542, ub = 2116026, ug = -409993, vg = -852492, vr = 1673527;
+constexpr int shift = 20, bias = 1 << (shift - 1);
+}
+
 inline uchar cvtcolor_yuv420sp_channel_u8(int yy, int uu, int vv, int channel)
 {
     const int c = std::max(yy - 16, 0);
@@ -566,13 +573,13 @@ inline uchar cvtcolor_yuv420sp_channel_u8(int yy, int uu, int vv, int channel)
 
     if (channel == 0)
     {
-        return saturate_cast<uchar>((298 * c + 516 * d + 128) >> 8);
+        return saturate_cast<uchar>((yuv_limited::y * c + yuv_limited::ub * d + yuv_limited::bias) >> yuv_limited::shift);
     }
     if (channel == 1)
     {
-        return saturate_cast<uchar>((298 * c - 100 * d - 208 * e + 128) >> 8);
+        return saturate_cast<uchar>((yuv_limited::y * c + yuv_limited::ug * d + yuv_limited::vg * e + yuv_limited::bias) >> yuv_limited::shift);
     }
-    return saturate_cast<uchar>((298 * c + 409 * e + 128) >> 8);
+    return saturate_cast<uchar>((yuv_limited::y * c + yuv_limited::vr * e + yuv_limited::bias) >> yuv_limited::shift);
 }
 
 inline uchar cvtcolor_color3_to_yuv_limited_u8(int bb, int gg, int rr, int channel)

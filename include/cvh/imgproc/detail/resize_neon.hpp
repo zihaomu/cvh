@@ -147,7 +147,7 @@ inline void resize_linear_gather_u8c3(
         x0[static_cast<std::size_t>(x)] = ix0;
         x1[static_cast<std::size_t>(x)] =
             std::min(ix0 + 1, src_cols - 1);
-        wx[static_cast<std::size_t>(x)] = source_x - static_cast<float>(ix0);
+        wx[static_cast<std::size_t>(x)] = std::max(0.0f, source_x - static_cast<float>(ix0));
     }
 
     std::vector<int> block_source_base;
@@ -192,7 +192,7 @@ inline void resize_linear_gather_u8c3(
             static_cast<int>(std::floor(source_y)), 0, src_rows - 1);
         y0[static_cast<std::size_t>(y)] = iy0;
         y1[static_cast<std::size_t>(y)] = std::min(iy0 + 1, src_rows - 1);
-        wy[static_cast<std::size_t>(y)] = source_y - static_cast<float>(iy0);
+        wy[static_cast<std::size_t>(y)] = std::max(0.0f, source_y - static_cast<float>(iy0));
     }
 
     const bool do_parallel = should_parallelize_resize(dst_rows, dst_cols, 3);

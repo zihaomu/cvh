@@ -242,18 +242,32 @@ TEST(ArrayTest, floating_numeric_edges_handle_nan_infinity_and_zero)
     }
 
     Mat out;
-    // OpenCV does not define which zero sign min/max retain, and its SIMD
-    // backends differ. Verify the documented numeric result without pinning
-    // an architecture-specific sign bit.
+    // For five floats x86 AVX2 uses a scalar tail, SSE consumes pairs.
+    // The NEON comparison propagates either NaN.
+    const auto check_unordered = [&]() {
+#if defined(__x86_64__) || defined(_M_X64) || defined(__i386__) || defined(_M_IX86)
+        if (cpu::host_supports_avx2_fma())
+        {
+            EXPECT_TRUE(std::isnan(out.at<float>(0, 0)));
+            EXPECT_FLOAT_EQ(out.at<float>(0, 1), 1.0f);
+        }
+        else
+        {
+            EXPECT_FLOAT_EQ(out.at<float>(0, 0), 2.0f);
+            EXPECT_TRUE(std::isnan(out.at<float>(0, 1)));
+        }
+#else
+        EXPECT_TRUE(std::isnan(out.at<float>(0, 0)));
+        EXPECT_TRUE(std::isnan(out.at<float>(0, 1)));
+#endif
+    };
     min(a, b, out);
-    EXPECT_TRUE(std::isnan(out.at<float>(0, 0)));
-    EXPECT_TRUE(std::isnan(out.at<float>(0, 1)));
+    check_unordered();
     EXPECT_EQ(out.at<float>(0, 3), 0.0f);
     EXPECT_EQ(out.at<float>(0, 4), 0.0f);
 
     max(a, b, out);
-    EXPECT_TRUE(std::isnan(out.at<float>(0, 0)));
-    EXPECT_TRUE(std::isnan(out.at<float>(0, 1)));
+    check_unordered();
     EXPECT_EQ(out.at<float>(0, 3), 0.0f);
     EXPECT_EQ(out.at<float>(0, 4), 0.0f);
 

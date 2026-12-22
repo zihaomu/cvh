@@ -2,6 +2,7 @@
 #include "gtest/gtest.h"
 
 #include <cmath>
+#include <cstring>
 #include <limits>
 #include <vector>
 
@@ -286,6 +287,29 @@ TEST(ReductionTest, reduce_arg_ties_support_first_and_last_index)
     reduceArgMax(src, indices, 1, true);
     EXPECT_EQ(indices.at<int>(0, 0), 3);
     EXPECT_EQ(indices.at<int>(1, 0), 3);
+}
+
+TEST(ReductionTest, normalize_u8_rounds_ties_even_and_keeps_masked_pixels_in_place)
+{
+    for (const int cols : {8, 255, 256, 257})
+    {
+        Mat src({1, cols}, CV_8UC1);
+        for (int i = 0; i < cols; ++i)
+            src.data[i] = static_cast<uchar>(i % 8);
+        normalize(src, src, 3.5, 0., NORM_INF);
+        EXPECT_NE(std::strstr(cpu::last_kernel_route(), cols >= 256 ? "apply=u8_lut" : "apply=u8_scalar"),
+                  nullptr);
+        const uchar half[] = {0, 0, 1, 2, 2, 2, 3, 4};
+        for (int i = 0; i < cols; ++i)
+            EXPECT_EQ(src.data[i], half[i % 8]);
+
+        Mat mask({1, cols}, CV_8UC1);
+        for (int i = 0; i < cols; ++i)
+            mask.data[i] = static_cast<uchar>(i % 2);
+        normalize(src, src, 18., 10., NORM_MINMAX, -1, mask);
+        for (int i = 0; i < cols; ++i)
+            EXPECT_EQ(src.data[i], i % 2 ? 10 + 2 * half[i % 8] : half[i % 8]);
+    }
 }
 
 TEST(ReductionTest, normalize_supports_norms_minmax_dtype_mask_and_alias)

@@ -171,3 +171,51 @@ TEST(GemmIsaDispatchTest, scalar_ui_and_isa_modes_are_distinct)
     EXPECT_EQ(cpu::last_dispatch_tag(), cpu::DispatchTag::OpenCVUI);
 #endif
 }
+
+#if defined(__x86_64__) || defined(_M_X64) || defined(__i386__) || defined(_M_IX86)
+TEST(GemmIsaDispatchTest, long_nn_cancellation_matches_upstream_with_packed_and_tails)
+{
+    // Row 53 and column 109 of the upstream comparison's square_512 case.
+    // Repeat their dot product across a full vector block and both tails.
+    const cvh::test::DispatchModeGuard guard;
+    auto next = [](std::uint32_t& state) {
+        state = state * 1664525u + 1013904223u;
+        return (static_cast<int>(state & 65535u) - 32768) / 4096.f;
+    };
+    constexpr int m = 7, n = 27;
+    for (const int k : {512, 513})
+    {
+        Mat a({m, k}, CV_32F), b({k, n}, CV_32F);
+        std::uint32_t left = 0xB101u, right = 0xB202u;
+        for (int i = 0; i < 53 * 512; ++i)
+            next(left);
+        for (int i = 0; i < 109; ++i)
+            next(right);
+        double reference = 0;
+        for (int i = 0; i < k; ++i)
+        {
+            const float x = i < 512 ? next(left) : 0.f;
+            const float y = next(right);
+            for (int j = 1; j < 512; ++j)
+                next(right);
+            reference += static_cast<double>(x) * y;
+            for (int row = 0; row < m; ++row)
+                reinterpret_cast<float*>(a.data)[row * k + i] = x;
+            for (int col = 0; col < n; ++col)
+                reinterpret_cast<float*>(b.data)[i * n + col] = y;
+        }
+        ASSERT_DOUBLE_EQ(reference, -0.466796875);
+        const auto packed = gemm_pack_b(b);
+        for (const auto mode : {cpu::DispatchMode::ScalarOnly, cpu::DispatchMode::OpenCVUIOnly,
+                                cpu::DispatchMode::Avx2Only, cpu::DispatchMode::Auto})
+        {
+            SCOPED_TRACE(::testing::Message() << "k=" << k << " mode=" << static_cast<int>(mode));
+            cpu::set_dispatch_mode(mode);
+            for (const Mat& out : {gemm(a, b), gemm(a, packed)})
+                for (int i = 0; i < m * n; ++i)
+                    ASSERT_NEAR(reinterpret_cast<const float*>(out.data)[i], reference,
+                                1e-3 + 1e-4 * std::abs(reference)) << "index=" << i;
+        }
+    }
+}
+#endif

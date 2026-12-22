@@ -66,78 +66,11 @@ inline std::vector<int> sobel_kernel_1d(int ksize, bool derivative)
     return std::vector<int>();
 }
 
-struct SobelSamplingWindow
+using SobelSamplingWindow = SamplingWindow;
+
+inline SobelSamplingWindow resolve_sobel_sampling_window(const Mat& src, bool isolated)
 {
-    const uchar* base_data = nullptr;
-    int rows = 0;
-    int cols = 0;
-    int row_offset = 0;
-    int col_offset = 0;
-    bool use_parent_window = false;
-};
-
-inline SobelSamplingWindow resolve_sobel_sampling_window(const Mat& src, bool use_isolated_border)
-{
-    SobelSamplingWindow window;
-    window.base_data = src.data;
-    window.rows = src.size[0];
-    window.cols = src.size[1];
-    window.row_offset = 0;
-    window.col_offset = 0;
-    window.use_parent_window = false;
-
-    if (use_isolated_border || !src.u || !src.u->data || src.data == src.u->data)
-    {
-        return window;
-    }
-
-    const size_t row_step = src.step(0);
-    const size_t pixel_step = src.elemSize();
-    if (row_step == 0 || pixel_step == 0 || row_step < pixel_step)
-    {
-        return window;
-    }
-
-    const std::ptrdiff_t byte_offset = src.data - src.u->data;
-    if (byte_offset < 0)
-    {
-        return window;
-    }
-
-    const size_t offset = static_cast<size_t>(byte_offset);
-    if (offset >= src.u->size)
-    {
-        return window;
-    }
-
-    const size_t row_offset = offset / row_step;
-    const size_t row_inner_bytes = offset % row_step;
-    if (row_inner_bytes % pixel_step != 0)
-    {
-        return window;
-    }
-
-    const size_t col_offset = row_inner_bytes / pixel_step;
-    const size_t parent_rows = src.u->size / row_step;
-    const size_t parent_cols = row_step / pixel_step;
-    if (parent_rows == 0 || parent_cols == 0)
-    {
-        return window;
-    }
-
-    if (row_offset + static_cast<size_t>(src.size[0]) > parent_rows ||
-        col_offset + static_cast<size_t>(src.size[1]) > parent_cols)
-    {
-        return window;
-    }
-
-    window.base_data = src.u->data;
-    window.rows = static_cast<int>(parent_rows);
-    window.cols = static_cast<int>(parent_cols);
-    window.row_offset = static_cast<int>(row_offset);
-    window.col_offset = static_cast<int>(col_offset);
-    window.use_parent_window = true;
-    return window;
+    return resolve_sampling_window(src, isolated);
 }
 
 inline void sobel_fallback(const Mat& src,
