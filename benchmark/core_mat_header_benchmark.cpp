@@ -2000,8 +2000,7 @@ void append_v01_operator_rows(const Args& args, std::vector<ResultRow>& rows)
             [&]() { return common::checksum_mat_bytes(matrix); },
             rows);
         rows.back().dispatch_path = "header_fastpath";
-        rows.back().note =
-            "lightweight 64-bit engine; channel-unrolled typed span; persistent distributions";
+        rows.back().note = cvh::cpu::last_kernel_route();
     }
 
     cvh::Mat storage({matrix_rows + 2, matrix_cols + 3}, CV_8UC1);

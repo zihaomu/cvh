@@ -296,6 +296,36 @@ inline void fill_uniform_typed(Mat& dst, const Scalar& low, const Scalar& high)
     }
 }
 
+// libstdc++ builds one double from two 32-bit draws, low word first.
+// Both halves convert exactly. Avoid a branch on the random high bit
+// when the x86 target has no unsigned 64-bit to double conversion.
+#if CVH_ENABLE_OPTIMIZATION && defined(__x86_64__) && defined(_GLIBCXX_RELEASE) && _GLIBCXX_RELEASE <= 15
+class NormalWordEngine
+{
+public:
+    using result_type = std::uint32_t;
+    static constexpr result_type min() { return 0; }
+    static constexpr result_type max() { return std::numeric_limits<result_type>::max(); }
+
+    result_type operator()()
+    {
+        if (has_high_)
+        {
+            has_high_ = false;
+            return high_;
+        }
+        const auto word = random_engine();
+        high_ = static_cast<result_type>(word >> 32);
+        has_high_ = true;
+        return static_cast<result_type>(word);
+    }
+
+private:
+    result_type high_ = 0;
+    bool has_high_ = false;
+};
+#endif
+
 template<typename T>
 inline void fill_normal_typed(Mat& dst,
                               const Scalar& mean,
@@ -311,6 +341,7 @@ inline void fill_normal_typed(Mat& dst,
 
     if (all_constant)
     {
+        cpu::set_last_kernel_route("randn:constant");
         std::array<T, 4> constants = {
             saturate_cast<T>(mean[0]), saturate_cast<T>(mean[1]),
             saturate_cast<T>(mean[2]), saturate_cast<T>(mean[3])};
@@ -327,13 +358,28 @@ inline void fill_normal_typed(Mat& dst,
         Distribution(mean[1], sigma[1] == 0.0 ? 1.0 : sigma[1]),
         Distribution(mean[2], sigma[2] == 0.0 ? 1.0 : sigma[2]),
         Distribution(mean[3], sigma[3] == 0.0 ? 1.0 : sigma[3])};
-    auto sample = [&](int channel) {
-        const std::size_t index = static_cast<std::size_t>(channel);
-        return sigma[index] == 0.0
-            ? saturate_cast<T>(mean[channel])
-            : saturate_cast<T>(distributions[index](random_engine));
+    auto fill = [&](auto& engine) {
+        auto sample = [&](int channel) {
+            const std::size_t index = static_cast<std::size_t>(channel);
+            return sigma[index] == 0.0
+                ? saturate_cast<T>(mean[channel])
+                : saturate_cast<T>(distributions[index](engine));
+        };
+        fill_random_typed<T>(dst, sample);
     };
-    fill_random_typed<T>(dst, sample);
+#if CVH_ENABLE_OPTIMIZATION && defined(__x86_64__) && defined(_GLIBCXX_RELEASE) && _GLIBCXX_RELEASE <= 15
+    if constexpr (std::is_same_v<T, uchar> || std::is_same_v<T, float>)
+    {
+        if (dst.channels() == 3 && cpu::dispatch_mode() == cpu::DispatchMode::Auto)
+        {
+            NormalWordEngine words;
+            fill(words);
+            cpu::set_last_kernel_route("randn:normal;draw=low_high_u32");
+            return;
+        }
+    }
+#endif
+    fill(random_engine);
 }
 
 }  // namespace detail
@@ -358,6 +404,7 @@ inline void randu(Mat& dst, const Scalar& low, const Scalar& high)
 inline void randn(Mat& dst, const Scalar& mean, const Scalar& stddev)
 {
     detail::validate_random_destination(dst, "randn");
+    cpu::set_last_kernel_route("randn:normal;draw=u64");
     switch (dst.depth())
     {
         case CV_8U: detail::fill_normal_typed<uchar>(dst, mean, stddev); break;

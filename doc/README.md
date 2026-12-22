@@ -218,6 +218,7 @@ Each step has its own commit and experiment record. The last row links to the hi
 - [G39 分离 Pipeline 的线程时间与实际耗时](cvh-p8-g39.md)
 - [G40 双平台验收与计时诊断](cvh-p8-g40.md)
 - [G42 NEON 三通道转置](cvh-p8-g42.md)
+- [G43 Linux 正态随机数的整数转换](cvh-p8-g43.md)
 
 ## Project Reviews
 

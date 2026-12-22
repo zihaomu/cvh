@@ -339,6 +339,7 @@ std::vector<Phase2BenchmarkResult> run_phase2_benchmarks(
                  (point_transform_fastpath || histogram_fastpath || random_fastpath))
         {
             result.dispatch_path = "header_fastpath";
+            result.kernel_route = cvh::cpu::last_kernel_route();
         }
         else
         {

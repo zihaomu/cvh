@@ -1,7 +1,9 @@
 #include "cvh.h"
+#include "test/support/dispatch_mode_guard.hpp"
 #include "gtest/gtest.h"
 
 #include <cmath>
+#include <cstring>
 #include <limits>
 
 using namespace cvh;
@@ -64,6 +66,39 @@ TEST(RandomPhase2Test, uniform_respects_channel_ranges_and_roi_stride)
     EXPECT_NEAR(sums[0] / sample_count, 0.0, 0.05);
     EXPECT_NEAR(sums[1] / sample_count, 12.0, 0.08);
     EXPECT_NEAR(sums[2] / sample_count, 100.5, 0.03);
+}
+
+TEST(RandomPhase2Test, normal_c3_preserves_samples_and_engine_across_rows)
+{
+    const auto original = detail::random_engine;
+    test::DispatchModeGuard guard;
+    for (int type : {CV_8UC3, CV_32FC3})
+        for (int padding : {0, 3})
+            for (const auto& sigma : {Scalar::all(12), Scalar(-4.25, 0, 70.5)})
+            {
+                Mat expected({39, 127 + padding}, type);
+                expected = Scalar::all(17);
+                Mat actual = expected.clone();
+                Mat a = expected(Range(0, 39), Range(0, 127));
+                Mat b = actual(Range(0, 39), Range(0, 127));
+                const Scalar mean(0.25, 128.125, 250.0);
+                const auto before = detail::random_engine;
+                cpu::set_dispatch_mode(cpu::DispatchMode::ScalarOnly);
+                randn(a, mean, sigma);
+                auto after = detail::random_engine;
+                detail::random_engine = before;
+                cpu::set_dispatch_mode(cpu::DispatchMode::Auto);
+                randn(b, mean, sigma);
+                EXPECT_EQ(0, std::memcmp(expected.data, actual.data, actual.total() * actual.elemSize()));
+                auto observed = detail::random_engine;
+                EXPECT_EQ(after(), observed());
+#if CVH_ENABLE_OPTIMIZATION && defined(__x86_64__) && defined(_GLIBCXX_RELEASE) && _GLIBCXX_RELEASE <= 15
+                EXPECT_STREQ(cpu::last_kernel_route(), "randn:normal;draw=low_high_u32");
+#else
+                EXPECT_STREQ(cpu::last_kernel_route(), "randn:normal;draw=u64");
+#endif
+            }
+    detail::random_engine = original;
 }
 
 TEST(RandomPhase2Test, normal_zero_deviation_matches_opencv_conversion_contract)
