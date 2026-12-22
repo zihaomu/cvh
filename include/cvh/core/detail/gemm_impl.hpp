@@ -323,6 +323,13 @@ void gemm_impl_naive(const Mat& a, const Mat& b, Mat& c)
     c = Mat(shape_c, CV_32F);
 
     const int out_batch_dims = static_cast<int>(shape_c.size()) - 2;
+#if CVH_DETAIL_HAVE_GEMM_SME
+    if (out_batch_dims == 0 && b.type() == CV_32F && a.isContinuous() && b.isContinuous() &&
+        detail::gemm_isa::try_sme_nn(reinterpret_cast<const float*>(a.data),
+                                     reinterpret_cast<const float*>(b.data),
+                                     reinterpret_cast<float*>(c.data), M, N, K, false))
+        return;
+#endif
     size_t out_loop = out_batch_dims > 0 ? total(shape_c, 0, shape_c.size() - 2): 1;
     size_t step_a = M * K;
     size_t step_b = K * N;
@@ -345,11 +352,7 @@ void gemm_impl_naive(const Mat& a, const Mat& b, Mat& c)
         b.type() == CV_32F &&
         (N == 1 ? detail::gemm_ui::can_vectorize_nt(K)
                 : detail::gemm_ui::can_vectorize_nn(N));
-    cpu::set_last_dispatch_tag(
-        isa_backend != detail::gemm_isa::Backend::None
-            ? detail::gemm_isa::dispatch_tag(isa_backend)
-            : use_ui ? cpu::DispatchTag::OpenCVUI
-                     : cpu::DispatchTag::Scalar);
+    detail::gemm_isa::record_dispatch(isa_backend, use_ui);
 
     for_each_gemm_batch(out_loop, M, N, K, [&](size_t i) {
         size_t tmp = i;
@@ -465,6 +468,16 @@ void gemm_impl_naive_packed(const Mat& a, const GemmPackedB& packed_b, Mat& c)
     c = Mat(shape_c, CV_32F);
 
     const int out_batch_dims = static_cast<int>(shape_c.size()) - 2;
+#if CVH_DETAIL_HAVE_GEMM_SME
+    if (out_batch_dims == 0 && packed_b.type == CV_32F && a.isContinuous() &&
+        packed_b.isa_packed_step == detail::gemm_isa::neon_packed_b_elements(K, N) &&
+        packed_b.isa_alignment_offset <= packed_b.isa_packed_fp32.size() &&
+        packed_b.isa_packed_step <= packed_b.isa_packed_fp32.size() - packed_b.isa_alignment_offset &&
+        detail::gemm_isa::try_sme_nn(reinterpret_cast<const float*>(a.data),
+                                     packed_b.isa_packed_fp32.data() + packed_b.isa_alignment_offset,
+                                     reinterpret_cast<float*>(c.data), M, N, K, true))
+        return;
+#endif
     const size_t out_loop = out_batch_dims > 0 ? total(shape_c, 0, shape_c.size() - 2) : 1;
     const size_t step_a = static_cast<size_t>(M) * static_cast<size_t>(K);
     const size_t step_c = static_cast<size_t>(M) * static_cast<size_t>(N);
@@ -486,11 +499,7 @@ void gemm_impl_naive_packed(const Mat& a, const GemmPackedB& packed_b, Mat& c)
         packed_b.type == CV_32F &&
         (N == 1 ? detail::gemm_ui::can_vectorize_nt(K)
                 : detail::gemm_ui::can_vectorize_nn(N));
-    cpu::set_last_dispatch_tag(
-        isa_backend != detail::gemm_isa::Backend::None
-            ? detail::gemm_isa::dispatch_tag(isa_backend)
-            : use_ui ? cpu::DispatchTag::OpenCVUI
-                     : cpu::DispatchTag::Scalar);
+    detail::gemm_isa::record_dispatch(isa_backend, use_ui);
 
     for_each_gemm_batch(out_loop, M, N, K, [&](size_t i) {
         size_t tmp = i;
@@ -723,11 +732,7 @@ void gemm_impl_row(const Mat& a, const Mat& b, const Mat* b_scales, Mat& c)
     }
     const bool use_ui =
         b.type() == CV_32F && detail::gemm_ui::can_vectorize_nt(K);
-    cpu::set_last_dispatch_tag(
-        isa_backend != detail::gemm_isa::Backend::None
-            ? detail::gemm_isa::dispatch_tag(isa_backend)
-            : use_ui ? cpu::DispatchTag::OpenCVUI
-                     : cpu::DispatchTag::Scalar);
+    detail::gemm_isa::record_dispatch(isa_backend, use_ui);
 
     for_each_gemm_batch(out_loop, M, N, K, [&](size_t i) {
         size_t tmp = i;

@@ -5,6 +5,7 @@
 #include "cvh/core/detail/dispatch_control.h"
 #include "cvh/core/detail/gemm_avx2.hpp"
 #include "cvh/core/detail/gemm_neon.hpp"
+#include "cvh/core/detail/gemm_sme.hpp"
 #include "cvh/core/types.h"
 
 #include <algorithm>
@@ -39,6 +40,14 @@ inline cpu::DispatchTag dispatch_tag(Backend backend)
         default:
             return cpu::DispatchTag::Scalar;
     }
+}
+
+inline void record_dispatch(Backend backend, bool use_ui)
+{
+    const auto tag = backend != Backend::None ? dispatch_tag(backend) :
+                     use_ui ? cpu::DispatchTag::OpenCVUI : cpu::DispatchTag::Scalar;
+    cpu::set_last_dispatch_tag(tag);
+    cpu::set_last_kernel_route(cpu::dispatch_tag_name(tag));
 }
 
 inline Backend best_auto_backend()
@@ -242,6 +251,33 @@ inline std::vector<float>& neon_b_workspace()
     static thread_local std::vector<float> workspace;
     return workspace;
 }
+
+#if CVH_DETAIL_HAVE_GEMM_SME
+inline bool try_sme_nn(const float* a, const float* b, float* c,
+                       int m, int n, int k, bool packed_b)
+{
+    static_assert(kNeonNr == 16, "SME consumes two 16-column B panels");
+    if (m < 32 || n < 32 || k < 32 || m % 32 || n % 32 || k % 16 ||
+        cpu::dispatch_mode() != cpu::DispatchMode::Auto || !__arm_has_sme())
+        return false;
+
+    if (!packed_b)
+    {
+        auto& storage = neon_b_workspace();
+        storage.resize(neon_packed_b_elements(k, n) + 15);
+        auto* panel = storage.data() + aligned_float_offset(storage);
+        pack_neon_b(b, panel, k, n, false);
+        b = panel;
+    }
+    static thread_local std::vector<float> a_panel;
+    a_panel.resize(static_cast<std::size_t>(k) * 32);
+    if (!run_sme_packed(a, b, c, a_panel.data(), m, n, k))
+        return false;
+    cpu::set_last_dispatch_tag(cpu::DispatchTag::SME);
+    cpu::set_last_kernel_route("gemm_nn:tile=32x32;b_panel=16;outer_product=fmopa");
+    return true;
+}
+#endif
 
 template <typename WeightT>
 inline bool run_neon(const float* a,

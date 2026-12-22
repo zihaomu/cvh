@@ -1,5 +1,64 @@
 #include "test/core/support/math_internal_test_utils.hpp"
 
+TEST(MathDispatchInternalTest, u8_convert_scale_abs_preserves_scalar_clamping)
+{
+    Mat src({3, 257}, CV_8UC1);
+    for (size_t i = 0; i < src.total(); ++i)
+        src.data[i] = static_cast<uchar>(i);
+    for (double alpha : {0.5, 1.25, -1.5, std::numeric_limits<double>::max(),
+                         std::numeric_limits<double>::infinity(),
+                         std::numeric_limits<double>::quiet_NaN()})
+    {
+        Mat dst;
+        convertScaleAbs(src, dst, alpha, -2.5);
+        ASSERT_EQ(dst.shape(), src.shape());
+        for (size_t i = 0; i < src.total(); ++i)
+        {
+            const double value = std::fabs(src.data[i] * alpha - 2.5);
+            ASSERT_EQ(dst.data[i], math_detail::convert_scale_abs_cast(value)) << i;
+        }
+    }
+}
+
+TEST(MathDispatchInternalTest, u8_convert_scale_abs_reuses_views_and_checks_all_dimensions)
+{
+    for (auto mode : {cpu::DispatchMode::Auto, cpu::DispatchMode::ScalarOnly,
+                      cpu::DispatchMode::OpenCVUIOnly})
+    {
+        DispatchModeGuard guard(mode);
+        Mat parent({32, 35}, CV_8UC1);
+        parent.setTo(Scalar::all(91));
+        Mat roi = parent.colRange(1, 33);
+        Mat src({32, 32}, CV_8UC1);
+        Mat expected({32, 32}, CV_8UC1);
+        for (size_t i = 0; i < src.total(); ++i)
+        {
+            src.data[i] = static_cast<uchar>(i);
+            const double x = std::fabs(src.data[i] * 1.5 - 2.5);
+            expected.data[i] = static_cast<uchar>(std::min(255.0, std::nearbyint(x)));
+        }
+        convertScaleAbs(src, roi, 1.5, -2.5);
+        EXPECT_EQ(cpu::last_dispatch_tag(), cpu::DispatchTag::Scalar);
+        EXPECT_EQ(roi.data, parent.data + 1);
+        EXPECT_EQ(roi.step(0), parent.step(0));
+        expect_mat_bytes_equal(roi, expected);
+        src.copyTo(roi);
+        convertScaleAbs(roi, roi, 1.5, -2.5);
+        expect_mat_bytes_equal(roi, expected);
+        for (int r = 0; r < 32; ++r)
+        {
+            EXPECT_EQ(parent.at<uchar>(r, 0), 91);
+            EXPECT_EQ(parent.at<uchar>(r, 33), 91);
+        }
+        for (Mat dst : {Mat({32, 16, 2}, CV_8UC1), Mat({16, 64}, CV_8UC1),
+                        Mat({32, 32}, CV_32FC1), Mat({32, 32}, CV_8UC3)})
+        {
+            convertScaleAbs(src, dst, 1.5, -2.5);
+            expect_mat_bytes_equal(dst, expected);
+        }
+    }
+}
+
 TEST(MathDispatchInternalTest, scale_add_stays_scalar_after_ui_performance_gate)
 {
     Mat a_parent({4, 23}, CV_32FC3);
@@ -237,6 +296,32 @@ TEST(MathDispatchInternalTest, ui_patch_nans_preserves_non_nan_bits_on_roi_and_t
     patchNaNs(src, -7.25);
     EXPECT_EQ(cpu::last_dispatch_tag(), cpu::DispatchTag::OpenCVUI);
     expect_mat_bytes_equal(src, scalar_expected);
+}
+
+TEST(MathDispatchInternalTest, patch_nans_checks_every_vector_and_preserves_parent)
+{
+    Mat input({5, 143}, CV_32FC1);
+    input.setTo(Scalar::all(-0.0));
+    Mat expected = input.clone();
+    for (int x : {0, 3, 4, 8, 15, 16, 23, 31, 32, 47, 63, 64, 128, 136})
+    {
+        input.at<float>(2, x + 1) = std::numeric_limits<float>::quiet_NaN();
+        expected.at<float>(2, x + 1) = 7.f;
+    }
+    input.at<float>(0, 1) = std::numeric_limits<float>::quiet_NaN();
+    expected.at<float>(0, 1) = input.at<float>(0, 1);
+    for (auto mode : {cpu::DispatchMode::Auto, cpu::DispatchMode::ScalarOnly,
+                      cpu::DispatchMode::OpenCVUIOnly, cpu::DispatchMode::NeonOnly,
+                      cpu::DispatchMode::Avx2Only})
+    {
+        DispatchModeGuard guard(mode);
+        Mat parent = input.clone();
+        Mat src = parent(Range(1, 4), Range(1, 138));
+        patchNaNs(src, 7.0);
+        EXPECT_EQ(cpu::last_dispatch_tag(), math_detail::ui::enabled()
+            ? cpu::DispatchTag::OpenCVUI : cpu::DispatchTag::Scalar);
+        expect_mat_bytes_equal(parent, expected);
+    }
 }
 
 TEST(MathDispatchInternalTest, ui_exp_and_log_match_scalar_on_roi_alias_and_special_values)

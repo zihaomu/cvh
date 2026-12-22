@@ -5,6 +5,7 @@
 #include "../simd/opencv_ui.h"
 
 #include <cstddef>
+#include <type_traits>
 
 namespace cvh {
 namespace detail {
@@ -109,15 +110,30 @@ inline bool insert_u8(const uchar* src,
         size_t x = 0;
         if (channels == 3)
         {
-            for (; x + lanes <= pixels; x += lanes)
-            {
-                cv::v_uint8 c0, c1, c2;
-                cv::v_load_deinterleave(dst_row + 3 * x, c0, c1, c2);
-                cv::v_uint8 values[] = {c0, c1, c2};
-                values[channel] = cv::vx_load(src_row + x);
-                cv::v_store_interleave(
-                    dst_row + 3 * x, values[0], values[1], values[2]);
-            }
+            // Keep the two unmodified channels in registers. A runtime
+            // subscript on a vector array can spill every block to the stack.
+            const auto insert = [&](auto index) {
+                constexpr int selected = decltype(index)::value;
+                for (; x + lanes <= pixels; x += lanes)
+                {
+                    cv::v_uint8 c0, c1, c2;
+                    cv::v_load_deinterleave(dst_row + 3 * x, c0, c1, c2);
+                    const cv::v_uint8 value = cv::vx_load(src_row + x);
+                    if constexpr (selected == 0)
+                        c0 = value;
+                    else if constexpr (selected == 1)
+                        c1 = value;
+                    else
+                        c2 = value;
+                    cv::v_store_interleave(dst_row + 3 * x, c0, c1, c2);
+                }
+            };
+            if (channel == 0)
+                insert(std::integral_constant<int, 0>{});
+            else if (channel == 1)
+                insert(std::integral_constant<int, 1>{});
+            else
+                insert(std::integral_constant<int, 2>{});
         }
         else
         {

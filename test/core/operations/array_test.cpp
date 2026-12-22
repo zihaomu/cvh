@@ -242,6 +242,11 @@ TEST(ArrayTest, floating_numeric_edges_handle_nan_infinity_and_zero)
     }
 
     Mat out;
+    min(a, Scalar::all(0.0), out);
+    EXPECT_TRUE(std::isnan(out.at<float>(0, 0)));
+    EXPECT_EQ(out.at<float>(0, 2), 0.0f);
+    EXPECT_TRUE(std::signbit(out.at<float>(0, 3)));
+    EXPECT_FALSE(std::signbit(out.at<float>(0, 4)));
     // For five floats x86 AVX2 uses a scalar tail, SSE consumes pairs.
     // The NEON comparison propagates either NaN.
     const auto check_unordered = [&]() {
@@ -311,6 +316,14 @@ TEST(ArrayTest, invalid_shapes_types_and_masks_throw)
 
     EXPECT_THROW(absdiff(a, wrong_shape, out), Exception);
     EXPECT_THROW(min(a, wrong_type, out), Exception);
+    Mat plane({2, 6}, CV_8U);
+    Mat volume({2, 2, 3}, CV_8U);
+    Mat different_axes({2, 3, 2}, CV_8U);
+    Mat empty_result;
+    EXPECT_THROW(min(plane, volume, empty_result), Exception);
+    EXPECT_THROW(min(volume, different_axes, empty_result), Exception);
+    EXPECT_THROW(min(volume, volume, plane), Exception);
+    EXPECT_THROW(min(volume, volume, different_axes), Exception);
     EXPECT_THROW(bitwise_and(a, a, out, bad_mask), Exception);
     EXPECT_THROW(inRange(a, wrong_shape, wrong_shape, out), Exception);
 }

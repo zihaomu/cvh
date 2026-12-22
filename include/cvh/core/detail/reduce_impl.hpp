@@ -356,10 +356,12 @@ inline void prepare_normalize_dst(const Mat& src,
     }
 }
 
+enum class NormalizeU8Path { Scalar, Table, Binary };
+
 // OpenCV converts U8 using float coefficients and nearest-even rounding.
 // For larger inputs each of the 256 possible results is computed just once.
-inline bool apply_normalize_u8(const Mat& src, Mat& dst, const Mat& mask,
-                               double scale, double shift)
+inline NormalizeU8Path apply_normalize_u8(const Mat& src, Mat& dst, const Mat& mask,
+                                         double scale, double shift)
 {
     const float a = static_cast<float>(scale);
     const float b = static_cast<float>(shift);
@@ -384,18 +386,48 @@ inline bool apply_normalize_u8(const Mat& src, Mat& dst, const Mat& mask,
     const size_t channels = static_cast<size_t>(src.channels());
     const size_t count = src.total() * channels;
     constexpr int levels = 256;
+    const size_t rows = src.dims > 1 ? static_cast<size_t>(src.size[0]) : 1;
+    const size_t width = count / rows;
+    const size_t input_stride = src.step(0);
+    const size_t output_stride = dst.step(0);
+
+    // Unit norms frequently map all U8 values to zero or one. Locate the
+    // transition with the same float conversion so ties round identically.
+    // The bounded slope excludes overflow and guarantees monotonicity.
+    if (count >= levels && mask.empty() && b == 0.f && a >= 0.f && a <= 1.f && convert(255) <= 1)
+    {
+        int lo = 0, hi = levels;
+        while (lo + 1 < hi)
+        {
+            const int mid = (lo + hi) / 2;
+            if (convert(mid) == 0)
+                lo = mid;
+            else
+                hi = mid;
+        }
+        for (size_t y = 0; y < rows; ++y)
+        {
+            const uchar* in = src.data + y * input_stride;
+            uchar* out = dst.data + y * output_stride;
+            if (hi == levels)
+                std::fill_n(out, width, uchar{0});
+            else
+                for (size_t x = 0; x < width; ++x)
+                    out[x] = static_cast<uchar>(in[x] >= static_cast<uchar>(hi));
+        }
+        return NormalizeU8Path::Binary;
+    }
+
     const bool use_table = count >= levels;
     uchar table[levels];
     if (use_table)
         for (int x = 0; x < levels; ++x)
             table[x] = convert(x);
 
-    const size_t rows = src.dims > 1 ? static_cast<size_t>(src.size[0]) : 1;
-    const size_t width = count / rows;
     for (size_t y = 0; y < rows; ++y)
     {
-        const uchar* in = src.data + y * src.step(0);
-        uchar* out = dst.data + y * dst.step(0);
+        const uchar* in = src.data + y * input_stride;
+        uchar* out = dst.data + y * output_stride;
         if (mask.empty())
         {
             if (use_table)
@@ -417,7 +449,7 @@ inline bool apply_normalize_u8(const Mat& src, Mat& dst, const Mat& mask,
             }
         }
     }
-    return use_table;
+    return use_table ? NormalizeU8Path::Table : NormalizeU8Path::Scalar;
 }
 
 inline void apply_normalize(const Mat& src,
@@ -1318,8 +1350,16 @@ inline void normalize(const Mat& src,
     }
     if (u8_output)
     {
-        const bool table = reduce_detail::apply_normalize_u8(src, dst, mask, scale, shift);
+        const auto path = reduce_detail::apply_normalize_u8(src, dst, mask, scale, shift);
         cpu::set_last_dispatch_tag(used_ui ? cpu::DispatchTag::OpenCVUI : cpu::DispatchTag::Scalar);
+        if (path == reduce_detail::NormalizeU8Path::Binary)
+        {
+            cpu::set_last_kernel_route(used_ui
+                ? "normalize:reduce=opencv_ui;apply=u8_binary"
+                : "normalize:reduce=scalar;apply=u8_binary");
+            return;
+        }
+        const bool table = path == reduce_detail::NormalizeU8Path::Table;
         cpu::set_last_kernel_route(used_ui
             ? (table ? "normalize:reduce=opencv_ui;apply=u8_lut" : "normalize:reduce=opencv_ui;apply=u8_scalar")
             : (table ? "normalize:reduce=scalar;apply=u8_lut" : "normalize:reduce=scalar;apply=u8_scalar"));

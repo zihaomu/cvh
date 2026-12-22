@@ -878,6 +878,32 @@ TEST(OpenCVContractSmoke_TEST, core_double_numeric_edges_match_upstream_bits)
     }
 }
 
+TEST(OpenCVContractSmoke_TEST, core_convert_scale_abs_u8_matches_upstream_bytes)
+{
+    for (int type : {CV_8UC1, CV_8UC3})
+    {
+        for (int width : {31, 32, 33, 257})
+        {
+            Mat parent({32, width + 5}, type);
+            for (size_t i = 0; i < parent.total() * parent.elemSize(); ++i)
+                parent.data[i] = static_cast<uchar>(i);
+            Mat roi = parent.colRange(1, width + 1);
+            for (const auto& src : {roi, roi.clone()})
+            {
+                Mat dst({32, width}, type);
+                for (double alpha : {1.25, -1.5, 0.5})
+                {
+                    const double beta = alpha == 1.25 ? 3.0 : -2.5;
+                    convertScaleAbs(src, dst, alpha, beta);
+                    EXPECT_TRUE(cvh_test_opencv_contract::validate_convert_scale_abs_u8(
+                        32, width, src.channels(), src.data, src.step(0), alpha, beta,
+                        dst.data, dst.total() * dst.elemSize()));
+                }
+            }
+        }
+    }
+}
+
 TEST(OpenCVContractSmoke_TEST, core_convert_scale_abs_and_fp16_match_upstream_bits)
 {
     Mat scale_src({1, 9}, CV_32FC1);
@@ -942,6 +968,75 @@ TEST(OpenCVContractSmoke_TEST, core_math_functions_match_upstream_tolerance)
                 seed,
                 dst.data,
                 dst.total() * dst.elemSize()));
+        }
+    }
+}
+
+TEST(OpenCVContractSmoke_TEST, find_nonzero_f32_points_match_upstream_on_offset_views)
+{
+    for (int width : {15, 16, 17, 31, 32, 33, 63, 64, 65, 259, 640, 1920})
+    {
+        Mat parent({5, width + 7}, CV_32FC1);
+        parent.setTo(Scalar::all(1));
+        Mat view = parent.colRange(1, width + 1);
+        view.setTo(Scalar::all(-0.0));
+        view.at<float>(1, width - 1) = 0.25f;
+        view.at<float>(2, width / 2) = std::numeric_limits<float>::quiet_NaN();
+        view.at<float>(2, width - 1) = -std::numeric_limits<float>::infinity();
+        for (int x = 0; x < width; ++x)
+        {
+            view.at<float>(3, x) = (x % 16 == 15 || x % 16 == 0) ? 1.0f : 0.0f;
+            view.at<float>(4, x) = -0.5f;
+        }
+        for (auto mode : {cpu::DispatchMode::Auto, cpu::DispatchMode::ScalarOnly,
+                          cpu::DispatchMode::OpenCVUIOnly})
+        {
+            cvh::test::DispatchModeGuard guard(mode);
+            std::vector<Point> points;
+            findNonZero(view, points);
+            std::vector<int> xy;
+            for (const auto& point : points)
+            {
+                xy.push_back(point.x);
+                xy.push_back(point.y);
+            }
+            EXPECT_TRUE(cvh_test_opencv_contract::validate_f32_nonzero_view(
+                5, width, view.data, view.step(0), xy.data(), points.size()));
+        }
+    }
+}
+
+TEST(OpenCVContractSmoke_TEST, find_nonzero_u8_matches_every_point_in_offset_views)
+{
+    for (int width : {31, 32, 33, 63, 64, 65, 127, 128, 129, 259, 1920})
+    {
+        Mat parent({4, width + 9}, CV_8UC1);
+        parent.setTo(Scalar::all(255));
+        Mat view = parent.colRange(3, width + 3);
+        for (int pattern = 0; pattern < 4; ++pattern)
+        {
+            view.setTo(Scalar::all(pattern == 3 ? 255 : 0));
+            if (pattern == 1)
+                view.at<uchar>(3, width - 1) = 1;
+            if (pattern == 2)
+                for (int x = 0; x < width; ++x)
+                    if ((x % 64 == 0 || x % 64 == 63) && x > 64)
+                        view.at<uchar>(2, x) = 128;
+            for (auto mode : {cpu::DispatchMode::Auto, cpu::DispatchMode::ScalarOnly,
+                              cpu::DispatchMode::OpenCVUIOnly})
+            {
+                cvh::test::DispatchModeGuard guard(mode);
+                std::vector<Point> points;
+                findNonZero(view, points);
+                std::vector<int> xy;
+                for (const auto& point : points)
+                {
+                    xy.push_back(point.x);
+                    xy.push_back(point.y);
+                }
+                EXPECT_TRUE(cvh_test_opencv_contract::validate_u8_nonzero_view(
+                    4, width, view.data, view.step(0), xy.data(), points.size()));
+            }
         }
     }
 }
@@ -1066,6 +1161,42 @@ TEST(OpenCVContractSmoke_TEST, normalize_u8_matches_upstream_on_padded_rows_and_
                     unit.data, unit.total() * unit.elemSize()));
             }
         }
+    }
+}
+
+TEST(OpenCVContractSmoke_TEST, wide_u8_rows_and_f32_masks_match_upstream)
+{
+    using namespace cvh_test_opencv_contract;
+    constexpr std::uint32_t seed = 0x52acb17u;
+    for (int cols : {16, 35, 67, 1921, 32769, 66561})
+    {
+        SCOPED_TRACE(cols);
+        for (int channels : {1, 3})
+        {
+            Mat parent({5, cols + 3}, CV_MAKETYPE(CV_8U, channels));
+            Mat src = parent.colRange(1, cols + 1);
+            fill_core_depth(src, CoreDepthId::U8, seed);
+            for (int op : {REDUCE_SUM, REDUCE_AVG, REDUCE_SUM2, REDUCE_MIN, REDUCE_MAX})
+            {
+                Mat dst;
+                reduce(src, dst, 1, op, CV_64F);
+                EXPECT_TRUE(validate_core_reduce_f64(CoreDepthId::U8, 5, cols, channels,
+                    seed, 1, op, dst.data, dst.total() * dst.elemSize()));
+            }
+        }
+        Mat parent({5, cols + 5}, CV_32FC1);
+        Mat src = parent.colRange(1, cols + 1);
+        fill_core_depth(src, CoreDepthId::F32, seed);
+        Mat dst;
+        run_core_layout_op(CoreLayoutOpId::CopyMask, src, CoreDepthId::F32, seed, dst);
+        EXPECT_TRUE(validate_core_layout_op(CoreLayoutOpId::CopyMask, CoreDepthId::F32,
+            5, cols, 1, seed, dst.data, dst.total() * dst.elemSize()));
+        for (int x = 1; x < cols; x += 13)
+            src.at<float>(2, x) = std::numeric_limits<float>::quiet_NaN();
+        Mat actual = src.clone();
+        patchNaNs(actual, -3.5);
+        EXPECT_TRUE(validate_patch_nans(5, cols, src.data, src.step(0),
+                                         actual.data, actual.total() * actual.elemSize()));
     }
 }
 
@@ -1255,6 +1386,58 @@ TEST(OpenCVContractSmoke_TEST, core_layout_ops_match_upstream_bytes)
                         actual.data,
                         actual.total() * actual.elemSize()));
             }
+        }
+    }
+}
+
+TEST(OpenCVContractSmoke_TEST, core_scalar_min_f32_matches_upstream)
+{
+    for (int cols : {1, 17, 640, 1920})
+    {
+        SCOPED_TRACE(cols);
+        Mat parent({5, cols + 3}, CV_32FC1);
+        fill_core_depth(parent, cvh_test_opencv_contract::CoreDepthId::F32, 0x5678u);
+        Mat src = parent(Range(0, 5), Range(1, cols + 1));
+        for (auto mode : {cpu::DispatchMode::Auto, cpu::DispatchMode::ScalarOnly})
+        {
+            cvh::test::DispatchModeGuard guard(mode);
+            Mat buffer = parent.clone();
+            Mat dst = buffer(Range(0, 5), Range(1, cols + 1));
+            min(dst, Scalar::all(0.375), dst);
+            Mat result = dst.clone();
+            EXPECT_TRUE(cvh_test_opencv_contract::validate_f32_scalar_min(
+                5, cols, src.data, src.step(0), result.data, result.total() * result.elemSize()));
+            for (int y = 0; y < 5; ++y)
+                for (int x : {0, cols + 1, cols + 2})
+                    EXPECT_EQ(buffer.at<float>(y, x), parent.at<float>(y, x));
+        }
+    }
+}
+
+TEST(OpenCVContractSmoke_TEST, core_insert_channel_matches_padded_upstream)
+{
+    constexpr int rows = 5;
+    for (const int cols : {15, 16, 17, 37, 67, 640})
+    {
+        Mat input({rows, cols + 3}, CV_8UC1);
+        Mat initial({rows + 2, cols + 4}, CV_8UC3);
+        fill_core_depth(input, cvh_test_opencv_contract::CoreDepthId::U8, 0x271928u);
+        fill_core_depth(initial, cvh_test_opencv_contract::CoreDepthId::U8, 0x8726u);
+        Mat plane = input(Range(0, rows), Range(1, cols + 1));
+        for (int channel = 0; channel < 3; ++channel)
+        for (auto mode : {cpu::DispatchMode::Auto, cpu::DispatchMode::ScalarOnly,
+                          cpu::DispatchMode::OpenCVUIOnly})
+        {
+            SCOPED_TRACE(cols);
+            SCOPED_TRACE(channel);
+            cvh::test::DispatchModeGuard guard(mode);
+            Mat actual = initial.clone(), expected = initial.clone();
+            Mat roi = actual(Range(1, rows + 1), Range(1, cols + 1));
+            insertChannel(plane, roi, channel);
+            EXPECT_TRUE(cvh_test_opencv_contract::validate_insert_channel(
+                rows, cols, channel, plane.data, plane.step(0),
+                expected.data, expected.step(0), actual.data,
+                actual.total() * actual.elemSize()));
         }
     }
 }
@@ -2348,6 +2531,48 @@ TEST(OpenCVContractSmoke_TEST, phase2_connected_components_match_upstream)
             stats.data, stats.total() * stats.elemSize(),
             centroids.data, centroids.total() * centroids.elemSize(),
             count)) << "connectivity=" << connectivity;
+    }
+}
+
+TEST(OpenCVContractSmoke_TEST, contours_match_on_padded_rows_and_wrapped_labels)
+{
+    for (int cols : {1, 7, 8, 9, 16, 17, 67, 320})
+    {
+        SCOPED_TRACE(cols);
+        Mat parent({39, cols + 5}, CV_8UC1);
+        parent.setTo(Scalar::all(153));
+        Mat src = parent(Range(1, 38), Range(1, cols + 1));
+        src.setTo(Scalar::all(0));
+        for (int y = 0; y < 37; y += 3)
+            for (int x = 0; x < cols; x += 3)
+                src.at<uchar>(y, x) = (x + y) % 2 ? 1 : 255;
+        if (cols >= 16)
+        {
+            for (int y = 11; y <= 23; ++y)
+                for (int x = 5; x <= 15; ++x)
+                    src.at<uchar>(y, x) = y == 11 || y == 23 || x == 5 || x == 15 ? 128 : 0;
+        }
+        const Mat original = parent.clone();
+        for (int mode : {RETR_EXTERNAL, RETR_LIST})
+        for (int method : {CHAIN_APPROX_NONE, CHAIN_APPROX_SIMPLE})
+        {
+            std::vector<std::vector<Point>> contours;
+            findContours(src, contours, mode, method, Point(-4, 7));
+            std::vector<int> xy;
+            std::vector<std::size_t> sizes;
+            for (const auto& contour : contours)
+            {
+                sizes.push_back(contour.size());
+                for (const auto& p : contour)
+                {
+                    xy.push_back(p.x);
+                    xy.push_back(p.y);
+                }
+            }
+            ASSERT_EQ(std::memcmp(original.data, parent.data, parent.total()), 0);
+            EXPECT_TRUE(cvh_test_opencv_contract::validate_contour_mask(37, cols,
+                src.data, src.step(0), mode, method, -4, 7, xy.data(), sizes.data(), sizes.size()));
+        }
     }
 }
 

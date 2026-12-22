@@ -4,6 +4,7 @@
 #include "math_ui.hpp"
 #include "../saturate.h"
 
+#include <algorithm>
 #include <cmath>
 #include <climits>
 #include <cstring>
@@ -38,7 +39,7 @@ inline void prepare_dst(const Mat& src, Mat& dst, int type, const char* fn_name)
         CV_Error_(Error::StsBadArg, ("%s expects non-empty src", fn_name));
     }
     const int dst_type = CV_MAKETYPE(CV_MAT_DEPTH(type), src.channels());
-    if (dst.empty() || dst.type() != dst_type || dst.shape() != src.shape())
+    if (dst.empty() || dst.type() != dst_type || dst.size != src.size)
     {
         dst.create(src.dims, src.size.p, dst_type);
     }
@@ -271,7 +272,15 @@ void apply_convert_scale_abs(const Mat& src,
         {
             const double value =
                 std::fabs(static_cast<double>(src_row[i]) * alpha + beta);
-            dst_row[i] = convert_scale_abs_cast(value);
+            if constexpr (std::is_same<T, uchar>::value)
+            {
+                // Clamp before rounding so mixed saturated and unsaturated
+                // pixels need no early exits. Keep zero first for NaN.
+                const double bounded = std::min(255.0, std::max(0.0, value));
+                dst_row[i] = static_cast<uchar>(std::nearbyint(bounded));
+            }
+            else
+                dst_row[i] = convert_scale_abs_cast(value);
         }
     }
 }

@@ -34,10 +34,8 @@ void expect_transpose2d_bytes_equal(
     const int cols = source.size[1];
     const size_t element_bytes =
         static_cast<size_t>(CV_ELEM_SIZE(source.type()));
-    const size_t source_row_bytes =
-        static_cast<size_t>(cols) * element_bytes;
-    const size_t destination_row_bytes =
-        static_cast<size_t>(rows) * element_bytes;
+    const size_t source_row_bytes = source.step(0);
+    const size_t destination_row_bytes = destination.step(0);
 
     for (int row = 0; row < rows; ++row)
     {

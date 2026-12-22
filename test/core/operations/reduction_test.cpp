@@ -291,6 +291,25 @@ TEST(ReductionTest, reduce_arg_ties_support_first_and_last_index)
 
 TEST(ReductionTest, normalize_u8_rounds_ties_even_and_keeps_masked_pixels_in_place)
 {
+    for (double alpha : {0., 0.5, 1., 1.25, 1.49})
+    {
+        Mat storage({3, 259}, CV_8UC1);
+        storage.setTo(Scalar::all(77));
+        Mat view = storage.colRange(1, 257);
+        for (int y = 0; y < 3; ++y)
+            for (int x = 0; x < 256; ++x)
+                view.at<uchar>(y, x) = static_cast<uchar>(x);
+        normalize(view, view, alpha, 0., NORM_INF);
+        EXPECT_NE(std::strstr(cpu::last_kernel_route(), "apply=u8_binary"), nullptr);
+        for (int y = 0; y < 3; ++y)
+        {
+            EXPECT_EQ(storage.at<uchar>(y, 0), 77);
+            EXPECT_EQ(storage.at<uchar>(y, 257), 77);
+            for (int x = 0; x < 256; ++x)
+                EXPECT_EQ(view.at<uchar>(y, x), std::nearbyint(x * static_cast<float>(alpha / 255.)));
+        }
+    }
+
     for (const int cols : {8, 255, 256, 257})
     {
         Mat src({1, cols}, CV_8UC1);

@@ -2,8 +2,16 @@
 #include "test/support/dispatch_mode_guard.hpp"
 
 #include "cvh/core/detail/cpu_features.hpp"
+#include <cstring>
 
 namespace {
+
+#if CVH_DETAIL_HAVE_GEMM_SME
+__attribute__((target("sme"), noinline)) bool has_16_streaming_lanes()
+{
+    return svcntsw() == 16;
+}
+#endif
 
 cvh::cpu::DispatchMode available_isa_mode()
 {
@@ -75,6 +83,51 @@ TEST(GemmIsaDispatchTest, auto_selects_isa_for_dense_fp32)
 
     expect_mat_close(actual, reference, 2e-3f, 2e-4f);
     EXPECT_EQ(cpu::last_dispatch_tag(), available_isa_tag());
+}
+
+TEST(GemmIsaDispatchTest, auto_fp32_full_tiles_and_tails_preserve_packed_results)
+{
+    const cvh::test::DispatchModeGuard guard;
+    using cpu::DispatchMode;
+    using cpu::DispatchTag;
+    const int shapes[][3] = {{32, 32, 32}, {64, 48, 96}, {65, 48, 96}, {64, 49, 96},
+                             {64, 48, 97}, {128, 128, 128}, {512, 512, 512}};
+    for (const auto& shape : shapes)
+    {
+        const int m = shape[0], k = shape[1], n = shape[2];
+        SCOPED_TRACE(::testing::Message() << m << "x" << k << "x" << n);
+        Mat a({m, k}, CV_32F), b({k, n}, CV_32F);
+        fill_mat_deterministic(a, 0.6f, -0.2f);
+        fill_mat_deterministic(b, 0.8f, 0.1f);
+        const auto packed = gemm_pack_b(b);
+        cpu::set_dispatch_mode(DispatchMode::ScalarOnly);
+        const auto reference = gemm(a, b);
+        EXPECT_EQ(cpu::last_dispatch_tag(), DispatchTag::Scalar);
+        cpu::set_dispatch_mode(DispatchMode::Auto);
+        const auto actual = gemm(a, b);
+        const auto tag = cpu::last_dispatch_tag();
+        const auto reused = gemm(a, packed);
+        EXPECT_EQ(cpu::last_dispatch_tag(), tag);
+        expect_mat_close(actual, reference, 2e-3f, 2e-4f);
+        expect_mat_close(reused, reference, 2e-3f, 2e-4f);
+        bool expect_sme = false;
+#if CVH_DETAIL_HAVE_GEMM_SME
+        expect_sme = __arm_has_sme() && has_16_streaming_lanes() &&
+                     m % 32 == 0 && n % 32 == 0 && k % 16 == 0;
+#endif
+        EXPECT_EQ(tag == DispatchTag::SME, expect_sme);
+        EXPECT_STREQ(cpu::last_kernel_route(), expect_sme
+            ? "gemm_nn:tile=32x32;b_panel=16;outer_product=fmopa" : cpu::dispatch_tag_name(tag));
+        if (cpu::neon_runtime_available())
+        {
+            cpu::set_dispatch_mode(DispatchMode::NeonOnly);
+            const auto neon = gemm(a, packed);
+            EXPECT_STREQ(cpu::last_kernel_route(), "neon");
+            ASSERT_EQ(cpu::last_dispatch_tag(), DispatchTag::NEON);
+            EXPECT_EQ(std::memcmp(actual.data, neon.data, actual.total() * sizeof(float)), 0);
+            EXPECT_EQ(std::memcmp(reused.data, neon.data, actual.total() * sizeof(float)), 0);
+        }
+    }
 }
 
 TEST(GemmIsaDispatchTest, forced_isa_nt_matches_scalar)

@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <limits>
 #include <numeric>
@@ -258,7 +259,10 @@ inline void copyTo(const Mat& src, Mat& dst, const Mat& mask)
     const size_t mask_step =
         mask.dims > 1 ? mask.step(0) : pixels_per_row;
 
-    if ((source.depth() == CV_8U || source.depth() == CV_8S) &&
+    // A masked F32C1 copy selects four raw bytes per pixel, just like U8C4.
+    // Reuse the byte kernel to preserve NaN payloads and signed zero.
+    const bool float_pixel = source.type() == CV_32FC1;
+    if ((float_pixel || source.depth() == CV_8U || source.depth() == CV_8S) &&
         detail::copy_ui::copy_masked_u8_rows(
             source.data,
             source_step,
@@ -268,7 +272,7 @@ inline void copyTo(const Mat& src, Mat& dst, const Mat& mask)
             dst_step,
             pixels_per_row,
             rows,
-            source.channels()))
+            float_pixel ? 4 : source.channels()))
     {
         cpu::set_last_dispatch_tag(cpu::DispatchTag::OpenCVUI);
         return;
@@ -697,42 +701,15 @@ inline void rotate(const Mat& src, Mat& dst, int rotateCode)
         dst,
         rotateCode == ROTATE_90_CLOCKWISE ? 1 : 0);
     const cpu::DispatchTag flip_tag = cpu::last_dispatch_tag();
-    const auto composite_tag = [](cpu::DispatchTag first,
-                                  cpu::DispatchTag second) {
-        if (first == cpu::DispatchTag::NEON ||
-            second == cpu::DispatchTag::NEON)
-        {
-            return cpu::DispatchTag::NEON;
-        }
-        if (first == cpu::DispatchTag::AVX2 ||
-            second == cpu::DispatchTag::AVX2)
-        {
-            return cpu::DispatchTag::AVX2;
-        }
-        if (first == cpu::DispatchTag::OpenCVUI ||
-            second == cpu::DispatchTag::OpenCVUI)
-        {
-            return cpu::DispatchTag::OpenCVUI;
-        }
-        return cpu::DispatchTag::Scalar;
-    };
-    cpu::set_last_dispatch_tag(composite_tag(transpose_tag, flip_tag));
-    if (rotateCode == ROTATE_90_CLOCKWISE)
-    {
-        cpu::set_last_kernel_route(
-            transpose_tag == cpu::DispatchTag::OpenCVUI
-                ? "rotate90_cw:transpose=opencv_ui;flip=opencv_ui;temporary=full"
-                : flip_tag == cpu::DispatchTag::OpenCVUI
-                      ? "rotate90_cw:transpose=scalar;flip=opencv_ui;temporary=full"
-                      : "rotate90_cw:transpose=scalar;flip=scalar;temporary=full");
-    }
-    else
-    {
-        cpu::set_last_kernel_route(
-            transpose_tag == cpu::DispatchTag::OpenCVUI
-                ? "rotate90_ccw:transpose=opencv_ui;flip=scalar;temporary=full"
-                : "rotate90_ccw:transpose=scalar;flip=scalar;temporary=full");
-    }
+    // The flip stage is either UI or scalar. A specialized transpose
+    // therefore determines the composite ISA, regardless of direction.
+    cpu::set_last_dispatch_tag(
+        transpose_tag == cpu::DispatchTag::Scalar ? flip_tag : transpose_tag);
+    static thread_local char route[80];
+    std::snprintf(route, sizeof(route), "rotate90_%s:transpose=%s;flip=%s;temporary=full",
+                  rotateCode == ROTATE_90_CLOCKWISE ? "cw" : "ccw",
+                  cpu::dispatch_tag_name(transpose_tag), cpu::dispatch_tag_name(flip_tag));
+    cpu::set_last_kernel_route(route);
 }
 
 inline void repeat(const Mat& src, int ny, int nx, Mat& dst)
@@ -844,18 +821,14 @@ inline void hconcat(const Mat& src1, const Mat& src2, Mat& dst)
         static_cast<size_t>(first.size.p[1]) * first.elemSize();
     const size_t second_bytes =
         static_cast<size_t>(second.size.p[1]) * second.elemSize();
+    const size_t first_stride = first.step(0);
+    const size_t second_stride = second.step(0);
+    const size_t output_stride = dst.step(0);
     for (int row = 0; row < first.size.p[0]; ++row)
     {
-        uchar* dst_row =
-            dst.data + static_cast<size_t>(row) * dst.step(0);
-        std::memcpy(
-            dst_row,
-            first.data + static_cast<size_t>(row) * first.step(0),
-            first_bytes);
-        std::memcpy(
-            dst_row + first_bytes,
-            second.data + static_cast<size_t>(row) * second.step(0),
-            second_bytes);
+        uchar* dst_row = dst.data + row * output_stride;
+        std::memcpy(dst_row, first.data + row * first_stride, first_bytes);
+        std::memcpy(dst_row + first_bytes, second.data + row * second_stride, second_bytes);
     }
     cpu::set_last_dispatch_tag(cpu::DispatchTag::Scalar);
 }

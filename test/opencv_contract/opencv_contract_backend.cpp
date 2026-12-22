@@ -422,6 +422,18 @@ bool validate_core_double_edge_op(CoreArrayOpId op,
     return matches_bytes(expected, actual_data, actual_bytes, 0);
 }
 
+bool validate_convert_scale_abs_u8(int rows, int cols, int channels,
+                                   const unsigned char* data, std::size_t step,
+                                   double alpha, double beta,
+                                   const void* actual_data, std::size_t actual_bytes)
+{
+    const cv::Mat src(rows, cols, CV_MAKETYPE(CV_8U, channels),
+                      const_cast<unsigned char*>(data), step);
+    cv::Mat expected;
+    cv::convertScaleAbs(src, expected, alpha, beta);
+    return matches_bytes(expected, actual_data, actual_bytes, 0);
+}
+
 bool validate_convert_scale_abs_edges(const void* actual_data,
                                       std::size_t actual_bytes)
 {
@@ -624,15 +636,8 @@ bool validate_core_reduction_summary(CoreDepthId depth,
     return true;
 }
 
-bool validate_core_nonzero_locations(CoreDepthId depth,
-                                     int rows,
-                                     int cols,
-                                     std::uint32_t seed,
-                                     const int* actual_xy,
-                                     std::size_t actual_count)
+static bool compare_nonzero_points(const cv::Mat& src, const int* actual_xy, std::size_t actual_count)
 {
-    cv::Mat src(rows, cols, CV_MAKETYPE(cv_depth(depth), 1));
-    fill_by_depth(src, depth, seed);
     cv::Mat expected;
     cv::findNonZero(src, expected);
     if (expected.total() != actual_count ||
@@ -652,6 +657,32 @@ bool validate_core_nonzero_locations(CoreDepthId depth,
     return true;
 }
 
+bool validate_f32_nonzero_view(int rows, int cols, const unsigned char* data, std::size_t stride,
+                              const int* actual_xy, std::size_t actual_count)
+{
+    const cv::Mat src(rows, cols, CV_32FC1, const_cast<unsigned char*>(data), stride);
+    return compare_nonzero_points(src, actual_xy, actual_count);
+}
+
+bool validate_u8_nonzero_view(int rows, int cols, const unsigned char* data, std::size_t stride,
+                              const int* actual_xy, std::size_t actual_count)
+{
+    const cv::Mat src(rows, cols, CV_8UC1, const_cast<unsigned char*>(data), stride);
+    return compare_nonzero_points(src, actual_xy, actual_count);
+}
+
+bool validate_core_nonzero_locations(CoreDepthId depth,
+                                     int rows,
+                                     int cols,
+                                     std::uint32_t seed,
+                                     const int* actual_xy,
+                                     std::size_t actual_count)
+{
+    cv::Mat src(rows, cols, CV_MAKETYPE(cv_depth(depth), 1));
+    fill_by_depth(src, depth, seed);
+    return compare_nonzero_points(src, actual_xy, actual_count);
+}
+
 bool validate_core_reduce_f64(CoreDepthId depth,
                               int rows,
                               int cols,
@@ -665,7 +696,14 @@ bool validate_core_reduce_f64(CoreDepthId depth,
     cv::Mat src(rows, cols, CV_MAKETYPE(cv_depth(depth), channels));
     fill_by_depth(src, depth, seed);
     cv::Mat expected;
-    cv::reduce(src, expected, dim, reduce_type, CV_64F);
+    if (depth == CoreDepthId::U8 && (reduce_type == cv::REDUCE_MIN || reduce_type == cv::REDUCE_MAX))
+    {
+        cv::Mat bytes;
+        cv::reduce(src, bytes, dim, reduce_type, CV_8U);
+        bytes.convertTo(expected, CV_64F);
+    }
+    else
+        cv::reduce(src, expected, dim, reduce_type, CV_64F);
     const double tolerance =
         depth == CoreDepthId::F32 ? 2e-6 : 2e-12;
     return matches_f64_values(
@@ -804,6 +842,27 @@ bool validate_core_layout_op(CoreLayoutOpId op,
         }
     }
     return matches_bytes(expected, actual_data, actual_bytes, 0);
+}
+
+bool validate_f32_scalar_min(int rows, int cols, void* source, std::size_t step,
+                             const void* actual, std::size_t actual_bytes)
+{
+    cv::Mat src(rows, cols, CV_32FC1, source, step);
+    cv::Mat result;
+    cv::min(src, 0.375, result);
+    return matches_bytes(result, actual, actual_bytes, 0);
+}
+
+bool validate_insert_channel(int rows, int cols, int channel,
+                             void* source, std::size_t source_step,
+                             void* reference, std::size_t destination_step,
+                             const void* actual, std::size_t actual_bytes)
+{
+    cv::Mat plane(rows, cols, CV_8UC1, source, source_step);
+    cv::Mat parent(rows + 2, cols + 4, CV_8UC3, reference, destination_step);
+    cv::Mat roi = parent(cv::Rect(1, 1, cols, rows));
+    cv::insertChannel(plane, roi, channel);
+    return matches_bytes(parent, actual, actual_bytes, 0);
 }
 
 bool validate_core_mix_channels(CoreDepthId depth,
@@ -1912,6 +1971,14 @@ bool validate_phase2_connected_components(int connectivity,
            matches_f64_values(centroids, actual_centroids, centroids_bytes, 1e-12);
 }
 
+bool validate_patch_nans(int rows, int cols, void* source, std::size_t step,
+                         const void* actual, std::size_t bytes)
+{
+    cv::Mat expected = cv::Mat(rows, cols, CV_32FC1, source, step).clone();
+    cv::patchNaNs(expected, -3.5);
+    return matches_bytes(expected, actual, bytes, 0);
+}
+
 bool validate_phase2_contours(int mode,
                               int method,
                               int offset_x,
@@ -1925,6 +1992,17 @@ bool validate_phase2_contours(int mode,
     cv::rectangle(image, cv::Rect(3, 2, 3, 3), cv::Scalar(0), cv::FILLED);
     image.at<unsigned char>(7, 9) = 255;
     image.at<unsigned char>(8, 10) = 255;
+    return validate_contour_mask(image.rows, image.cols, image.data, image.step,
+                                 mode, method, offset_x, offset_y, actual_xy,
+                                 actual_sizes, actual_contour_count);
+}
+
+bool validate_contour_mask(int rows, int cols, void* source, std::size_t step,
+                           int mode, int method, int offset_x, int offset_y,
+                           const int* actual_xy, const std::size_t* actual_sizes,
+                           std::size_t actual_contour_count)
+{
+    cv::Mat image(rows, cols, CV_8UC1, source, step);
     std::vector<std::vector<cv::Point>> expected;
     cv::findContours(image, expected, mode, method, cv::Point(offset_x, offset_y));
     if (expected.size() != actual_contour_count ||
