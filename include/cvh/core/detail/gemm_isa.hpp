@@ -42,6 +42,14 @@ inline cpu::DispatchTag dispatch_tag(Backend backend)
     }
 }
 
+inline void record_dispatch(Backend backend, bool use_ui)
+{
+    const auto tag = backend != Backend::None ? dispatch_tag(backend) :
+                     use_ui ? cpu::DispatchTag::OpenCVUI : cpu::DispatchTag::Scalar;
+    cpu::set_last_dispatch_tag(tag);
+    cpu::set_last_kernel_route(cpu::dispatch_tag_name(tag));
+}
+
 inline Backend best_auto_backend()
 {
     const cpu::Isa isa = cpu::best_available_isa();

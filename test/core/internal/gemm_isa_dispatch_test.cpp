@@ -116,10 +116,13 @@ TEST(GemmIsaDispatchTest, auto_fp32_full_tiles_and_tails_preserve_packed_results
                      m % 32 == 0 && n % 32 == 0 && k % 16 == 0;
 #endif
         EXPECT_EQ(tag == DispatchTag::SME, expect_sme);
+        EXPECT_STREQ(cpu::last_kernel_route(), expect_sme
+            ? "gemm_nn:tile=32x32;b_panel=16;outer_product=fmopa" : cpu::dispatch_tag_name(tag));
         if (cpu::neon_runtime_available())
         {
             cpu::set_dispatch_mode(DispatchMode::NeonOnly);
             const auto neon = gemm(a, packed);
+            EXPECT_STREQ(cpu::last_kernel_route(), "neon");
             ASSERT_EQ(cpu::last_dispatch_tag(), DispatchTag::NEON);
             EXPECT_EQ(std::memcmp(actual.data, neon.data, actual.total() * sizeof(float)), 0);
             EXPECT_EQ(std::memcmp(reused.data, neon.data, actual.total() * sizeof(float)), 0);

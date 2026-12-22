@@ -352,11 +352,7 @@ void gemm_impl_naive(const Mat& a, const Mat& b, Mat& c)
         b.type() == CV_32F &&
         (N == 1 ? detail::gemm_ui::can_vectorize_nt(K)
                 : detail::gemm_ui::can_vectorize_nn(N));
-    cpu::set_last_dispatch_tag(
-        isa_backend != detail::gemm_isa::Backend::None
-            ? detail::gemm_isa::dispatch_tag(isa_backend)
-            : use_ui ? cpu::DispatchTag::OpenCVUI
-                     : cpu::DispatchTag::Scalar);
+    detail::gemm_isa::record_dispatch(isa_backend, use_ui);
 
     for_each_gemm_batch(out_loop, M, N, K, [&](size_t i) {
         size_t tmp = i;
@@ -503,11 +499,7 @@ void gemm_impl_naive_packed(const Mat& a, const GemmPackedB& packed_b, Mat& c)
         packed_b.type == CV_32F &&
         (N == 1 ? detail::gemm_ui::can_vectorize_nt(K)
                 : detail::gemm_ui::can_vectorize_nn(N));
-    cpu::set_last_dispatch_tag(
-        isa_backend != detail::gemm_isa::Backend::None
-            ? detail::gemm_isa::dispatch_tag(isa_backend)
-            : use_ui ? cpu::DispatchTag::OpenCVUI
-                     : cpu::DispatchTag::Scalar);
+    detail::gemm_isa::record_dispatch(isa_backend, use_ui);
 
     for_each_gemm_batch(out_loop, M, N, K, [&](size_t i) {
         size_t tmp = i;
@@ -740,11 +732,7 @@ void gemm_impl_row(const Mat& a, const Mat& b, const Mat* b_scales, Mat& c)
     }
     const bool use_ui =
         b.type() == CV_32F && detail::gemm_ui::can_vectorize_nt(K);
-    cpu::set_last_dispatch_tag(
-        isa_backend != detail::gemm_isa::Backend::None
-            ? detail::gemm_isa::dispatch_tag(isa_backend)
-            : use_ui ? cpu::DispatchTag::OpenCVUI
-                     : cpu::DispatchTag::Scalar);
+    detail::gemm_isa::record_dispatch(isa_backend, use_ui);
 
     for_each_gemm_batch(out_loop, M, N, K, [&](size_t i) {
         size_t tmp = i;

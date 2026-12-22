@@ -42,7 +42,10 @@ The [division and scan results](https://github.com/zihaomu/cvh/blob/0dabec7/doc/
 and [ARM transpose results](https://github.com/zihaomu/cvh/blob/0dabec7/doc/cvh-p8-g42.md)
 describe earlier measured revisions. Test with `cvh_test_core`,
 `cvh_test_gemm_isa` and `cvh_test_opencv_contract_smoke`.
-Both header inventories require 234 Core tests.
+Both header inventories require 234 Core tests. Review identified a missing
+NEON label in 90-degree rotations. Both directions now report the observed
+transpose and flip routes, with forced-mode byte comparisons. GEMM also
+refreshes its route when switching from SME to another backend.
 
 Keep the random engine and standard distributions unchanged. Compare
 output bytes and subsequent random state between scalar and automatic modes.

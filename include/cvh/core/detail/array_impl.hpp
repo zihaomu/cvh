@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <limits>
 #include <numeric>
@@ -700,53 +701,15 @@ inline void rotate(const Mat& src, Mat& dst, int rotateCode)
         dst,
         rotateCode == ROTATE_90_CLOCKWISE ? 1 : 0);
     const cpu::DispatchTag flip_tag = cpu::last_dispatch_tag();
-    const auto composite_tag = [](cpu::DispatchTag first,
-                                  cpu::DispatchTag second) {
-        if (first == cpu::DispatchTag::NEON ||
-            second == cpu::DispatchTag::NEON)
-        {
-            return cpu::DispatchTag::NEON;
-        }
-        if (first == cpu::DispatchTag::AVX2 ||
-            second == cpu::DispatchTag::AVX2)
-        {
-            return cpu::DispatchTag::AVX2;
-        }
-        if (first == cpu::DispatchTag::OpenCVUI ||
-            second == cpu::DispatchTag::OpenCVUI)
-        {
-            return cpu::DispatchTag::OpenCVUI;
-        }
-        return cpu::DispatchTag::Scalar;
-    };
-    cpu::set_last_dispatch_tag(composite_tag(transpose_tag, flip_tag));
-    if (transpose_tag == cpu::DispatchTag::AVX2)
-    {
-        const bool ui = flip_tag == cpu::DispatchTag::OpenCVUI;
-        if (rotateCode == ROTATE_90_CLOCKWISE)
-            cpu::set_last_kernel_route(ui ? "rotate90_cw:transpose=avx2;flip=opencv_ui;temporary=full"
-                                          : "rotate90_cw:transpose=avx2;flip=scalar;temporary=full");
-        else
-            cpu::set_last_kernel_route(ui ? "rotate90_ccw:transpose=avx2;flip=opencv_ui;temporary=full"
-                                          : "rotate90_ccw:transpose=avx2;flip=scalar;temporary=full");
-        return;
-    }
-    if (rotateCode == ROTATE_90_CLOCKWISE)
-    {
-        cpu::set_last_kernel_route(
-            transpose_tag == cpu::DispatchTag::OpenCVUI
-                ? "rotate90_cw:transpose=opencv_ui;flip=opencv_ui;temporary=full"
-                : flip_tag == cpu::DispatchTag::OpenCVUI
-                      ? "rotate90_cw:transpose=scalar;flip=opencv_ui;temporary=full"
-                      : "rotate90_cw:transpose=scalar;flip=scalar;temporary=full");
-    }
-    else
-    {
-        cpu::set_last_kernel_route(
-            transpose_tag == cpu::DispatchTag::OpenCVUI
-                ? "rotate90_ccw:transpose=opencv_ui;flip=scalar;temporary=full"
-                : "rotate90_ccw:transpose=scalar;flip=scalar;temporary=full");
-    }
+    // The flip stage is either UI or scalar. A specialized transpose
+    // therefore determines the composite ISA, regardless of direction.
+    cpu::set_last_dispatch_tag(
+        transpose_tag == cpu::DispatchTag::Scalar ? flip_tag : transpose_tag);
+    static thread_local char route[80];
+    std::snprintf(route, sizeof(route), "rotate90_%s:transpose=%s;flip=%s;temporary=full",
+                  rotateCode == ROTATE_90_CLOCKWISE ? "cw" : "ccw",
+                  cpu::dispatch_tag_name(transpose_tag), cpu::dispatch_tag_name(flip_tag));
+    cpu::set_last_kernel_route(route);
 }
 
 inline void repeat(const Mat& src, int ny, int nx, Mat& dst)

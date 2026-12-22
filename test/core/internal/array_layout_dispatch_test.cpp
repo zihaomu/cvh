@@ -1,6 +1,8 @@
 #include "test/core/support/array_layout_test_utils.hpp"
 #include "test/support/dispatch_mode_guard.hpp"
 
+#include <string>
+
 TEST(ArrayLayoutDispatchInternalTest, masked_copy_matches_scalar_for_common_u8_layouts_and_tail)
 {
     const cvh::test::DispatchModeGuard dispatch_mode_guard;
@@ -226,6 +228,29 @@ TEST(ArrayLayoutDispatchInternalTest, flip_and_rotate_ui_match_scalar_for_roi_an
         Mat alias = source.clone();
         rotate(alias, alias, rotate_code);
         expect_same_bytes(auto_dst, alias);
+    }
+    Mat packed({19, 33}, CV_8UC3);
+    fill_incrementing_bytes(packed, 7);
+    for (int direction : {ROTATE_90_CLOCKWISE, ROTATE_90_COUNTERCLOCKWISE})
+    {
+        Mat expected, actual;
+        cpu::set_dispatch_mode(cpu::DispatchMode::ScalarOnly);
+        rotate(packed, expected, direction);
+        for (auto mode : {cpu::DispatchMode::NeonOnly, cpu::DispatchMode::Avx2Only})
+        {
+            cpu::set_dispatch_mode(mode);
+            rotate(packed, actual, direction);
+            const auto tag = mode == cpu::DispatchMode::NeonOnly && cpu::neon_runtime_available()
+                ? cpu::DispatchTag::NEON
+                : mode == cpu::DispatchMode::Avx2Only && cpu::avx2_fma_runtime_available()
+                    ? cpu::DispatchTag::AVX2 : cpu::DispatchTag::Scalar;
+            EXPECT_EQ(cpu::last_dispatch_tag(), tag);
+            const std::string route = std::string(direction == ROTATE_90_CLOCKWISE
+                ? "rotate90_cw:transpose=" : "rotate90_ccw:transpose=") +
+                cpu::dispatch_tag_name(tag) + ";flip=scalar;temporary=full";
+            EXPECT_EQ(route, cpu::last_kernel_route());
+            expect_same_bytes(expected, actual);
+        }
     }
     cpu::set_dispatch_mode(cpu::DispatchMode::Auto);
 }
