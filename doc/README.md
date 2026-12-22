@@ -209,6 +209,7 @@ Each step has its own commit and experiment record. The last row links to the hi
 ### P8 filtering, transpose, matrix multiplication and timing stability
 - [G36 固定高斯滤波 AVX2 中间行的对齐](cvh-p8-g36.md)
 - [G37 AVX2 三通道转置与连续写入](cvh-p8-g37.md)
+- [G38 M5 上用 SME 计算单精度矩阵乘法](cvh-p8-g38.md)
 
 ## Project Reviews
 

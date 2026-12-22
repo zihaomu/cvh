@@ -22,6 +22,7 @@ enum class DispatchTag
     OpenCVUI,
     NEON,
     AVX2,
+    SME,
 };
 
 inline std::atomic<DispatchMode> g_dispatch_mode {DispatchMode::Auto};
@@ -83,6 +84,8 @@ inline const char* dispatch_tag_name(DispatchTag tag)
             return "neon";
         case DispatchTag::AVX2:
             return "avx2";
+        case DispatchTag::SME:
+            return "sme";
         case DispatchTag::Unknown:
         default:
             return "unknown";
