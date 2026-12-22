@@ -23,7 +23,10 @@ TEST(TransposeInternalTest, packed_c3_matches_byte_reference_with_unaligned_edge
                                                     rows, cols, lane, 3);
                     const bool avx = rows >= 8 && cols >= 8 && cpu::avx2_fma_runtime_available() &&
                         (mode == DispatchMode::Auto || mode == DispatchMode::Avx2Only);
-                    EXPECT_EQ(cpu::last_dispatch_tag(), avx ? cpu::DispatchTag::AVX2 : cpu::DispatchTag::Scalar);
+                    const bool neon = rows >= 8 && cols >= 8 && cpu::neon_runtime_available() &&
+                        (mode == DispatchMode::Auto || mode == DispatchMode::NeonOnly);
+                    EXPECT_EQ(cpu::last_dispatch_tag(), avx ? cpu::DispatchTag::AVX2 :
+                                                       neon ? cpu::DispatchTag::NEON : cpu::DispatchTag::Scalar);
                     ASSERT_EQ(actual, expected);
                 }
             }
