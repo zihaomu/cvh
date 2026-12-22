@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <vector>
 
 namespace cvh {
@@ -187,8 +188,10 @@ inline int resolve_resize_dim(int src_dim, int dsize_dim, double scale)
     }
     if (scale > 0.0)
     {
-        const int scaled = static_cast<int>(std::lround(static_cast<double>(src_dim) * scale));
-        return std::max(1, scaled);
+        // Match cvRound (nearest even under the default rounding mode).
+        const double scaled = std::nearbyint(src_dim * scale);
+        if (scaled > 0 && scaled <= std::numeric_limits<int>::max())
+            return static_cast<int>(scaled);
     }
     return 0;
 }
@@ -196,6 +199,109 @@ inline int resolve_resize_dim(int src_dim, int dsize_dim, double scale)
 inline float lerp(float a, float b, float t)
 {
     return a + (b - a) * t;
+}
+
+struct SamplingWindow
+{
+    const uchar* base_data = nullptr;
+    int rows = 0;
+    int cols = 0;
+    int row_offset = 0;
+    int col_offset = 0;
+    bool use_parent_window = false;
+};
+
+inline SamplingWindow resolve_sampling_window(const Mat& src, bool use_isolated_border)
+{
+    SamplingWindow window;
+    window.base_data = src.data;
+    window.rows = src.size[0];
+    window.cols = src.size[1];
+    window.row_offset = 0;
+    window.col_offset = 0;
+    window.use_parent_window = false;
+
+    const auto& root = src.extrInfo;
+    if (use_isolated_border || !root || !root->base || root->stride != src.step(0))
+    {
+        return window;
+    }
+
+    const size_t row_step = src.step(0);
+    const size_t pixel_step = src.elemSize();
+    if (row_step == 0 || pixel_step == 0 || row_step < pixel_step)
+    {
+        return window;
+    }
+
+    const std::ptrdiff_t byte_offset = src.data - root->base;
+    if (byte_offset < 0)
+    {
+        return window;
+    }
+
+    const size_t offset = static_cast<size_t>(byte_offset);
+    if (offset / row_step >= static_cast<size_t>(root->rows))
+    {
+        return window;
+    }
+
+    const size_t row_offset = offset / row_step;
+    const size_t row_inner_bytes = offset % row_step;
+    if (row_inner_bytes % pixel_step != 0)
+    {
+        return window;
+    }
+
+    const size_t col_offset = row_inner_bytes / pixel_step;
+    const size_t parent_rows = static_cast<size_t>(root->rows);
+    const size_t parent_cols = static_cast<size_t>(root->cols);
+    if (parent_rows == 0 || parent_cols == 0)
+    {
+        return window;
+    }
+
+    if (row_offset + static_cast<size_t>(src.size[0]) > parent_rows ||
+        col_offset + static_cast<size_t>(src.size[1]) > parent_cols)
+    {
+        return window;
+    }
+
+    window.base_data = root->base;
+    window.rows = static_cast<int>(parent_rows);
+    window.cols = static_cast<int>(parent_cols);
+    window.row_offset = static_cast<int>(row_offset);
+    window.col_offset = static_cast<int>(col_offset);
+    window.use_parent_window = true;
+    return window;
+}
+
+// Include only the required parent pixels. For asymmetric filters the
+// opposite side must also cover reflected samples at a parent boundary.
+inline Mat expand_roi(const Mat& src, int& top, int& bottom, int& left, int& right)
+{
+    const auto w = resolve_sampling_window(src, false);
+    top = std::min(top, w.row_offset);
+    bottom = std::min(bottom, w.rows - w.row_offset - src.size[0]);
+    left = std::min(left, w.col_offset);
+    right = std::min(right, w.cols - w.col_offset - src.size[1]);
+    Mat view = src;
+    view.data -= static_cast<size_t>(top) * src.step(0) + static_cast<size_t>(left) * src.elemSize();
+    view.size.p[0] += top + bottom;
+    view.size.p[1] += left + right;
+    return view;
+}
+
+template<class Filter>
+inline void filter_parent_roi(const Mat& src, Mat& dst, int rx, int ry, Filter filter)
+{
+    int top = ry, bottom = ry, left = rx, right = rx;
+    const Mat view = expand_roi(src, top, bottom, left, right);
+    Mat filtered;
+    filter(view, filtered);
+    const Mat result = filtered(Range(top, top + src.size[0]), Range(left, left + src.size[1]));
+    dst.create(result.dims, result.size.p, result.type());
+    result.copyTo(dst);
 }
 
 inline int normalize_border_type(int border_type)

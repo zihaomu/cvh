@@ -20,12 +20,14 @@ int max_abs_diff_u8(const Mat& a, const Mat& b)
         return 255;
     }
 
-    const size_t count = a.total() * static_cast<size_t>(a.channels());
+    const size_t count = static_cast<size_t>(a.size[1]) * a.channels();
     int max_diff = 0;
-    for (size_t i = 0; i < count; ++i)
+    for (int y = 0; y < a.size[0]; ++y)
     {
-        const int diff = std::abs(static_cast<int>(a.data[i]) - static_cast<int>(b.data[i]));
-        max_diff = std::max(max_diff, diff);
+        const auto* pa = reinterpret_cast<const uchar*>(a.data + y * a.step(0));
+        const auto* pb = reinterpret_cast<const uchar*>(b.data + y * b.step(0));
+        for (size_t i = 0; i < count; ++i)
+            max_diff = std::max(max_diff, std::abs(pa[i] - pb[i]));
     }
     return max_diff;
 }
@@ -37,14 +39,14 @@ float max_abs_diff_f32(const Mat& a, const Mat& b)
         return 1e9f;
     }
     CV_Assert(a.depth() == CV_32F);
-    const size_t count = a.total() * static_cast<size_t>(a.channels());
-    const float* pa = reinterpret_cast<const float*>(a.data);
-    const float* pb = reinterpret_cast<const float*>(b.data);
-    float max_diff = 0.0f;
-    for (size_t i = 0; i < count; ++i)
+    const size_t count = static_cast<size_t>(a.size[1]) * a.channels();
+    float max_diff = 0;
+    for (int y = 0; y < a.size[0]; ++y)
     {
-        const float diff = std::fabs(pa[i] - pb[i]);
-        max_diff = std::max(max_diff, diff);
+        const auto* pa = reinterpret_cast<const float*>(a.data + y * a.step(0));
+        const auto* pb = reinterpret_cast<const float*>(b.data + y * b.step(0));
+        for (size_t i = 0; i < count; ++i)
+            max_diff = std::max(max_diff, std::abs(pa[i] - pb[i]));
     }
     return max_diff;
 }
@@ -299,6 +301,7 @@ Mat gaussian_blur_reference_u8(const Mat& src, Size ksize, double sigmaX, double
     const bool fixed5x5 =
         ksize.width == 5 && ksize.height == 5 &&
         sigmaX <= 0.0 && sigmaY <= 0.0;
+    const bool binomial = ksize.width == 3 && ksize.height == 3 && sigmaX <= 0 && sigmaY <= 0;
     if (sigmaX <= 0.0)
     {
         sigmaX = default_sigma_for_ksize(ksize.width);
@@ -325,10 +328,10 @@ Mat gaussian_blur_reference_u8(const Mat& src, Size ksize, double sigmaX, double
         {0.0625f, 0.25f, 0.375f, 0.25f, 0.0625f};
     const std::vector<float> kx =
         fixed5x5 ? fixed_kernel
-                 : gaussian_kernel_1d(ksize.width, sigmaX);
+                 : binomial ? std::vector<float>{1.f / 4, 2.f / 4, 1.f / 4} : gaussian_kernel_1d(ksize.width, sigmaX);
     const std::vector<float> ky =
         fixed5x5 ? fixed_kernel
-                 : gaussian_kernel_1d(ksize.height, sigmaY);
+                 : binomial ? std::vector<float>{1.f / 4, 2.f / 4, 1.f / 4} : gaussian_kernel_1d(ksize.height, sigmaY);
 
     std::vector<float> tmp(static_cast<size_t>(rows) * cols * channels, 0.0f);
 
@@ -394,6 +397,7 @@ Mat gaussian_blur_reference_f32(const Mat& src, Size ksize, double sigmaX, doubl
     CV_Assert(ksize.width > 0 && ksize.height > 0);
     CV_Assert((ksize.width & 1) && (ksize.height & 1));
 
+    const bool binomial = ksize.width == 3 && ksize.height == 3 && sigmaX <= 0 && sigmaY <= 0;
     if (sigmaX <= 0.0)
     {
         sigmaX = default_sigma_for_ksize(ksize.width);
@@ -416,8 +420,8 @@ Mat gaussian_blur_reference_f32(const Mat& src, Size ksize, double sigmaX, doubl
 
     const int rx = ksize.width / 2;
     const int ry = ksize.height / 2;
-    const std::vector<float> kx = gaussian_kernel_1d(ksize.width, sigmaX);
-    const std::vector<float> ky = gaussian_kernel_1d(ksize.height, sigmaY);
+    const std::vector<float> kx = binomial ? std::vector<float>{1.f / 4, 2.f / 4, 1.f / 4} : gaussian_kernel_1d(ksize.width, sigmaX);
+    const std::vector<float> ky = binomial ? std::vector<float>{1.f / 4, 2.f / 4, 1.f / 4} : gaussian_kernel_1d(ksize.height, sigmaY);
 
     std::vector<float> tmp(static_cast<size_t>(rows) * cols * channels, 0.0f);
 

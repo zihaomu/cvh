@@ -696,6 +696,19 @@ bool validate_core_reduce_arg(CoreDepthId depth,
     return matches_bytes(expected, actual_data, actual_bytes, 0);
 }
 
+bool validate_normalize_u8(int rows, int cols, int channels, void* src, std::size_t step,
+                           void* mask, std::size_t mask_step, int mode, double alpha, double beta,
+                           const void* actual, std::size_t bytes)
+{
+    const cv::Mat input(rows, cols, CV_MAKETYPE(CV_8U, channels), src, step);
+    cv::Mat selection;
+    if (mask)
+        selection = cv::Mat(rows, cols, CV_8UC1, mask, mask_step);
+    cv::Mat expected(rows, cols, input.type(), cv::Scalar::all(73));
+    cv::normalize(input, expected, alpha, beta, mode, -1, selection);
+    return matches_bytes(expected, actual, bytes, 0);
+}
+
 bool validate_core_normalize_l2_f64(CoreDepthId depth,
                                     int rows,
                                     int cols,
@@ -1402,6 +1415,88 @@ bool validate_imgproc_pyramid_color_u8(ImgprocPyramidColorOpId op,
         expected, actual_data, actual_bytes, tolerance);
 }
 
+bool validate_padded_image(PaddedOp op, const void* actual, std::size_t bytes)
+{
+    const bool yuv = op == PaddedOp::Nv12 || op == PaddedOp::Nv21;
+    cv::Mat storage(yuv ? 12 : 9, 40, CV_8UC1);
+    for (int i = 0; i < storage.rows * storage.cols; ++i)
+        storage.data[i] = static_cast<unsigned char>(i * 37 + 11);
+    const cv::Mat src = storage.colRange(1, yuv ? 35 : 36);
+    cv::Mat expected;
+    if (yuv)
+        cv::cvtColor(src, expected, op == PaddedOp::Nv12 ? cv::COLOR_YUV2BGR_NV12 : cv::COLOR_YUV2BGR_NV21);
+    else if (op == PaddedOp::Erode)
+        cv::erode(src, expected, cv::Mat(), cv::Point(-1, -1), 1, cv::BORDER_REPLICATE | cv::BORDER_ISOLATED);
+    else if (op == PaddedOp::Dilate)
+        cv::dilate(src, expected, cv::Mat(), cv::Point(-1, -1), 1, cv::BORDER_REPLICATE | cv::BORDER_ISOLATED);
+    else
+    {
+        const int method = op == PaddedOp::Gradient ? cv::MORPH_GRADIENT
+                         : op == PaddedOp::TopHat ? cv::MORPH_TOPHAT : cv::MORPH_BLACKHAT;
+        cv::morphologyEx(src, expected, method, cv::Mat(), cv::Point(-1, -1), 1,
+                         cv::BORDER_REPLICATE | cv::BORDER_ISOLATED);
+    }
+    return matches_bytes(expected, actual, bytes, 0);
+}
+
+bool validate_roi_filter(RoiFilter op, int top, int left, int border,
+                         const void* actual, std::size_t bytes)
+{
+    cv::Mat parent(5, 5, CV_8UC1);
+    for (int i = 0; i < 25; ++i)
+        parent.data[i] = static_cast<unsigned char>(i);
+    if (op == RoiFilter::GaussianTie)
+    {
+        parent.setTo(0);
+        parent.data[12] = 2;
+    }
+    const cv::Mat roi = parent(cv::Rect(left, top, 3, 3));
+    cv::Mat expected;
+    if (op == RoiFilter::Pad)
+        cv::copyMakeBorder(roi, expected, 1, 1, 1, 1, border);
+    else if (op == RoiFilter::Box)
+        cv::boxFilter(roi, expected, -1, cv::Size(3, 3), cv::Point(-1, -1), true, border);
+    else
+        cv::GaussianBlur(roi, expected, cv::Size(3, 3), 0, 0, border);
+    return matches_bytes(expected, actual, bytes, 0);
+}
+
+bool validate_resize_f32(int rows, int cols, int channels, void* src, std::size_t step,
+                          int width, int height, double fx, double fy, int method,
+                          int out_rows, int out_cols, const void* actual, std::size_t bytes)
+{
+    cv::Mat input(rows, cols, CV_MAKETYPE(CV_32F, channels), src, step);
+    cv::Mat expected;
+    cv::resize(input, expected, cv::Size(width, height), fx, fy, method);
+    if (method == cv::INTER_LINEAR)
+    {
+        if (expected.rows != out_rows || expected.cols != out_cols ||
+            bytes != expected.total() * expected.elemSize())
+            return false;
+        const cv::Mat output(out_rows, out_cols, expected.type(), const_cast<void*>(actual));
+        return cv::checkRange(output) && cv::norm(expected, output, cv::NORM_INF) <= 1e-5;
+    }
+    return expected.rows == out_rows && expected.cols == out_cols &&
+           matches_bytes(expected, actual, bytes, 0);
+}
+
+bool validate_resize_scale(double fx, double fy, int method, int rows, int cols,
+                           const void* actual, std::size_t bytes)
+{
+    cv::Mat src(5, 5, CV_8UC1), expected;
+    fill_u8(src, 123u);
+    try
+    {
+        cv::resize(src, expected, cv::Size(), fx, fy, method);
+    }
+    catch (const cv::Exception&)
+    {
+        return actual == nullptr;
+    }
+    return expected.rows == rows && expected.cols == cols &&
+           matches_bytes(expected, actual, bytes, method == cv::INTER_LINEAR ? 1 : 0);
+}
+
 bool validate_imgproc_resize_linear_u8(int src_rows,
                                        int src_cols,
                                        int dst_rows,
@@ -1736,6 +1831,16 @@ bool validate_phase2_random_zero_stddev(const void* actual_data,
               cv::Scalar(-10.0, 12.6, 300.0, 42.0),
               cv::Scalar::all(0.0));
     return matches_bytes(expected, actual_data, actual_bytes, 0);
+}
+
+bool validate_affine_f32_c3_to_c4(int rows, int cols, void* src, std::size_t step,
+                                  void* matrix, const void* actual, std::size_t bytes)
+{
+    cv::Mat input(rows, cols, CV_32FC3, src, step);
+    cv::Mat coefficients(4, 4, CV_64FC1, matrix);
+    cv::Mat expected;
+    cv::transform(input, expected, coefficients);
+    return matches_float_values(expected, actual, bytes, 1e-6);
 }
 
 bool validate_phase2_transform(const void* actual_data,

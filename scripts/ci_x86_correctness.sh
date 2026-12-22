@@ -139,6 +139,7 @@ cmake --build "${SANITIZER_BUILD_DIR}" \
   cvh_test_core \
   cvh_test_imgproc \
   cvh_test_imgcodecs \
+  cvh_test_gemm_isa \
   cvh_opencv_intrin_x86_smoke
 cmake -E make_directory "${SANITIZER_REPORT_DIR}"
 
@@ -147,7 +148,7 @@ SANITIZER_ENV=(
   ASAN_OPTIONS=detect_leaks=1:halt_on_error=1:abort_on_error=1
   UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_stacktrace=1
 )
-for target in cvh_test_core cvh_test_imgproc cvh_test_imgcodecs; do
+for target in cvh_test_core cvh_test_imgproc cvh_test_imgcodecs cvh_test_gemm_isa; do
   if ! run_gtest_report \
     "${SANITIZER_BUILD_DIR}/${target}" \
     "${SANITIZER_REPORT_DIR}/${target}.xml" \

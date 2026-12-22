@@ -169,6 +169,17 @@ inline void copyMakeBorder(const Mat& src,
                            int borderType,
                            const Scalar& value = Scalar())
 {
+    if (src.extrInfo && !(borderType & BORDER_ISOLATED) && !src.empty() &&
+        top >= 0 && bottom >= 0 && left >= 0 && right >= 0)
+    {
+        int t = top, b = bottom, l = left, r = right;
+        const Mat view = detail::expand_roi(src, t, b, l, r);
+        Mat result;
+        detail::copy_make_border_fast_impl(view, result, top - t, bottom - b, left - l, right - r, borderType, value);
+        dst.create(result.dims, result.size.p, result.type());
+        result.copyTo(dst);
+        return;
+    }
     detail::copy_make_border_fast_impl(src, dst, top, bottom, left, right, borderType, value);
 }
 

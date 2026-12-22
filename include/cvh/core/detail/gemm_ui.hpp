@@ -1,6 +1,7 @@
 #ifndef CVH_CORE_DETAIL_GEMM_UI_HPP
 #define CVH_CORE_DETAIL_GEMM_UI_HPP
 
+#include "gemm_reduction.hpp"
 #include "dispatch_control.h"
 #include "../simd/opencv_ui.h"
 
@@ -110,11 +111,11 @@ inline void kernel_nn_row_f32(const float* a,
 }
 
 template <int Rows>
-inline void kernel_nn_block_4x2_f32(const float* a,
+inline void kernel_nn_panel_4x2_f32(const float* a,
                                     const float* b,
                                     float* c,
                                     int n,
-                                    int k)
+                                    int k, int begin, int end)
 {
 #if CVH_DETAIL_HAVE_OPENCV_UI && (CV_SIMD || CV_SIMD_SCALABLE) && \
     (CV_NEON || CV_SSE2 || CV_AVX2 || CV_AVX512_SKX)
@@ -130,7 +131,7 @@ inline void kernel_nn_block_4x2_f32(const float* a,
             sum1[row] = cv::vx_setzero_f32();
         }
 
-        for (int inner = 0; inner < k; ++inner)
+        for (int inner = begin; inner < end; ++inner)
         {
             const float* b_row =
                 b + static_cast<size_t>(inner) *
@@ -155,6 +156,11 @@ inline void kernel_nn_block_4x2_f32(const float* a,
                 c + static_cast<size_t>(row) *
                         static_cast<size_t>(n) +
                 static_cast<size_t>(col);
+            if (begin)
+            {
+                sum0[row] = cv::v_add(sum0[row], cv::vx_load(c_row));
+                sum1[row] = cv::v_add(sum1[row], cv::vx_load(c_row + lanes));
+            }
             cv::vx_store(c_row, sum0[row]);
             cv::vx_store(c_row + lanes, sum1[row]);
         }
@@ -168,7 +174,7 @@ inline void kernel_nn_block_4x2_f32(const float* a,
             sum[row] = cv::vx_setzero_f32();
         }
 
-        for (int inner = 0; inner < k; ++inner)
+        for (int inner = begin; inner < end; ++inner)
         {
             const cv::v_float32 bv = cv::vx_load(
                 b + static_cast<size_t>(inner) *
@@ -186,18 +192,17 @@ inline void kernel_nn_block_4x2_f32(const float* a,
 
         for (int row = 0; row < Rows; ++row)
         {
-            cv::vx_store(
-                c + static_cast<size_t>(row) *
-                        static_cast<size_t>(n) +
-                    static_cast<size_t>(col),
-                sum[row]);
+            float* out = c + static_cast<size_t>(row) * n + col;
+            if (begin)
+                sum[row] = cv::v_add(sum[row], cv::vx_load(out));
+            cv::vx_store(out, sum[row]);
         }
     }
 
     for (; col < n; ++col)
     {
         float sum[Rows] = {};
-        for (int inner = 0; inner < k; ++inner)
+        for (int inner = begin; inner < end; ++inner)
         {
             const float bv =
                 b[static_cast<size_t>(inner) *
@@ -214,9 +219,8 @@ inline void kernel_nn_block_4x2_f32(const float* a,
         }
         for (int row = 0; row < Rows; ++row)
         {
-            c[static_cast<size_t>(row) *
-                  static_cast<size_t>(n) +
-              static_cast<size_t>(col)] = sum[row];
+            float& out = c[static_cast<std::size_t>(row) * n + col];
+            out = begin ? out + sum[row] : sum[row];
         }
     }
 #else
@@ -225,7 +229,25 @@ inline void kernel_nn_block_4x2_f32(const float* a,
     (void)c;
     (void)n;
     (void)k;
+    (void)begin;
+    (void)end;
 #endif
+}
+
+template <int Rows>
+inline void kernel_nn_block_4x2_f32(const float* a,
+                                    const float* b,
+                                    float* c,
+                                    int n,
+                                    int k)
+{
+    int begin = 0;
+    do
+    {
+        const int end = gemm_nn_panel_end(k, begin);
+        kernel_nn_panel_4x2_f32<Rows>(a, b, c, n, k, begin, end);
+        begin = end;
+    } while (begin < k);
 }
 
 inline void kernel_nn_4x2_f32(const float* a,

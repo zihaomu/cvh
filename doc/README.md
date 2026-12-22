@@ -6,6 +6,7 @@ binary dependency of the normal cvh package.
 
 ## Current Documents
 
+- [P8 integration](p8-integration.md) tracks the selected changes and their evidence.
 - [design.md](design.md): product direction, header-only contract, public
   targets, module boundaries, and optimization principles.
 - [ci.md](ci.md): required correctness CI, x86 validation, optional product-auto

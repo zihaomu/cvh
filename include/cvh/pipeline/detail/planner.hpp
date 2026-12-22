@@ -4,6 +4,7 @@
 #include "fusion_rules.hpp"
 #include "ir.hpp"
 #include "../../core/mat.h"
+#include "../../detail/linear_resize_f32.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -411,6 +412,23 @@ inline void prepareResizeTables(PipelinePlannedStage& stage)
     stage.wx.resize(static_cast<std::size_t>(target_width));
     stage.wy.resize(static_cast<std::size_t>(target_height));
 
+    if (source.data_type == PipelineDataType::F32)
+    {
+        const auto prepare_axis = [](int extent, int target, auto& first, auto& second, auto& weights) {
+            const LinearF32Axis axis(extent, target);
+            for (int i = 0; i < target; ++i)
+            {
+                const LinearF32Tap tap = axis(i);
+                first[i] = tap.first;
+                second[i] = tap.second;
+                weights[i] = tap.weight;
+            }
+        };
+        prepare_axis(source.width, target_width, stage.x0, stage.x1, stage.wx);
+        prepare_axis(source.height, target_height, stage.y0, stage.y1, stage.wy);
+        return;
+    }
+
     const float scale_x =
         static_cast<float>(source.width) / static_cast<float>(target_width);
     const float scale_y =
@@ -428,7 +446,7 @@ inline void prepareResizeTables(PipelinePlannedStage& stage)
         stage.x1[static_cast<std::size_t>(x)] =
             std::min(x0 + 1, source.width - 1);
         stage.wx[static_cast<std::size_t>(x)] =
-            source_x - static_cast<float>(x0);
+            std::max(0.0f, source_x - static_cast<float>(x0));
     }
 
     for (int y = 0; y < target_height; ++y)
@@ -443,7 +461,7 @@ inline void prepareResizeTables(PipelinePlannedStage& stage)
         stage.y1[static_cast<std::size_t>(y)] =
             std::min(y0 + 1, source.height - 1);
         stage.wy[static_cast<std::size_t>(y)] =
-            source_y - static_cast<float>(y0);
+            std::max(0.0f, source_y - static_cast<float>(y0));
     }
 }
 

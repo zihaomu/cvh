@@ -1,6 +1,6 @@
 # Continuous Integration
 
-Updated: 2026-08-06
+Updated 2026-12-22
 
 ## 1. Scope
 
@@ -66,7 +66,10 @@ The workflow uploads them even when tests fail.
 
 ## 3. x86 Correctness Gate
 
-`.github/workflows/ci-x86-correctness.yml` runs weekly and by manual dispatch.
+The main `CI` workflow runs this gate on each change it checks. The separate
+`.github/workflows/ci-x86-correctness.yml` also defines weekly and manual
+triggers. GitHub had disabled the scheduled workflow for inactivity at the
+P8 review, so P8 uses the main workflow as evidence.
 It invokes `scripts/ci_x86_correctness.sh` and contains two builds:
 
 - x86-64-v3 Release correctness;
@@ -127,11 +130,22 @@ Only the stable required correctness check should block normal merges. The
 OpenCV comparison and scheduled x86 workflow are additional evidence and must
 not leave pull requests waiting for an event that does not run on every commit.
 
-## 6. Platform Gaps
+## 6. Platform coverage
 
-The current required workflow runs on Ubuntu. Continuous macOS ARM64 and
-Windows MSVC gates remain P7.3 release-readiness work. Local Apple ARM or
-cross-compilation results do not replace those hosted gates.
+The main workflow runs GCC on Ubuntu, Clang with C++20 on Ubuntu,
+AppleClang on macOS 15 ARM64, and MSVC on Windows x64. The latter three
+build an installed CMake consumer and the optional GUI preview, then run
+the headless examples. GCC checks installation, direct inclusion and a
+commit-pinned FetchContent checkout. CTest XML is retained per platform.
+CMake reports when the x86 smoke target is compile-only. Inspect the runtime
+dispatch assertions before attributing execution to an ISA. Platform jobs
+store a verbose GEMM report with per-test skips. When the Windows AVX2 probe
+succeeds, a separate MSVC build runs the same GEMM suite with `/arch:AVX2`.
+The x86 Linux sanitizer build also runs the ISA suite.
+
+The same workflow runs the existing x86-64-v3 sanitizer script and builds
+the pinned upstream core and imgproc for separate optimized and scalar
+differential runs. Only the comparison targets link those libraries.
 
 ## 7. Maintenance Rules
 

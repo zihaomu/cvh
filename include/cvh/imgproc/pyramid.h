@@ -91,29 +91,28 @@ inline PyramidIndexTable make_downsample_indices(
     int output_cols,
     int border_type)
 {
+    const auto fill_axis = [border_type](std::vector<int>& taps, int input, int output) {
+        taps.resize(static_cast<size_t>(output) * 5);
+        for (int i = 0; i < output; ++i)
+        {
+            int* row = taps.data() + static_cast<size_t>(i) * 5;
+            const int first = 2 * i - 2;
+            if (first >= 0 && first <= input - 5)
+            {
+                // Only edge windows need border interpolation.
+                for (int j = 0; j < 5; ++j)
+                    row[j] = first + j;
+            }
+            else
+            {
+                for (int j = 0; j < 5; ++j)
+                    row[j] = detail::border_interpolate(first + j, input, border_type);
+            }
+        }
+    };
     PyramidIndexTable indices;
-    indices.x.resize(static_cast<size_t>(output_cols) * 5u);
-    for (int x = 0; x < output_cols; ++x)
-    {
-        for (int kx = -2; kx <= 2; ++kx)
-        {
-            indices.x[static_cast<size_t>(x) * 5u +
-                      static_cast<size_t>(kx + 2)] =
-                detail::border_interpolate(
-                    2 * x + kx, cols, border_type);
-        }
-    }
-    indices.y.resize(static_cast<size_t>(output_rows) * 5u);
-    for (int y = 0; y < output_rows; ++y)
-    {
-        for (int ky = -2; ky <= 2; ++ky)
-        {
-            indices.y[static_cast<size_t>(y) * 5u +
-                      static_cast<size_t>(ky + 2)] =
-                detail::border_interpolate(
-                    2 * y + ky, rows, border_type);
-        }
-    }
+    fill_axis(indices.x, cols, output_cols);
+    fill_axis(indices.y, rows, output_rows);
     return indices;
 }
 

@@ -52,6 +52,7 @@ inline void clear_steps(Mat& m)
 
 inline void copy_steps(Mat& dst, const Mat& src)
 {
+    dst.extrInfo = src.extrInfo;
     for (int i = 0; i < MAT_MAX_DIM; ++i)
     {
         dst.stepBuf[i] = src.stepBuf[i];
@@ -60,6 +61,8 @@ inline void copy_steps(Mat& dst, const Mat& src)
 
 inline void update_continuous_steps(Mat& m)
 {
+    if (m.extrInfo)
+        m.extrInfo.reset();
     clear_steps(m);
 
     if (m.dims <= 0 || !m.size.p)
@@ -572,6 +575,10 @@ inline Mat Mat::rowRange(int startrow, int endrow) const
     new_shape[0] = endrow - startrow;
     out.setSize(new_shape);
     lite_mat_detail::copy_steps(out, *this);
+    if (dims == 2 && !out.extrInfo)
+    {
+        out.extrInfo = std::make_shared<MatExtrInfo>(MatExtrInfo{data, size[0], size[1], step(0)});
+    }
     out.data = data + static_cast<size_t>(startrow) * step(0);
     return out;
 }
@@ -598,6 +605,10 @@ inline Mat Mat::colRange(int startcol, int endcol) const
     new_shape[1] = endcol - startcol;
     out.setSize(new_shape);
     lite_mat_detail::copy_steps(out, *this);
+    if (dims == 2 && !out.extrInfo)
+    {
+        out.extrInfo = std::make_shared<MatExtrInfo>(MatExtrInfo{data, size[0], size[1], step(0)});
+    }
     out.data = data + static_cast<size_t>(startcol) * step(1);
     return out;
 }
@@ -642,9 +653,12 @@ inline Mat Mat::reshape(int newDims, const int* newSizes) const
         CV_Error(Error::StsBadSize, "The total size of the new Mat is not equal to the original Mat!");
     }
 
-    Mat m;
-    m = *this;
-    m.setSize(newDims, newSizes);
+    // Build the final contiguous layout once. A reshaped ROI shares the
+    // allocation, but the parent's pixel grid no longer describes its axes.
+    Mat m(newDims, newSizes, type(), data);
+    m.allocator = allocator;
+    m.u = u;
+    m.addref();
     return m;
 }
 
@@ -767,6 +781,8 @@ inline void Mat::create(const std::vector<int> _sizes, int _type)
 
 inline void Mat::release()
 {
+    if (extrInfo)
+        extrInfo.reset();
     if (u && CV_XADD(&u->refcount, -1) == 1)
     {
         deallocate();

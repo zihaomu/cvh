@@ -300,33 +300,22 @@ inline void dilate(const Mat& src,
 
 namespace detail {
 
-inline void morphology_gradient_u8(const Mat& dilated, const Mat& eroded, Mat& dst)
-{
-    CV_Assert(dilated.type() == eroded.type());
-    CV_Assert(dilated.size[0] == eroded.size[0] && dilated.size[1] == eroded.size[1]);
-    CV_Assert(dilated.depth() == CV_8U);
-
-    dst.create(std::vector<int>{dilated.size[0], dilated.size[1]}, dilated.type());
-    const size_t count = dilated.total() * static_cast<size_t>(dilated.channels());
-    for (size_t i = 0; i < count; ++i)
-    {
-        const int value = static_cast<int>(dilated.data[i]) - static_cast<int>(eroded.data[i]);
-        dst.data[i] = static_cast<uchar>(value < 0 ? 0 : value);
-    }
-}
-
 inline void morphology_sub_u8(const Mat& lhs, const Mat& rhs, Mat& dst)
 {
     CV_Assert(lhs.type() == rhs.type());
     CV_Assert(lhs.size[0] == rhs.size[0] && lhs.size[1] == rhs.size[1]);
     CV_Assert(lhs.depth() == CV_8U);
 
-    dst.create(std::vector<int>{lhs.size[0], lhs.size[1]}, lhs.type());
-    const size_t count = lhs.total() * static_cast<size_t>(lhs.channels());
-    for (size_t i = 0; i < count; ++i)
+    dst.create({lhs.size[0], lhs.size[1]}, lhs.type());
+    const size_t width = static_cast<size_t>(lhs.size[1]) * lhs.channels();
+    const size_t a_step = lhs.step(0), b_step = rhs.step(0), out_step = dst.step(0);
+    for (int y = 0; y < lhs.size[0]; ++y)
     {
-        const int value = static_cast<int>(lhs.data[i]) - static_cast<int>(rhs.data[i]);
-        dst.data[i] = static_cast<uchar>(value < 0 ? 0 : value);
+        const uchar* a = lhs.data + y * a_step;
+        const uchar* b = rhs.data + y * b_step;
+        uchar* out = dst.data + y * out_step;
+        for (size_t x = 0; x < width; ++x)
+            out[x] = static_cast<uchar>(std::max(0, int(a[x]) - int(b[x])));
     }
 }
 
@@ -436,11 +425,15 @@ inline void morphologyEx(const Mat& src,
 
     if (op == MORPH_GRADIENT)
     {
-        Mat dilated;
-        Mat eroded;
-        detail::dilate_fast_impl(src, dilated, kernel, anchor, iterations, borderType, borderValue);
+        // Reuse the destination for the upper envelope only when it cannot
+        // overlap the input. External buffers can have distinct headers.
+        Mat eroded, scratch;
+        const bool separate = dst.empty() ||
+            (src.u && dst.u && src.u != dst.u);
+        Mat& dilated = separate ? dst : scratch;
         detail::erode_fast_impl(src, eroded, kernel, anchor, iterations, borderType, borderValue);
-        detail::morphology_gradient_u8(dilated, eroded, dst);
+        detail::dilate_fast_impl(src, dilated, kernel, anchor, iterations, borderType, borderValue);
+        detail::morphology_sub_u8(dilated, eroded, dst);
         return;
     }
 

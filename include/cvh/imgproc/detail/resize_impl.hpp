@@ -142,17 +142,33 @@ inline void resize_linear_u8(const uchar* src_data,
     const float scale_x = static_cast<float>(src_cols) / static_cast<float>(dst_cols);
     const float scale_y = static_cast<float>(src_rows) / static_cast<float>(dst_rows);
 
+    // The ARM64 OpenCV C4 and C1 enlargement backend truncates the weight of the first
+    // sample to seven fractional bits, rounding after each axis (Y then X).
+    // Keep these scalar semantics even when SIMD dispatch is disabled.
+#if defined(__aarch64__) || defined(_M_ARM64)
+    const bool use_q7 = dst_rows >= 8 &&
+        ((channels == 4 && src_cols >= 2 && dst_cols >= 2 &&
+          (src_cols != 2LL * dst_cols || src_rows != 2LL * dst_rows)) ||
+         (channels == 1 && src_cols >= 8 && dst_cols >= src_cols && dst_rows >= src_rows &&
+          !(dst_cols == 2LL * src_cols && dst_rows == 2LL * src_rows) &&
+          !(dst_cols == 4LL * src_cols && dst_rows == 4LL * src_rows)));
+#else
+    constexpr bool use_q7 = false;
+#endif
     std::vector<int> x0b(static_cast<std::size_t>(dst_cols), 0);
     std::vector<int> x1b(static_cast<std::size_t>(dst_cols), 0);
     std::vector<float> wx(static_cast<std::size_t>(dst_cols), 0.0f);
     for (int x = 0; x < dst_cols; ++x)
     {
-        const float fx_src = (static_cast<float>(x) + 0.5f) * scale_x - 0.5f;
+        const float fx_src = use_q7
+            ? std::fma(static_cast<float>(x), scale_x, 0.5f * scale_x - 0.5f)
+            : (static_cast<float>(x) + 0.5f) * scale_x - 0.5f;
         const int ix0 = std::clamp(static_cast<int>(std::floor(fx_src)), 0, src_cols - 1);
         const int ix1 = std::min(ix0 + 1, src_cols - 1);
         x0b[static_cast<std::size_t>(x)] = ix0 * channels;
         x1b[static_cast<std::size_t>(x)] = ix1 * channels;
-        wx[static_cast<std::size_t>(x)] = fx_src - static_cast<float>(ix0);
+        const float weight = std::max(0.0f, fx_src - static_cast<float>(ix0));
+        wx[static_cast<std::size_t>(x)] = use_q7 ? std::ceil(weight * 128.0f) : weight;
     }
 
     std::vector<int> y0(static_cast<std::size_t>(dst_rows), 0);
@@ -160,12 +176,15 @@ inline void resize_linear_u8(const uchar* src_data,
     std::vector<float> wy(static_cast<std::size_t>(dst_rows), 0.0f);
     for (int y = 0; y < dst_rows; ++y)
     {
-        const float fy_src = (static_cast<float>(y) + 0.5f) * scale_y - 0.5f;
+        const float fy_src = use_q7
+            ? std::fma(static_cast<float>(y), scale_y, 0.5f * scale_y - 0.5f)
+            : (static_cast<float>(y) + 0.5f) * scale_y - 0.5f;
         const int iy0 = std::clamp(static_cast<int>(std::floor(fy_src)), 0, src_rows - 1);
         const int iy1 = std::min(iy0 + 1, src_rows - 1);
         y0[static_cast<std::size_t>(y)] = iy0;
         y1[static_cast<std::size_t>(y)] = iy1;
-        wy[static_cast<std::size_t>(y)] = fy_src - static_cast<float>(iy0);
+        const float weight = std::max(0.0f, fy_src - static_cast<float>(iy0));
+        wy[static_cast<std::size_t>(y)] = use_q7 ? std::ceil(weight * 128.0f) : weight;
     }
 
     const bool do_parallel = should_parallelize_resize(dst_rows, dst_cols, channels);
@@ -178,6 +197,51 @@ inline void resize_linear_u8(const uchar* src_data,
         const uchar* src_row0 = src_data + static_cast<std::size_t>(iy0) * src_step;
         const uchar* src_row1 = src_data + static_cast<std::size_t>(iy1) * src_step;
         uchar* dst_row = dst_data + static_cast<std::size_t>(y) * dst_step;
+
+        if (use_q7)
+        {
+            const auto mix = [](int a, int b, int w) {
+                return (a * (128 - w) + b * w + 64) >> 7;
+            };
+            const int v = static_cast<int>(wyv);
+            if (channels == 4)
+            {
+                // Widen four bytes into independent 16-bit fields. The largest
+                // weighted sum is 255*128+64, so no carry crosses a field.
+                static constexpr std::uint64_t mask = 0x00ff00ff00ff00ffULL;
+                const auto load_pixel = [](const uchar* p) {
+                    std::uint32_t word;
+                    std::memcpy(&word, p, sizeof(word));
+                    return (word | (std::uint64_t{word} << 24)) & mask;
+                };
+                const auto blend = [](std::uint64_t a, std::uint64_t b, int w) {
+                    return ((a * (128 - w) + b * w + 0x0040004000400040ULL) >> 7) & mask;
+                };
+                for (int x = 0; x < dst_cols; ++x)
+                {
+                    const int l = x0b[x], r = x1b[x];
+                    const auto pixel = blend(
+                        blend(load_pixel(src_row0 + l), load_pixel(src_row1 + l), v),
+                        blend(load_pixel(src_row0 + r), load_pixel(src_row1 + r), v),
+                        static_cast<int>(wx[x]));
+                    const auto packed = static_cast<std::uint32_t>(pixel | (pixel >> 24));
+                    std::memcpy(dst_row + 4 * x, &packed, sizeof(packed));
+                }
+                return;
+            }
+            for (int x = 0; x < dst_cols; ++x)
+            {
+                const int u = static_cast<int>(wx[x]);
+                for (int c = 0; c < channels; ++c)
+                {
+                    const int l = x0b[x] + c, r = x1b[x] + c;
+                    dst_row[x * channels + c] = static_cast<uchar>(mix(
+                        mix(src_row0[l], src_row1[l], v),
+                        mix(src_row0[r], src_row1[r], v), u));
+                }
+            }
+            return;
+        }
 
         if (channels == 1)
         {
@@ -299,8 +363,13 @@ inline bool try_resize_fastpath_u8(const Mat& src, Mat& dst, Size dsize, double 
         resize_fixed_u8c3::is_exact_three_quarter_shape(
             src_rows, src_cols, dst_rows, dst_cols))
     {
+#if defined(__aarch64__) || defined(_M_ARM64)
         cpu::set_last_kernel_route(
             "resize_linear_u8c3:map=fixed_q16_q8;layout=flat_c3;interpolate=fixed8_scalar;store=scalar;tail=scalar");
+#else
+        cpu::set_last_kernel_route(
+            "resize_linear_u8c3:map=fixed_q11;layout=flat_c3;interpolate=fixed11_scalar;store=scalar;tail=scalar");
+#endif
         resize_fixed_u8c3::resize_linear_scalar_reference(
             src, dst, dst_rows, dst_cols);
         return true;
@@ -332,6 +401,22 @@ inline bool try_resize_fastpath_u8(const Mat& src, Mat& dst, Size dsize, double 
 inline void resize_fast_impl(const Mat& src, Mat& dst, Size dsize, double fx, double fy, int interpolation)
 {
     cpu::set_last_dispatch_tag(cpu::DispatchTag::Scalar);
+    if (dsize.width <= 0 || dsize.height <= 0)
+    {
+        CV_Assert(!src.empty() && src.dims == 2);
+        const int width = resolve_resize_dim(src.size[1], 0, fx);
+        const int height = resolve_resize_dim(src.size[0], 0, fy);
+        CV_Assert(width > 0 && height > 0);
+        // Rounding changes the effective ratio. Only use size-based kernels
+        // when the coordinate mapping is identical or the output is a copy.
+        if ((width != src.size[1] || height != src.size[0]) &&
+            (width != src.size[1] * fx || height != src.size[0] * fy))
+        {
+            resize_fallback(src, dst, Size(), fx, fy, interpolation);
+            return;
+        }
+        dsize = Size(width, height);
+    }
     if (resize_neon::try_resize_linear_u8c3(
             src, dst, dsize, fx, fy, interpolation))
     {

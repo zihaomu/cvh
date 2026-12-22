@@ -18,7 +18,7 @@ jobs:
   headers_ui:
     name: Header-only UI
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -28,6 +28,19 @@ jobs:
           CVH_CI_PARALLEL: "2"
         run: ./scripts/ci_headers_all.sh
 
+      - name: Check direct include and pinned FetchContent from an external directory
+        run: |
+          cp -R examples "$RUNNER_TEMP/consumer"
+          for mode in direct fetch; do
+            arg="-DCVH_SOURCE=$PWD"
+            if [[ $mode == fetch ]]; then
+              arg="-DCVH_REVISION=$GITHUB_SHA"
+              export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="url.file://$PWD.insteadOf" GIT_CONFIG_VALUE_0=https://github.com/zihaomu/cvh.git
+            fi
+            cmake -S "$RUNNER_TEMP/consumer" -B "build-$mode" "$arg" -DCMAKE_BUILD_TYPE=Release -DCVH_ENABLE_OPTIMIZATION=OFF
+            cmake --build "build-$mode" --parallel 2
+            ctest --test-dir "build-$mode" --no-tests=error --output-on-failure
+          done
       - name: Upload machine-readable test reports
         if: always()
         uses: actions/upload-artifact@v7
@@ -35,3 +48,106 @@ jobs:
           name: header-test-reports-ui
           path: build-ci-headers-ui/test-reports/*.xml
           if-no-files-found: warn
+
+  platforms:
+    name: ${{ matrix.os }} ${{ matrix.toolchain }} C++${{ matrix.standard }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 65
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-latest, toolchain: clang++, standard: 20}
+          - {os: macos-15, toolchain: clang++, standard: 17}
+          - {os: windows-latest, toolchain: cl, standard: 17}
+    env:
+      CXX: ${{ matrix.toolchain }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Configure platform tests
+        run: cmake -S . -B build-platform -DCVH_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_STANDARD=${{ matrix.standard }}
+      - name: Compile public headers, HighGUI and tests
+        run: cmake --build build-platform --config Release --parallel 2
+      - name: Run platform tests
+        run: ctest --test-dir build-platform -C Release --no-tests=error --output-on-failure --output-junit ctest.xml
+      - name: Record GEMM dispatch and skips
+        run: ctest --test-dir build-platform -C Release --no-tests=error -V -R "^cvh_test_gemm_isa$" --test-output-size-passed 32768 --output-junit gemm.xml
+      - name: Exercise MSVC AVX2 GEMM on capable hosts
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (Select-String -Path build-platform/CMakeCache.txt -Pattern '^CVH_X86_AVX2_RUNTIME_SUPPORTED:INTERNAL=1$' -Quiet) {
+            cmake -S . -B build-msvc-avx2 -DCVH_BUILD_TESTS=ON -DCMAKE_CXX_FLAGS=/arch:AVX2
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            cmake --build build-msvc-avx2 --config Release --parallel 2 --target cvh_test_gemm_isa
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            ctest --test-dir build-msvc-avx2 -C Release --no-tests=error -V -R "^cvh_test_gemm_isa$" --test-output-size-passed 32768 --output-junit gemm.xml
+          } else {
+            Write-Host "AVX2 runtime unavailable. The intrinsics smoke test is compile-only."
+          }
+      - name: Install public interface
+        run: cmake --install build-platform --config Release --prefix "${{ runner.temp }}/cvh-install"
+      - name: Configure installed examples
+        run: cmake -S examples -B build-consumer -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_STANDARD=${{ matrix.standard }} -DCVH_EXAMPLE_GUI=ON "-DCMAKE_PREFIX_PATH=${{ runner.temp }}/cvh-install"
+      - run: cmake --build build-consumer --config Release --parallel 2
+      - run: ctest --test-dir build-consumer -C Release --no-tests=error --output-on-failure --output-junit examples.xml
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: platform-${{ matrix.os }}-${{ matrix.standard }}
+          path: |
+            build-platform/ctest.xml
+            build-platform/gemm.xml
+            build-msvc-avx2/gemm.xml
+            build-consumer/examples.xml
+
+  x86:
+    name: GCC x86-64-v3 and sanitizers
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+      - run: ./scripts/ci_x86_correctness.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: x86-reports
+          path: build-ci-x86-*/test-reports/*.xml
+
+  contract:
+    name: Upstream differential and scalar smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      OPENCV_COMMIT: d48bf69f65444a13f8a34b8982b083c1b78fa0e8
+    steps:
+      - uses: actions/checkout@v6
+      - name: Check out pinned reference
+        uses: actions/checkout@v6
+        with:
+          repository: opencv/opencv
+          ref: ${{ env.OPENCV_COMMIT }}
+          path: build-reference
+          persist-credentials: false
+      - name: Build core and imgproc
+        run: |
+          cmake -S build-reference -B build-reference/build-slim -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_LIST=core,imgproc -DBUILD_SHARED_LIBS=OFF -DBUILD_TESTS=OFF \
+            -DBUILD_PERF_TESTS=OFF -DBUILD_EXAMPLES=OFF -DBUILD_opencv_apps=OFF \
+            -DWITH_IPP=OFF -DWITH_OPENCL=OFF -DWITH_ITT=OFF -DWITH_LAPACK=OFF
+          cmake --build build-reference/build-slim --parallel 2
+      - name: Run both configurations
+        run: |
+          for opt in ON OFF; do
+            dir=build-contract-$opt
+            cmake -S . -B "$dir" -DCMAKE_BUILD_TYPE=Release -DCVH_BUILD_TESTS=ON \
+              -DCVH_ENABLE_OPTIMIZATION=$opt -DCVH_ENABLE_OPENCV_COMPARE=ON \
+              -DOpenCV_DIR="$PWD/build-reference/build-slim"
+            cmake --build "$dir" --parallel 2 --target cvh_test_opencv_contract_smoke cvh_test_pipeline cvh_pipeline_zero_allocation_smoke
+            ctest --test-dir "$dir" -R '^cvh_(test_(opencv_contract_smoke|pipeline)|pipeline_zero_allocation_smoke)$' --no-tests=error --output-on-failure --output-junit ctest.xml
+          done
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: upstream-tests
+          path: build-contract-*/ctest.xml

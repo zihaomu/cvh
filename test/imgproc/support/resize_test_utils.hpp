@@ -103,8 +103,8 @@ Mat resize_reference_linear_u8(const Mat& src, Size dsize, double fx, double fy)
 
     const int src_rows = src.size[0];
     const int src_cols = src.size[1];
-    const int dst_cols = dsize.width > 0 ? dsize.width : std::max(1, static_cast<int>(std::lround(src_cols * fx)));
-    const int dst_rows = dsize.height > 0 ? dsize.height : std::max(1, static_cast<int>(std::lround(src_rows * fy)));
+    const int dst_cols = dsize.width > 0 ? dsize.width : static_cast<int>(std::nearbyint(src_cols * fx));
+    const int dst_rows = dsize.height > 0 ? dsize.height : static_cast<int>(std::nearbyint(src_rows * fy));
     CV_Assert(dst_cols > 0 && dst_rows > 0);
 
     Mat out({dst_rows, dst_cols}, src.type());
@@ -115,14 +115,14 @@ Mat resize_reference_linear_u8(const Mat& src, Size dsize, double fx, double fy)
 
     for (int y = 0; y < dst_rows; ++y)
     {
-        const float fy_src = (static_cast<float>(y) + 0.5f) * scale_y - 0.5f;
+        const float fy_src = std::max(0.0f, (static_cast<float>(y) + 0.5f) * scale_y - 0.5f);
         const int y0 = std::clamp(static_cast<int>(std::floor(fy_src)), 0, src_rows - 1);
         const int y1 = std::min(y0 + 1, src_rows - 1);
         const float wy = fy_src - static_cast<float>(y0);
 
         for (int x = 0; x < dst_cols; ++x)
         {
-            const float fx_src = (static_cast<float>(x) + 0.5f) * scale_x - 0.5f;
+            const float fx_src = std::max(0.0f, (static_cast<float>(x) + 0.5f) * scale_x - 0.5f);
             const int x0 = std::clamp(static_cast<int>(std::floor(fx_src)), 0, src_cols - 1);
             const int x1 = std::min(x0 + 1, src_cols - 1);
             const float wx = fx_src - static_cast<float>(x0);
@@ -152,8 +152,8 @@ Mat resize_reference_nearest_u8(const Mat& src, Size dsize, double fx, double fy
 
     const int src_rows = src.size[0];
     const int src_cols = src.size[1];
-    const int dst_cols = dsize.width > 0 ? dsize.width : std::max(1, static_cast<int>(std::lround(src_cols * fx)));
-    const int dst_rows = dsize.height > 0 ? dsize.height : std::max(1, static_cast<int>(std::lround(src_rows * fy)));
+    const int dst_cols = dsize.width > 0 ? dsize.width : static_cast<int>(std::nearbyint(src_cols * fx));
+    const int dst_rows = dsize.height > 0 ? dsize.height : static_cast<int>(std::nearbyint(src_rows * fy));
     CV_Assert(dst_cols > 0 && dst_rows > 0);
 
     Mat out({dst_rows, dst_cols}, src.type());
@@ -181,8 +181,8 @@ Mat resize_reference_nearest_exact_u8(const Mat& src, Size dsize, double fx, dou
 
     const int src_rows = src.size[0];
     const int src_cols = src.size[1];
-    const int dst_cols = dsize.width > 0 ? dsize.width : std::max(1, static_cast<int>(std::lround(src_cols * fx)));
-    const int dst_rows = dsize.height > 0 ? dsize.height : std::max(1, static_cast<int>(std::lround(src_rows * fy)));
+    const int dst_cols = dsize.width > 0 ? dsize.width : static_cast<int>(std::nearbyint(src_cols * fx));
+    const int dst_rows = dsize.height > 0 ? dsize.height : static_cast<int>(std::nearbyint(src_rows * fy));
     CV_Assert(dst_cols > 0 && dst_rows > 0);
 
     Mat out({dst_rows, dst_cols}, src.type());
@@ -215,8 +215,8 @@ Mat resize_reference_linear_f32(const Mat& src, Size dsize, double fx, double fy
 
     const int src_rows = src.size[0];
     const int src_cols = src.size[1];
-    const int dst_cols = dsize.width > 0 ? dsize.width : std::max(1, static_cast<int>(std::lround(src_cols * fx)));
-    const int dst_rows = dsize.height > 0 ? dsize.height : std::max(1, static_cast<int>(std::lround(src_rows * fy)));
+    const int dst_cols = dsize.width > 0 ? dsize.width : static_cast<int>(std::nearbyint(src_cols * fx));
+    const int dst_rows = dsize.height > 0 ? dsize.height : static_cast<int>(std::nearbyint(src_rows * fy));
     CV_Assert(dst_cols > 0 && dst_rows > 0);
 
     Mat out({dst_rows, dst_cols}, src.type());
@@ -227,14 +227,14 @@ Mat resize_reference_linear_f32(const Mat& src, Size dsize, double fx, double fy
 
     for (int y = 0; y < dst_rows; ++y)
     {
-        const float fy_src = (static_cast<float>(y) + 0.5f) * scale_y - 0.5f;
+        const float fy_src = std::max(0.0f, (static_cast<float>(y) + 0.5f) * scale_y - 0.5f);
         const int y0 = std::clamp(static_cast<int>(std::floor(fy_src)), 0, src_rows - 1);
         const int y1 = std::min(y0 + 1, src_rows - 1);
         const float wy = fy_src - static_cast<float>(y0);
 
         for (int x = 0; x < dst_cols; ++x)
         {
-            const float fx_src = (static_cast<float>(x) + 0.5f) * scale_x - 0.5f;
+            const float fx_src = std::max(0.0f, (static_cast<float>(x) + 0.5f) * scale_x - 0.5f);
             const int x0 = std::clamp(static_cast<int>(std::floor(fx_src)), 0, src_cols - 1);
             const int x1 = std::min(x0 + 1, src_cols - 1);
             const float wx = fx_src - static_cast<float>(x0);
@@ -264,8 +264,8 @@ Mat resize_reference_nearest_f32(const Mat& src, Size dsize, double fx, double f
 
     const int src_rows = src.size[0];
     const int src_cols = src.size[1];
-    const int dst_cols = dsize.width > 0 ? dsize.width : std::max(1, static_cast<int>(std::lround(src_cols * fx)));
-    const int dst_rows = dsize.height > 0 ? dsize.height : std::max(1, static_cast<int>(std::lround(src_rows * fy)));
+    const int dst_cols = dsize.width > 0 ? dsize.width : static_cast<int>(std::nearbyint(src_cols * fx));
+    const int dst_rows = dsize.height > 0 ? dsize.height : static_cast<int>(std::nearbyint(src_rows * fy));
     CV_Assert(dst_cols > 0 && dst_rows > 0);
 
     Mat out({dst_rows, dst_cols}, src.type());
@@ -293,8 +293,8 @@ Mat resize_reference_nearest_exact_f32(const Mat& src, Size dsize, double fx, do
 
     const int src_rows = src.size[0];
     const int src_cols = src.size[1];
-    const int dst_cols = dsize.width > 0 ? dsize.width : std::max(1, static_cast<int>(std::lround(src_cols * fx)));
-    const int dst_rows = dsize.height > 0 ? dsize.height : std::max(1, static_cast<int>(std::lround(src_rows * fy)));
+    const int dst_cols = dsize.width > 0 ? dsize.width : static_cast<int>(std::nearbyint(src_cols * fx));
+    const int dst_rows = dsize.height > 0 ? dsize.height : static_cast<int>(std::nearbyint(src_rows * fy));
     CV_Assert(dst_cols > 0 && dst_rows > 0);
 
     Mat out({dst_rows, dst_cols}, src.type());

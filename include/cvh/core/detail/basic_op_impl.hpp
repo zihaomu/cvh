@@ -2,6 +2,7 @@
 #define CVH_CORE_DETAIL_BASIC_OP_IMPL_HPP
 
 #include "arithm_ui.hpp"
+#include "cpu_features.hpp"
 #include "dispatch_control.h"
 #include "inrange_neon.hpp"
 #include "transpose_kernel.hpp"
@@ -503,6 +504,34 @@ void dispatch_mat_mat_binary_arith(const Mat& a,
     dispatch_mat_mat_binary_impl_by_depth(a, b, dst, op, fn_name);
 }
 
+#if defined(__x86_64__) || defined(_M_X64) || defined(__i386__) || defined(_M_IX86)
+// The x86 reference selects operand two for equal or unordered SIMD
+// comparisons. Its scalar tail uses std::min/max and selects operand one.
+// Reproduce that choice with scalar comparisons even in an opt-off build.
+template<class T>
+inline void x86_float_extrema(const Mat& a, const Mat& b, Mat& dst, bool minimum)
+{
+    const bool flat = a.isContinuous() && b.isContinuous() && dst.isContinuous();
+    const size_t rows = flat ? 1 : static_cast<size_t>(a.size[0]);
+    const size_t width = a.total() / rows * a.channels();
+    // The SSE implementation consumes a final 64-bit block. The AVX2
+    // implementation leaves all incomplete 256-bit blocks for its scalar loop.
+    const size_t lanes = (cpu::host_supports_avx2_fma() ? 32u : 8u) / sizeof(T);
+    const size_t end = width - width % lanes;
+    for (size_t y = 0; y < rows; ++y)
+    {
+        const T* left = reinterpret_cast<const T*>(a.data + y * a.step(0));
+        const T* right = reinterpret_cast<const T*>(b.data + y * b.step(0));
+        T* out = reinterpret_cast<T*>(dst.data + y * dst.step(0));
+        for (size_t i = 0; i < end; ++i)
+            out[i] = minimum ? (left[i] < right[i] ? left[i] : right[i])
+                             : (left[i] > right[i] ? left[i] : right[i]);
+        for (size_t i = end; i < width; ++i)
+            out[i] = minimum ? std::min(left[i], right[i]) : std::max(left[i], right[i]);
+    }
+}
+#endif
+
 template<typename Op>
 void dispatch_mat_mat_binary_arith_ui(const Mat& a,
                                       const Mat& b,
@@ -514,6 +543,19 @@ void dispatch_mat_mat_binary_arith_ui(const Mat& a,
     ensure_same_type_and_shape(a, b, fn_name);
     ensure_binary_dst_like_src(a, dst, fn_name);
 
+#if defined(__x86_64__) || defined(_M_X64) || defined(__i386__) || defined(_M_IX86)
+    if ((ui_operation == UiArithmeticOperation::Min || ui_operation == UiArithmeticOperation::Max) &&
+        (a.depth() == CV_32F || a.depth() == CV_64F))
+    {
+        cpu::set_last_dispatch_tag(cpu::DispatchTag::Scalar);
+        const bool minimum = ui_operation == UiArithmeticOperation::Min;
+        if (a.depth() == CV_32F)
+            x86_float_extrema<float>(a, b, dst, minimum);
+        else
+            x86_float_extrema<double>(a, b, dst, minimum);
+        return;
+    }
+#endif
     if (try_apply_mat_mat_arithmetic_ui(a, b, dst, ui_operation, op))
     {
         return;

@@ -2,8 +2,10 @@
 #define CVH_PIPELINE_DETAIL_SCALAR_STAGE_EXECUTOR_HPP
 
 #include "ir.hpp"
+#include "linear_interpolation.hpp"
 #include "quantize.hpp"
 #include "../../core/mat.h"
+#include "../../detail/linear_resize_f32.hpp"
 #include "../../core/saturate.h"
 
 #include <cstddef>
@@ -142,6 +144,16 @@ inline PipelineStatus executeResizeTyped(const PipelinePlannedStage& stage,
     const int target_cols = target.size[1];
     const bool nearest =
         stage.operation.resize.interpolation == INTER_NEAREST;
+    const auto interpolate = [](float first,
+                                float second,
+                                float weight) {
+        if constexpr (std::is_same<T, uchar>::value)
+        {
+            return linearInterpolateU8DerivedF32(
+                first, second, weight);
+        }
+        return interpolateLinearF32(first, second, weight);
+    };
 
     for (int y = 0; y < target_rows; ++y)
     {
@@ -186,17 +198,15 @@ inline PipelineStatus executeResizeTyped(const PipelinePlannedStage& stage,
             {
                 const int offset00 = source_x0 * channels + channel;
                 const int offset01 = source_x1 * channels + channel;
-                const float top =
-                    static_cast<float>(source_row0[offset00]) +
-                    (static_cast<float>(source_row0[offset01]) -
-                     static_cast<float>(source_row0[offset00])) *
-                        weight_x;
-                const float bottom =
-                    static_cast<float>(source_row1[offset00]) +
-                    (static_cast<float>(source_row1[offset01]) -
-                     static_cast<float>(source_row1[offset00])) *
-                        weight_x;
-                const float value = top + (bottom - top) * weight_y;
+                const float top = interpolate(
+                    static_cast<float>(source_row0[offset00]),
+                    static_cast<float>(source_row0[offset01]),
+                    weight_x);
+                const float bottom = interpolate(
+                    static_cast<float>(source_row1[offset00]),
+                    static_cast<float>(source_row1[offset01]),
+                    weight_x);
+                const float value = interpolate(top, bottom, weight_y);
                 if constexpr (std::is_same<T, uchar>::value)
                 {
                     target_row[x * channels + channel] =
@@ -256,6 +266,16 @@ inline PipelineStatus executeLetterboxTyped(
         stage.operation.letterbox;
     const int channels = source.channels();
     const bool nearest = operation.interpolation == INTER_NEAREST;
+    const auto interpolate = [](float first,
+                                float second,
+                                float weight) {
+        if constexpr (std::is_same<T, uchar>::value)
+        {
+            return linearInterpolateU8DerivedF32(
+                first, second, weight);
+        }
+        return interpolateLinearF32(first, second, weight);
+    };
 
     for (int y = 0; y < target.size[0]; ++y)
     {
@@ -311,18 +331,16 @@ inline PipelineStatus executeLetterboxTyped(
                 {
                     const int offset01 =
                         source_x1 * channels + channel;
-                    const float top =
-                        static_cast<float>(source_row0[offset00]) +
-                        (static_cast<float>(source_row0[offset01]) -
-                         static_cast<float>(source_row0[offset00])) *
-                            weight_x;
-                    const float bottom =
-                        static_cast<float>(source_row1[offset00]) +
-                        (static_cast<float>(source_row1[offset01]) -
-                         static_cast<float>(source_row1[offset00])) *
-                            weight_x;
-                    const float sampled =
-                        top + (bottom - top) * weight_y;
+                    const float top = interpolate(
+                        static_cast<float>(source_row0[offset00]),
+                        static_cast<float>(source_row0[offset01]),
+                        weight_x);
+                    const float bottom = interpolate(
+                        static_cast<float>(source_row1[offset00]),
+                        static_cast<float>(source_row1[offset01]),
+                        weight_x);
+                    const float sampled = interpolate(
+                        top, bottom, weight_y);
                     if constexpr (std::is_same<T, uchar>::value)
                     {
                         value = saturate_cast<uchar>(sampled);
