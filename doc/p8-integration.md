@@ -59,7 +59,9 @@ Reuse chroma terms for adjacent YUV420 rows and support independent
 luma and chroma strides. Cover interleaved and packed orders, RGB and BGR,
 unaligned buffers, scalar tails and aliasing. Convert floating remap coordinates
 in pairs, preserve the fixed-point table for projective C3 samples and guard
-the final source loads. Index built-in color maps with the input byte.
+the final source loads. Review exposed wraparound at extreme projections.
+Saturate both axes before sampling and check constant borders independently
+plus reflected borders against OpenCV at ±2³². Index built-in color maps with the input byte.
 
 Check `cvh_test_imgproc` and the pinned differential suite. The header
 inventory grows from 215 to 224 Imgproc cases. Benchmark rows record the

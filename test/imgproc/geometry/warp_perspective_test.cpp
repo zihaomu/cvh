@@ -147,6 +147,24 @@ TEST(WarpPerspectiveTest, c3_projective_dispatch_preserves_all_weights_and_large
             ASSERT_EQ(w.w10, (32 - x) * y);
             ASSERT_EQ(w.w11, x * y);
         }
+    // An out-of-range tap must never wrap back to the first column.
+    Mat solid({3, 4}, CV_8UC3);
+    solid.setTo(Scalar::all(99));
+    for (double offset : {4294967296., -4294967296., 2147483647.})
+    for (auto mode : {cpu::DispatchMode::ScalarOnly, cpu::DispatchMode::Auto,
+                      cpu::DispatchMode::OpenCVUIOnly, cpu::DispatchMode::Avx2Only,
+                      cpu::DispatchMode::NeonOnly})
+    {
+        cvh::test::DispatchModeGuard guard(mode);
+        Mat transform = identity_perspective(CV_64F), dst;
+        transform.at<double>(0, 2) = offset;
+        transform.at<double>(2, 0) = 0.001;
+        warpPerspective(solid, dst, transform, Size(9, 3),
+                        INTER_LINEAR | WARP_INVERSE_MAP, BORDER_CONSTANT, Scalar::all(7));
+        for (size_t i = 0; i < dst.total() * dst.elemSize(); ++i)
+            ASSERT_EQ(dst.data[i], 7) << offset << " byte " << i;
+    }
+
     for (double offset : {-1.015625, 0.984375, 68000000.0, -68000000.0})
     {
         Mat transform = identity_perspective(CV_64F);

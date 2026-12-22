@@ -88,13 +88,20 @@ inline void invert_perspective_matrix(double values[9])
     std::copy(inverse, inverse + 9, values);
 }
 
-// Retain lrint and its rounding mode. A power-of-two table lets us
-// recover the nonnegative fraction even for negative source coordinates.
+// OpenCV first limits the scaled projection to int, then packs the
+// integer tap as a signed short. Keep the fraction from the original tap.
+inline void split_perspective_fixed(int fixed, int& integer, int& fraction)
+{
+    fraction = static_cast<unsigned>(fixed) & (INTER_TAB_SIZE - 1);
+    integer = std::clamp((fixed - fraction) / INTER_TAB_SIZE, -32768, 32767);
+}
+
 inline void perspective_fixed_coordinate(double value, int& integer, int& fraction)
 {
-    const long scaled = std::lrint(value * INTER_TAB_SIZE);
-    fraction = static_cast<int>(static_cast<unsigned long>(scaled) & (INTER_TAB_SIZE - 1));
-    integer = static_cast<int>((scaled - fraction) / INTER_TAB_SIZE);
+    constexpr double low = (std::numeric_limits<int>::min)();
+    constexpr double high = (std::numeric_limits<int>::max)();
+    const double scaled = std::max(low, std::min(high, value * INTER_TAB_SIZE));
+    split_perspective_fixed(static_cast<int>(std::lrint(scaled)), integer, fraction);
 }
 
 struct PerspectiveWeights
@@ -162,7 +169,7 @@ inline bool perspective_linear_c3_row(
         if constexpr (UseUI)
         {
             // Round x and y together with the current rounding mode. SSE2
-            // returns INT_MIN for overflow, so retry that pair at long width.
+            // returns INT_MIN for overflow, so retry that pair with explicit limits.
             const auto xy = cv::v_round(cv::v_float64x2(
                 sx * INTER_TAB_SIZE, sy * INTER_TAB_SIZE));
             int fixed[2];
@@ -170,10 +177,8 @@ inline bool perspective_linear_c3_row(
             if (fixed[0] != (std::numeric_limits<int>::min)() &&
                 fixed[1] != (std::numeric_limits<int>::min)())
             {
-                fx = static_cast<unsigned>(fixed[0]) & (INTER_TAB_SIZE - 1);
-                fy = static_cast<unsigned>(fixed[1]) & (INTER_TAB_SIZE - 1);
-                x = (fixed[0] - fx) / INTER_TAB_SIZE;
-                y = (fixed[1] - fy) / INTER_TAB_SIZE;
+                split_perspective_fixed(fixed[0], x, fx);
+                split_perspective_fixed(fixed[1], y, fy);
             }
             else
             {
@@ -330,8 +335,7 @@ inline void warp_perspective_typed(const Mat& source,
                     const auto mode = cpu::dispatch_mode();
                     if ((mode == cpu::DispatchMode::Auto || mode == cpu::DispatchMode::Avx2Only) &&
                         destination.size[1] >= 4 && source.size[1] >= 3 &&
-                        source.size[1] <= (std::numeric_limits<int>::max)() / INTER_TAB_SIZE &&
-                        source.size[0] <= (std::numeric_limits<int>::max)() / INTER_TAB_SIZE &&
+                        source.size[1] <= 32767 && source.size[0] <= 32767 &&
                         cpu::avx2_fma_runtime_available())
                     {
                         cpu::set_last_dispatch_tag(cpu::DispatchTag::AVX2);

@@ -2425,6 +2425,15 @@ TEST(OpenCVContractSmoke_TEST, imgproc_geometry_sampling_matches_upstream)
         BORDER_REFLECT_101);
     validate(ImgprocGeometrySamplingOpId::WarpPerspectiveU8, actual);
 
+    perspective.at<double>(0, 1) = perspective.at<double>(1, 0) = 0.;
+    perspective.at<double>(0, 2) = 4294967296.;
+    perspective.at<double>(1, 2) = -4294967296.;
+    perspective.at<double>(2, 0) = 0.001;
+    perspective.at<double>(2, 1) = 0.;
+    warpPerspective(source, actual, perspective, Size(9, 7),
+                    INTER_LINEAR | WARP_INVERSE_MAP, BORDER_REFLECT_101);
+    validate(ImgprocGeometrySamplingOpId::WarpPerspectiveExtremeU8, actual);
+
     getRectSubPix(
         source,
         Size(7, 5),

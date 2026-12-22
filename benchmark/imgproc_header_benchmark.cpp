@@ -569,7 +569,8 @@ void append_color_case(const Args& args,
         shape.cols,
         logical_bytes(src),
         result);
-    row.dispatch_path = "header_fastpath";
+    row.dispatch_path = cvh::cpu::dispatch_tag_name(cvh::cpu::last_dispatch_tag());
+    row.note = cvh::cpu::last_kernel_route();
     rows.push_back(row);
 }
 
@@ -809,7 +810,8 @@ void append_yuv_matrix_rows(const Args& args, const ShapeCase& shape, std::vecto
             logical_bytes(src),
             result);
         row.layout = color_case.layout;
-        row.dispatch_path = "header_fastpath";
+        row.dispatch_path = cvh::cpu::dispatch_tag_name(cvh::cpu::last_dispatch_tag());
+        row.note = cvh::cpu::last_kernel_route();
         rows.push_back(row);
     }
 }
