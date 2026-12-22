@@ -219,6 +219,7 @@ Each step has its own commit and experiment record. The last row links to the hi
 - [G40 双平台验收与计时诊断](cvh-p8-g40.md)
 - [G42 NEON 三通道转置](cvh-p8-g42.md)
 - [G43 Linux 正态随机数的整数转换](cvh-p8-g43.md)
+- [G44 AVX2 一阶 Sobel 导数](cvh-p8-g44.md)
 
 ## Project Reviews
 
