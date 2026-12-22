@@ -116,11 +116,38 @@ inline constexpr auto perspective_weights = []() constexpr {
     return table;
 }();
 
-template<bool UseUI>
-inline void perspective_linear_c3_row(
+#if CVH_DETAIL_HAVE_NEON_KERNEL
+inline void perspective_c3_sample_neon(
+    const uchar* top, size_t stride, const PerspectiveWeights& weights, uchar* dst)
+{
+    // Shift by one RGB triple to align both horizontal neighbours.
+    // The caller checks both eight-byte loads against the source ROI.
+    const auto a = vmovl_u8(vld1_u8(top));
+    const auto b = vmovl_u8(vld1_u8(top + stride));
+    const uint16x4_t w = {weights.w00, weights.w01, weights.w10, weights.w11};
+    auto sum = vmull_lane_u16(vget_low_u16(a), w, 0);
+    sum = vmlal_lane_u16(sum, vget_low_u16(vextq_u16(a, a, 3)), w, 1);
+    sum = vmlal_lane_u16(sum, vget_low_u16(b), w, 2);
+    sum = vmlal_lane_u16(sum, vget_low_u16(vextq_u16(b, b, 3)), w, 3);
+    const auto rounded = vrshrn_n_u32(sum, INTER_BITS * 2);
+    const auto bytes = vmovn_u16(vcombine_u16(rounded, rounded));
+    std::memcpy(dst, &bytes, 3);
+}
+#endif
+
+template<bool UseUI, bool UseNeon = false>
+inline bool perspective_linear_c3_row(
     const Mat& src, uchar* output, int count, int row, const double m[9],
     int border_type, const Scalar& border_value, int begin = 0)
 {
+    // Keep coefficients in registers even when output may alias a byte view.
+    double cached[9];
+    if constexpr (UseNeon)
+    {
+        std::memcpy(cached, m, sizeof(cached));
+        m = cached;
+    }
+    bool sampled = false;
     const size_t stride = src.step(0);
     const unsigned xmax = static_cast<unsigned>(src.size[1] - 1);
     const unsigned ymax = static_cast<unsigned>(src.size[0] - 1);
@@ -170,6 +197,17 @@ inline void perspective_linear_c3_row(
         const auto& w = perspective_weights[fy * INTER_TAB_SIZE + fx];
         const uchar* a = src.data + static_cast<size_t>(y) * stride +
                          static_cast<size_t>(x) * 3;
+#if CVH_DETAIL_HAVE_NEON_KERNEL
+        if constexpr (UseNeon)
+        {
+            if (static_cast<unsigned>(x) + 1 < xmax)
+            {
+                perspective_c3_sample_neon(a, stride, w, output);
+                sampled = true;
+                continue;
+            }
+        }
+#endif
         const uchar* b = a + stride;
         // Nonnegative weights sum to INTER_TAB_SIZE2, bounding the result to U8.
         for (int c = 0; c < 3; ++c)
@@ -178,6 +216,7 @@ inline void perspective_linear_c3_row(
                  b[c] * w.w10 + b[c + 3] * w.w11 + INTER_TAB_SIZE2 / 2) /
                 INTER_TAB_SIZE2);
     }
+    return sampled;
 }
 
 #if CVH_DETAIL_HAVE_AVX2_KERNEL
@@ -271,6 +310,22 @@ inline void warp_perspective_typed(const Mat& source,
                 const int channels = source.channels();
                 if (channels == 3 && (matrix[6] != 0.0 || matrix[7] != 0.0))
                 {
+#if CVH_DETAIL_HAVE_NEON_KERNEL
+                    const auto mode = cpu::dispatch_mode();
+                    if ((mode == cpu::DispatchMode::Auto || mode == cpu::DispatchMode::NeonOnly) &&
+                        source.size[1] >= 3 && cpu::neon_runtime_available())
+                    {
+                        if (perspective_linear_c3_row<false, true>(
+                                source, output, destination.size[1], row, matrix, border_type, border_value))
+                        {
+                            cpu::set_last_dispatch_tag(cpu::DispatchTag::NEON);
+                            cpu::set_last_kernel_route("perspective:xy=scalar;sample=c3_neon;edge=scalar");
+                        }
+                        else if (cpu::last_dispatch_tag() == cpu::DispatchTag::Scalar)
+                            cpu::set_last_kernel_route("perspective:xy=scalar;sample=c3_table");
+                        continue;
+                    }
+#endif
 #if CVH_DETAIL_HAVE_AVX2_KERNEL
                     const auto mode = cpu::dispatch_mode();
                     if ((mode == cpu::DispatchMode::Auto || mode == cpu::DispatchMode::Avx2Only) &&

@@ -153,7 +153,8 @@ TEST(WarpPerspectiveTest, c3_projective_dispatch_preserves_all_weights_and_large
         transform.at<double>(0, 2) = offset;
         transform.at<double>(2, 0) = -0.0625;
         for (auto mode : {cpu::DispatchMode::ScalarOnly, cpu::DispatchMode::Auto,
-                          cpu::DispatchMode::OpenCVUIOnly, cpu::DispatchMode::Avx2Only})
+                          cpu::DispatchMode::OpenCVUIOnly, cpu::DispatchMode::Avx2Only,
+                          cpu::DispatchMode::NeonOnly})
         {
             cvh::test::DispatchModeGuard guard(mode);
             Mat actual;
@@ -167,6 +168,9 @@ TEST(WarpPerspectiveTest, c3_projective_dispatch_preserves_all_weights_and_large
             if ((mode == cpu::DispatchMode::Auto || mode == cpu::DispatchMode::Avx2Only) &&
                 cpu::avx2_fma_runtime_available())
                 tag = cpu::DispatchTag::AVX2;
+            if ((mode == cpu::DispatchMode::Auto || mode == cpu::DispatchMode::NeonOnly) &&
+                cpu::neon_runtime_available())
+                tag = cpu::DispatchTag::NEON;
             EXPECT_EQ(cpu::last_dispatch_tag(), tag);
             for (int y = 0; y < 13; ++y)
                 for (int x = 0; x < 67; ++x)
@@ -185,7 +189,7 @@ TEST(WarpPerspectiveTest, c3_projective_dispatch_preserves_all_weights_and_large
     }
 }
 
-TEST(WarpPerspectiveTest, avx2_projective_batches_preserve_roi_edges_and_rounding)
+TEST(WarpPerspectiveTest, projective_batches_preserve_roi_edges_and_rounding)
 {
     Mat storage({38, 105}, CV_8UC3);
     fill_u8(storage);
@@ -202,11 +206,36 @@ TEST(WarpPerspectiveTest, avx2_projective_batches_preserve_roi_edges_and_roundin
             warpPerspective(src, scalar, matrix, Size(width, 37),
                             INTER_LINEAR | WARP_INVERSE_MAP, BORDER_REPLICATE);
         }
-        cvh::test::DispatchModeGuard guard(cpu::DispatchMode::Avx2Only);
-        warpPerspective(src, actual, matrix, Size(width, 37),
-                        INTER_LINEAR | WARP_INVERSE_MAP, BORDER_REPLICATE);
-        for (int y = 0; y < 37; ++y)
-            ASSERT_EQ(std::memcmp(scalar.data + y * scalar.step(0), actual.data + y * actual.step(0),
-                                  static_cast<size_t>(width) * 3), 0);
+        for (auto mode : {cpu::DispatchMode::Avx2Only, cpu::DispatchMode::NeonOnly})
+        {
+            cvh::test::DispatchModeGuard guard(mode);
+            warpPerspective(src, actual, matrix, Size(width, 37),
+                            INTER_LINEAR | WARP_INVERSE_MAP, BORDER_REPLICATE);
+            for (int y = 0; y < 37; ++y)
+                ASSERT_EQ(std::memcmp(scalar.data + y * scalar.step(0), actual.data + y * actual.step(0),
+                                      static_cast<size_t>(width) * 3), 0);
+        }
+    }
+}
+
+TEST(WarpPerspectiveTest, neon_requires_two_safe_eight_byte_reads)
+{
+    cvh::test::DispatchModeGuard guard(cpu::DispatchMode::NeonOnly);
+    Mat matrix = identity_perspective(CV_64F);
+    matrix.at<double>(2, 1) = 0.00025;
+    for (int width : {2, 3, 4})
+    {
+        Mat src({2, width}, CV_8UC3);
+        fill_u8(src);
+        for (int x : {0, width - 2, width - 1, width + 1})
+        {
+            matrix.at<double>(0, 2) = x;
+            Mat actual;
+            warpPerspective(src, actual, matrix, Size(1, 1),
+                            INTER_LINEAR | WARP_INVERSE_MAP, BORDER_REPLICATE);
+            const bool neon = cpu::neon_runtime_available() && x + 2 < width;
+            EXPECT_EQ(cpu::last_dispatch_tag(), neon ? cpu::DispatchTag::NEON : cpu::DispatchTag::Scalar);
+            EXPECT_EQ(0, std::memcmp(src.data + 3 * std::min(x, width - 1), actual.data, 3));
+        }
     }
 }
