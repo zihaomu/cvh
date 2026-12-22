@@ -854,6 +854,13 @@ TEST(PipelinePreparedTest, explain_reports_explicit_execution_groups)
     EXPECT_NE(
         copy_plan.explain().find("[0] scalar direct copy"),
         std::string::npos);
+    cvh::Mat copied({3, 4}, CV_8UC3);
+    cvh::PipelineWorkspace copy_workspace(copy_plan);
+    cvh::PipelineRunInfo copy_info;
+    ASSERT_TRUE(copy_plan.tryRun(
+        makeInput(), copied, copy_workspace.view(), &copy_info).ok());
+    EXPECT_STREQ(copy_info.actual_kernel, "copy-scalar");
+    EXPECT_STREQ(cvh::cpu::last_kernel_route(), copy_info.actual_kernel);
 
     const cvh::PipelinePlan staged_plan =
         cvh::pipe(
@@ -3204,6 +3211,41 @@ TEST(PipelineLetterboxTest, packed_fused_matches_staged_reference)
             expectSameFloatMat(output, expected);
         }
     }
+}
+
+TEST(PipelineLetterboxTest, extreme_finite_padding_is_bounded_only_for_u8)
+{
+    const auto input = makeInput();
+    const auto bgr = cvh::imageDesc(4, 3, cvh::PixelFormat::BGR8);
+    for (int height : {6, 8})
+    {
+        const auto plan = cvh::pipe(
+            bgr, cvh::tensorDesc<float>({1, height, 8, 3}, cvh::Layout::NHWC))
+            .color(cvh::Color::RGB)
+            .letterbox(8, height, {1e30f, -1e30f, 12.5f}, cvh::Interpolation::Nearest)
+            .normalize({0.0f}, {1.0f})
+            .layout(cvh::Layout::NHWC).prepare();
+        ASSERT_EQ(plan.info().execution_group_count, 1);
+        cvh::PipelineWorkspace workspace(plan);
+        cvh::Mat output({1, height, 8, 3}, CV_32FC1);
+        plan.run(input, output, workspace.view());
+        const float* first = reinterpret_cast<const float*>(output.data);
+        EXPECT_EQ(first[0], height == 6 ? 30.0f : 255.0f);
+        EXPECT_EQ(first[1], height == 6 ? 20.0f : 0.0f);
+        EXPECT_EQ(first[2], height == 6 ? 10.0f : 13.0f);
+    }
+
+    auto target = cvh::imageDesc(4, 5, cvh::PixelFormat::BGR8);
+    target.data_type = cvh::PipelineDataType::F32;
+    const auto staged = cvh::pipe(bgr, target)
+        .normalize({0.0f}, {1.0f})
+        .letterbox(4, 5, {1e30f, -1e30f, 12.5f}).prepare();
+    cvh::PipelineWorkspace workspace(staged);
+    cvh::Mat output({5, 4}, CV_32FC3);
+    staged.run(input, output, workspace.view());
+    EXPECT_EQ(output.at<float>(0, 0, 0), 1e30f);
+    EXPECT_EQ(output.at<float>(0, 0, 1), -1e30f);
+    EXPECT_EQ(output.at<float>(0, 0, 2), 12.5f);
 }
 
 TEST(PipelineLetterboxTest, yuv_recipe_fuses_and_matches_reference)

@@ -959,6 +959,7 @@ private:
                 detail::PipelineExecutionGroupKind::Copy)
             {
                 detail::copyImage(*current, *target);
+                cpu::set_last_kernel_route(group.candidate_kernel);
             }
             else if (group.kind ==
                          detail::PipelineExecutionGroupKind::StagedStage &&

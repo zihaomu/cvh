@@ -651,14 +651,18 @@ inline std::shared_ptr<PipelinePlanImpl> buildPipelinePlan(
                  channel < operation.letterbox.pad_count;
                  ++channel)
             {
-                if (!std::isfinite(operation.letterbox.pad_value[
-                        static_cast<std::size_t>(channel)]))
+                float& pad = stage.operation.letterbox.pad_value[
+                    static_cast<std::size_t>(channel)];
+                if (!std::isfinite(pad))
                 {
                     CV_Error_(
                         Error::StsBadArg,
                         ("pipeline stage %zu \"letterbox\": pad value must be finite",
                          index));
                 }
+                // Bound finite values before any U8 executor rounds via int.
+                if (current.image.data_type == PipelineDataType::U8)
+                    pad = std::clamp(pad, 0.0f, 255.0f);
             }
 
             PipelineTransform transform;

@@ -105,3 +105,8 @@ bitwise equality, layout, odd tails, wrong tap predicates and ROI coverage.
 The comparison CSV includes prepared bytes, candidate and actual kernel names.
 The first local ARM64 Release run passed 60 Pipeline tests, the zero-allocation
 smoke, the pinned OpenCV differential suite and the quick comparison.
+
+Review identified a float-to-int overflow for extreme finite letterbox
+padding. Clamp U8 pads during planning and retain the F32 range. The new
+regression covers both padding and exact fits. The direct copy probe also
+checks that the CPU route agrees with the reported execution kernel.
