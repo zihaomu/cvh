@@ -11,7 +11,7 @@ runtime dispatch; forced UI/scalar modes remain available for diagnostics:
 
 | Implementation | Meaning |
 |---|---|
-| `cvh_auto` | Current `cvh::headers` with product `Auto` dispatch; eligible direct NEON/AVX2 kernels take priority, followed by OpenCV UI and scalar fallbacks. This is the default report mode. |
+| `cvh_auto` | Default product dispatch for `cvh::headers`, including eligible direct SME, NEON and AVX2 kernels, OpenCV UI and scalar fallbacks. |
 | `cvh_ui` | Current `cvh::headers` with `OpenCVUIOnly` forced; specialized NEON/AVX2 dispatch is rejected. |
 | `cvh_scalar` | The same public headers with `ScalarOnly` forced, used to verify fallback correctness and dispatch observability. |
 | `opencv` | Official OpenCV `core` / `imgproc` built on the same machine. |
@@ -41,7 +41,9 @@ Required metadata for every run:
 ## Sampling Policy
 
 Regular image and matrix cases use the selected profile or explicit CLI
-values for `warmup`, `iters`, and `repeats`.
+values for `warmup`, `iters`, and `repeats`. Mat creation and reshape multiply
+the iteration count by 1,000. Large GEMM cases cap the warmup and iteration
+counts according to the matrix dimensions.
 
 P1 micro cases use a fixed `warmup=2`, `iters=100`, `repeats=3` policy. These
 operations are too short for the regular image-case sampling counts, while
@@ -97,7 +99,7 @@ Current CSV observability fields:
 | Field | Meaning |
 |---|---|
 | `algorithm_path` | Operator-level algorithm or data-flow choice, such as `gauss_separable` or `morph_rect3x3`. |
-| `dispatch_path` | Actual last kernel dispatch reported by cvh, such as `scalar` or `opencv_ui`. |
+| `dispatch_path` | Last reported dispatch such as `scalar` or `opencv_ui`, or a fixed case label such as `header_fastpath` when instrumentation is unavailable. |
 | `isa_observed` | Directly observable specialized ISA; `unknown` when the UI backend does not expose it. The host architecture is never used as a substitute. |
 | `kernel_route` | Stage-level route actually used by the case. Composite kernels use semicolon-separated stages; historical rows fall back to the main dispatch label. |
 
@@ -120,8 +122,61 @@ Current caveats:
   fallback; `headers_baseline` is a dispatch description, not another product
   target.
 
+## Full Linux snapshot
+
+Run the manual comparison workflow from a branch containing the revision to
+measure. Supply its full commit SHA and leave `pr_number` empty.
+
+```sh
+gh workflow run ci-compare-on-demand.yml --ref main -f full_revision="$(git rev-parse origin/main)"
+```
+
+The `opencv-full` artifact contains three CSV and metadata pairs from one
+Ubuntu runner. Each run uses the full profile, product Auto dispatch, one
+thread, two warmups, ten iterations and five repeats, subject to the case
+overrides above. The workflow builds the pinned upstream OpenCV configuration
+used by the Linux contract tests. With no `full_revision`, the existing quick
+comparison remains the default.
+
+## Reproduce a full snapshot
+
+Use a clean cvh revision and an existing Release build of upstream OpenCV
+on the same host. From the repository root, adjust the two OpenCV paths and
+choose a fresh output directory for the measurements.
+
+```sh
+export CVH_COMPARE_SKIP_OPENCV_SETUP=1 CVH_COMPARE_RENDER_MD=0
+export CVH_OPENCV_DIR="$PWD/../opencv" CVH_OPENCV_CONFIG_DIR="$PWD/../opencv/build-slim"
+for i in 1 2 3; do
+  f="build-opencv-compare/snapshot/run-$i"
+  ./benchmark/opencv_compare/run_compare.sh --profile full --impls auto \
+    --threads 1 --warmup 2 --iters 10 --repeats 5 \
+    --output "$f.csv" --output-meta "$f.meta.json" --output-md "$f.en.md" || break
+done
+```
+
+To summarize local measurements, the Linux artifact or an archived host
+directory, pass the directory containing the three pairs to the renderer.
+
+```sh
+python3 benchmark/opencv_compare/csv_to_markdown.py \
+  --runs build-opencv-compare/snapshot --output build-opencv-compare/summary.en.md
+```
+
+The renderer checks matching metadata, case order, status and dispatch routes.
+It rejects repeated timestamps and identical copies of a run.
+Each run uses the best per-iteration time across repeats for each implementation.
+For each case the renderer keeps both timings from the run with the median
+OpenCV/cvh ratio. The summary CSV identifies that run in `source_run`. Every
+valid case contributes equally to the geometric means. Unsupported rows stay
+visible and carry no weight. The three output files must have new names.
+
 ## Dated Snapshots
 
+- 2026-12-23 full product-auto comparison on
+  [Apple M5](results/2026-12-23-apple-m5-auto-opencv-upstream-performance.en.md) and
+  [Linux x86-64](results/2026-12-23-linux-x86-64-auto-opencv-upstream-performance.en.md).
+  The [result index](results/README.md#current-snapshot) links all six runs.
 - [2026-08-06 v0.1 RC product-auto OpenCV upstream performance (English)](results/2026-08-06-v0.1-rc-auto-opencv-upstream-performance.en.md):
   clean `cbd5076` cvh snapshot on Apple M5, single-threaded full profile; 369
   valid rows, overall geometric mean `0.7406`, Core `0.6539`, and Imgproc
@@ -131,7 +186,7 @@ Current caveats:
   clean `f94f2d8` cvh snapshot on Apple M5, single-threaded full profile; this
   is historical diagnostic evidence that excluded direct NEON/AVX2 dispatch.
 - [2026-08-03 OpenCV upstream performance (English)](results/2026-08-03-opencv-upstream-performance.en.md):
-  current Apple M5, single-threaded full profile; all CVH rows use `cvh_ui`.
+  historical Apple M5, single-threaded full profile; all CVH rows use `cvh_ui`.
 - [2026-07-25 OpenCV upstream performance (English)](results/2026-07-25-opencv-upstream-performance.en.md):
   historical Apple M5, single-threaded full profile from before the current
   single-target CPU configuration.
