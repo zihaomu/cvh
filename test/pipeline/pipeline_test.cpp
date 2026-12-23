@@ -2639,6 +2639,25 @@ TEST(PipelineBorrowedViewTest, validation_is_typed_and_never_partially_writes)
         cvh::PipelineStatusCode::InvalidDescriptor);
 }
 
+TEST(PipelineYuvTest, chroma_coordinates_stay_in_bounds_past_float_integer_precision)
+{
+    // The old float clamp rounded 16,777,219 up to the first invalid sample.
+    for (int extent : {16777220, std::numeric_limits<int>::max() / 2})
+    {
+        for (bool centered : {false, true})
+        {
+            const auto last = cvh::detail::yuvChromaTap(2 * extent - 1, extent, centered);
+            EXPECT_EQ(last.first, extent - 1);
+            EXPECT_EQ(last.second, extent - 1);
+            EXPECT_EQ(last.weight, 0.f);
+            const auto inside = cvh::detail::yuvChromaTap(2 * extent - 3, extent, centered);
+            EXPECT_EQ(inside.first, extent - 2);
+            EXPECT_EQ(inside.second, extent - 1);
+            EXPECT_EQ(inside.weight, centered ? 0.25f : 0.5f);
+        }
+    }
+}
+
 TEST(PipelineYuvTest, nv12_nv21_color_contract_matches_independent_reference)
 {
     constexpr int source_width = 4;

@@ -7,12 +7,21 @@ Keep inference optional and outside the installed cvh headers.
 | Stage | Status | Acceptance |
 | --- | --- | --- |
 | P9.1 Image to CPU tensor | Implemented | Compare the full input tensor, all scores and the winning class. See the M5 results below and [Linux ARM64 runs](https://github.com/zihaomu/cvh/actions/workflows/onnx-arm64.yml). |
-| P9.2 Camera frames | Planned | Use a documented NV12 or NV21 capture, check color range and strides, and compare scores with a staged reference. |
+| P9.2 Camera frames | In progress | Replay a documented capture as NV12 and NV21. Check the color range, independent plane strides, model input and all scores against a staged reference. |
 | P9.3 Device measurements | Planned | On a named Linux edge device, measure preprocessing, inference, frame latency and peak memory separately. Record the model, capture, CPU settings and variance. |
 
 Use the first two stages to select any further optimization work. Hosted ARM64
 checks cover compatibility. Device performance and dataset accuracy require
 separate measurements. The P8 release gates remain open.
+
+### P9.2 Boundary checks
+
+Review found a chroma read past the plane when a float rounded the last
+sample index 16,777,219 up to 16,777,220. The sampler now clamps exact
+quarter-sample coordinates before converting the fractional part to float.
+The staged resize uses pointer-sized channel offsets for wide BGR rows.
+`PipelineYuvTest` checks the extreme coordinates without allocating a giant
+frame, alongside the existing independent color and stride tests.
 
 ## Run SqueezeNet on one image
 

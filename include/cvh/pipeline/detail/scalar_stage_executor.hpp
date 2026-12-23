@@ -139,7 +139,7 @@ inline PipelineStatus executeResizeTyped(const PipelinePlannedStage& stage,
                                          const Mat& source,
                                          Mat& target)
 {
-    const int channels = source.channels();
+    const auto channels = static_cast<std::size_t>(source.channels());
     const int target_rows = target.size[0];
     const int target_cols = target.size[1];
     const bool nearest =
@@ -170,7 +170,7 @@ inline PipelineStatus executeResizeTyped(const PipelinePlannedStage& stage,
             {
                 const int source_x =
                     stage.x0[static_cast<std::size_t>(x)];
-                for (int channel = 0; channel < channels; ++channel)
+                for (std::size_t channel = 0; channel < channels; ++channel)
                 {
                     target_row[x * channels + channel] =
                         source_row0[source_x * channels + channel];
@@ -194,10 +194,10 @@ inline PipelineStatus executeResizeTyped(const PipelinePlannedStage& stage,
             const float weight_x =
                 stage.wx[static_cast<std::size_t>(x)];
 
-            for (int channel = 0; channel < channels; ++channel)
+            for (std::size_t channel = 0; channel < channels; ++channel)
             {
-                const int offset00 = source_x0 * channels + channel;
-                const int offset01 = source_x1 * channels + channel;
+                const auto offset00 = source_x0 * channels + channel;
+                const auto offset01 = source_x1 * channels + channel;
                 const float top = interpolate(
                     static_cast<float>(source_row0[offset00]),
                     static_cast<float>(source_row0[offset01]),
