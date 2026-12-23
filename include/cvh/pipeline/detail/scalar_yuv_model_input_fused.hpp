@@ -3,59 +3,54 @@
 
 #include "ir.hpp"
 #include "linear_interpolation.hpp"
+#include "../../detail/linear_resize_f32.hpp"
 #include "../../core/mat.h"
 #include "../../core/saturate.h"
 #include "../views.h"
 
 #include <algorithm>
 #include <array>
-#include <cmath>
 #include <cstddef>
+#include <cstdint>
 
 namespace cvh {
 namespace detail {
+
+inline LinearF32Tap yuvChromaTap(int pixel, int extent, bool centered)
+{
+    // Centered chroma is at pixel / 2 - 1/4, left chroma at pixel / 2.
+    // Clamp in quarter samples so a large last index cannot round past the plane.
+    const auto quarter = std::clamp<std::int64_t>(
+        2LL * pixel - (centered ? 1 : 0), 0, 4LL * (extent - 1));
+    const int first = static_cast<int>(quarter / 4);
+    return {first, std::min(first + 1, extent - 1), (quarter % 4) * 0.25f};
+}
 
 inline float sampleYuvChromaPlane(const ConstImageView& source,
                                   int source_x,
                                   int source_y,
                                   int component)
 {
-    const int chroma_width = source.descriptor.width / 2;
-    const int chroma_height = source.descriptor.height / 2;
-    const float chroma_x =
-        source.descriptor.color_spec.chroma_location ==
-                ChromaLocation::Left
-        ? static_cast<float>(source_x) * 0.5f
-        : (static_cast<float>(source_x) - 0.5f) * 0.5f;
-    const float chroma_y =
-        (static_cast<float>(source_y) - 0.5f) * 0.5f;
-    const float clamped_x = std::clamp(
-        chroma_x, 0.0f, static_cast<float>(chroma_width - 1));
-    const float clamped_y = std::clamp(
-        chroma_y, 0.0f, static_cast<float>(chroma_height - 1));
-    const int x0 = static_cast<int>(std::floor(clamped_x));
-    const int y0 = static_cast<int>(std::floor(clamped_y));
-    const int x1 = std::min(x0 + 1, chroma_width - 1);
-    const int y1 = std::min(y0 + 1, chroma_height - 1);
-    const float wx = clamped_x - static_cast<float>(x0);
-    const float wy = clamped_y - static_cast<float>(y0);
+    const auto x = yuvChromaTap(source_x, source.descriptor.width / 2,
+        source.descriptor.color_spec.chroma_location != ChromaLocation::Left);
+    const auto y = yuvChromaTap(source_y, source.descriptor.height / 2, true);
     const int uv_component =
         source.descriptor.pixel_format == PixelFormat::NV12
         ? component
         : 1 - component;
     const uchar* row0 = source.planes[1].data +
-        static_cast<std::size_t>(y0) * source.planes[1].row_stride;
+        static_cast<std::size_t>(y.first) * source.planes[1].row_stride;
     const uchar* row1 = source.planes[1].data +
-        static_cast<std::size_t>(y1) * source.planes[1].row_stride;
+        static_cast<std::size_t>(y.second) * source.planes[1].row_stride;
     const float top = linearInterpolateU8DerivedF32(
-        static_cast<float>(row0[x0 * 2 + uv_component]),
-        static_cast<float>(row0[x1 * 2 + uv_component]),
-        wx);
+        static_cast<float>(row0[x.first * 2 + uv_component]),
+        static_cast<float>(row0[x.second * 2 + uv_component]),
+        x.weight);
     const float bottom = linearInterpolateU8DerivedF32(
-        static_cast<float>(row1[x0 * 2 + uv_component]),
-        static_cast<float>(row1[x1 * 2 + uv_component]),
-        wx);
-    return linearInterpolateU8DerivedF32(top, bottom, wy);
+        static_cast<float>(row1[x.first * 2 + uv_component]),
+        static_cast<float>(row1[x.second * 2 + uv_component]),
+        x.weight);
+    return linearInterpolateU8DerivedF32(top, bottom, y.weight);
 }
 
 inline std::array<uchar, 3> convertYuvPixelToRgb(

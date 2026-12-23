@@ -6,6 +6,7 @@ on:
       - .github/workflows/onnx-arm64.yml
       - examples/CMakeLists.txt
       - examples/onnx_classifier.cpp
+      - scripts/check_onnx_camera.py
       - include/cvh/**
       - test/imgproc/data/opencv_extra/cv/shared/fruits.png
   push:
@@ -56,3 +57,8 @@ jobs:
             test "$code" = 1
             grep -Fx 'Cannot decode image' error.txt
           done
+      - name: Replay packed and padded NV12 and NV21 video frames
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/bear.nv12" https://raw.githubusercontent.com/chromium/chromium/ee69c5cc8f1b04eafe4b1a6e3c5a77b15b078df4/media/test/data/bear_320x192.nv12.yuv
+          python3 scripts/check_onnx_camera.py "$RUNNER_TEMP/model.onnx" "$RUNNER_TEMP/bear.nv12" \
+            build-ON/onnx_classifier build-OFF/onnx_classifier
