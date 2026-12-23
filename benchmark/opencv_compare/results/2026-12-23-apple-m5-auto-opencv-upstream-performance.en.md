@@ -1,13 +1,14 @@
 # cvh vs OpenCV 4.14.0-pre on Apple M5 · 2026-12-23
 
-Generated at (UTC): `2026-12-23 08:03:31Z`
+Generated at (UTC): `2026-12-23 08:11:09Z`
 
 ## Scope
 
 - `cvh` is a pure header-only library; every CVH row enters through the public `cvh::headers` API.
 - The benchmark uses product `Auto` dispatch with eligible specialized kernels, OpenCV UI and scalar fallbacks.
 - Direct architecture-specific dispatch is allowed and recorded. `CVH algorithm`, `CVH dispatch`, `Observed ISA`, and stage-level `Kernel route` remain separate fields; unavailable ISA observation is reported as `unknown` rather than inferred from the host.
-- The reference is the upstream OpenCV build recorded in the metadata, running on the same host with matching inputs and parameters.
+- Both libraries run on the same host with matching case parameters.
+- Random fills use independent streams with matching distribution parameters.
 
 ## Comparison Model
 
@@ -15,8 +16,8 @@ Generated at (UTC): `2026-12-23 08:03:31Z`
 | --- | --- | --- |
 | Public candidate | `cvh::headers` | Runtime mode is recorded by the implementation label (`cvh_auto`, `cvh_ui`, or `cvh_scalar`) |
 | Vector dialect | OpenCV Universal Intrinsics | Portable UI kernels selected by the compiler and intrinsics layer |
-| Public fallback | Header-only scalar or generic fast path | Algorithm and actual kernel dispatch are recorded separately |
-| Reference | Upstream OpenCV `core` / `imgproc` | Same input, dimensions, borders, parameters, and thread setting |
+| Public fallback | Header-only scalar or generic fast path | Separate algorithm and dispatch fields |
+| Reference | Upstream OpenCV `core` / `imgproc` | Matching dimensions, borders, parameters and thread setting |
 
 ## Run Configuration
 
@@ -31,7 +32,7 @@ Generated at (UTC): `2026-12-23 08:03:31Z`
 - Build type: `Release`
 - CVH commit: `b878b853ba47081d1abfd102d9656732e3ee32df`
 - OpenCV: `4.14.0`, commit `d48bf69f65444a13f8a34b8982b083c1b78fa0e8` + dirty
-- The [summary CSV](2026-12-23-apple-m5-opencv-upstream-performance.csv) uses the median of three OpenCV/cvh ratios per case. Both timings come from the same run, identified by `source_run`. The [metadata](2026-12-23-apple-m5-opencv-upstream-performance.meta.json) lists all three timestamps.
+- The [summary CSV](2026-12-23-apple-m5-auto-opencv-upstream-performance.csv) uses the median of three OpenCV/cvh ratios per case. Both timings come from the same run, identified by `source_run`. The [metadata](2026-12-23-apple-m5-auto-opencv-upstream-performance.meta.json) lists all three timestamps.
 
 ## Summary
 
@@ -46,7 +47,7 @@ Generated at (UTC): `2026-12-23 08:03:31Z`
 
 ## CVH Dispatch Route Overview
 
-Each operator summarizes the observed route as `CVH algorithm -> CVH dispatch -> Observed ISA`. The detailed tables also retain the stage-level `Kernel route` for every concrete benchmark case.
+Each operator summarizes the recorded algorithm, dispatch and observed ISA. The detailed tables include the kernel route for each case.
 
 ### `core_mat`
 
@@ -182,7 +183,7 @@ Each operator summarizes the observed route as `CVH algorithm -> CVH dispatch ->
 
 ## Detailed Results
 
-Every row below records the route actually observed during that case; dispatch and ISA are never inferred from the host architecture.
+Some cases use fixed labels such as `headers_baseline` and `header_fastpath`. These labels alone cannot identify which instructions ran. Only `Observed ISA` reports direct ISA observations.
 
 ### `core_mat`
 
@@ -575,5 +576,5 @@ Every row below records the route actually observed during that case; dispatch a
 - Table timings use the minimum per-iteration time across repeats to reduce system-noise effects; this report is not a cross-machine ranking.
 - Mat cases compare matching allocation/reuse semantics; imgproc cases align input dimensions, types, kernels, borders, and primary parameters.
 - Historical CSV files without `algorithm_path`, `isa_observed`, or `kernel_route` remain renderable: their old dispatch label is used as the algorithm and stage-route fallback, and ISA is shown as `unknown`.
-- `headers_baseline` describes a public header fallback for an operator without a UI kernel; it is not a separate target or implementation profile.
+- `headers_baseline` and `header_fastpath` both refer to the public header target.
 - Raw CSV and metadata files are reproducible run artifacts; date-named Markdown files are milestone snapshots.

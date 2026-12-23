@@ -99,7 +99,7 @@ Current CSV observability fields:
 | Field | Meaning |
 |---|---|
 | `algorithm_path` | Operator-level algorithm or data-flow choice, such as `gauss_separable` or `morph_rect3x3`. |
-| `dispatch_path` | Actual last kernel dispatch reported by cvh, such as `scalar` or `opencv_ui`. |
+| `dispatch_path` | Last reported dispatch such as `scalar` or `opencv_ui`, or a fixed case label such as `header_fastpath` when instrumentation is unavailable. |
 | `isa_observed` | Directly observable specialized ISA; `unknown` when the UI backend does not expose it. The host architecture is never used as a substitute. |
 | `kernel_route` | Stage-level route actually used by the case. Composite kernels use semicolon-separated stages; historical rows fall back to the main dispatch label. |
 
@@ -164,6 +164,7 @@ python3 benchmark/opencv_compare/csv_to_markdown.py \
 ```
 
 The renderer checks matching metadata, case order, status and dispatch routes.
+It rejects repeated timestamps and identical copies of a run.
 Each run uses the best per-iteration time across repeats for each implementation.
 For each case the renderer keeps both timings from the run with the median
 OpenCV/cvh ratio. The summary CSV identifies that run in `source_run`. Every
@@ -173,8 +174,8 @@ visible and carry no weight. The three output files must have new names.
 ## Dated Snapshots
 
 - 2026-12-23 full product-auto comparison on
-  [Apple M5](results/2026-12-23-apple-m5-opencv-upstream-performance.en.md) and
-  [Linux x86-64](results/2026-12-23-linux-x86-64-opencv-upstream-performance.en.md).
+  [Apple M5](results/2026-12-23-apple-m5-auto-opencv-upstream-performance.en.md) and
+  [Linux x86-64](results/2026-12-23-linux-x86-64-auto-opencv-upstream-performance.en.md).
   The [result index](results/README.md#current-snapshot) links all six runs.
 - [2026-08-06 v0.1 RC product-auto OpenCV upstream performance (English)](results/2026-08-06-v0.1-rc-auto-opencv-upstream-performance.en.md):
   clean `cbd5076` cvh snapshot on Apple M5, single-threaded full profile; 369

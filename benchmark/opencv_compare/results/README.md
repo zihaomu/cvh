@@ -11,13 +11,13 @@ operations. These totals include every valid case. Ratios above 1 favor cvh.
 
 | Full report | Geometric mean | Median | Core · 183 | Imgproc · 186 | cvh faster |
 | :--- | ---: | ---: | ---: | ---: | ---: |
-| [Apple M5 · macOS](2026-12-23-apple-m5-opencv-upstream-performance.en.md) | 1.0013× | 0.8922× | 0.9365× | 1.0695× | 134/369 |
-| [Xeon 8573C · Linux](2026-12-23-linux-x86-64-opencv-upstream-performance.en.md) | 0.9452× | 0.9873× | 0.9900× | 0.9031× | 160/369 |
+| [Apple M5 · macOS](2026-12-23-apple-m5-auto-opencv-upstream-performance.en.md) | 1.0013× | 0.8922× | 0.9365× | 1.0695× | 134/369 |
+| [Xeon 8573C · Linux](2026-12-23-linux-x86-64-auto-opencv-upstream-performance.en.md) | 0.9452× | 0.9873× | 0.9900× | 0.9031× | 160/369 |
 
 | Source runs | Geometric means for runs 1 · 2 · 3 | Paired summary |
 | :--- | :--- | :--- |
-| [Apple M5 · macOS](2026-12-23-product-auto/apple-m5/) | 1.0064× · 1.0020× · 1.0045× | [CSV](2026-12-23-apple-m5-opencv-upstream-performance.csv) · [Metadata](2026-12-23-apple-m5-opencv-upstream-performance.meta.json) |
-| [Xeon 8573C · Linux](2026-12-23-product-auto/linux-x86-64/) | 0.9427× · 0.9480× · 0.9465× | [CSV](2026-12-23-linux-x86-64-opencv-upstream-performance.csv) · [Metadata](2026-12-23-linux-x86-64-opencv-upstream-performance.meta.json) |
+| [Apple M5 · macOS](2026-12-23-product-auto/apple-m5/) | 1.0064× · 1.0020× · 1.0045× | [CSV](2026-12-23-apple-m5-auto-opencv-upstream-performance.csv) · [Metadata](2026-12-23-apple-m5-auto-opencv-upstream-performance.meta.json) |
+| [Xeon 8573C · Linux](2026-12-23-product-auto/linux-x86-64/) | 0.9427× · 0.9480× · 0.9465× | [CSV](2026-12-23-linux-x86-64-auto-opencv-upstream-performance.csv) · [Metadata](2026-12-23-linux-x86-64-auto-opencv-upstream-performance.meta.json) |
 
 #### How to read the results
 

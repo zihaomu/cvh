@@ -62,6 +62,8 @@ def combine_runs(directory: Path, output: Path):
         rows = read_rows(directory / f"run-{i}.csv")
         if not rows or (runs and len(rows) != len(runs[0])):
             raise SystemExit(f"Missing cases in run {i}")
+        if timestamps[-1] in timestamps[:-1] or rows in runs:
+            raise SystemExit(f"Repeated timestamp or identical measurements in run {i}")
         runs.append(rows)
 
     timings = {"cvh_ms", "opencv_ms", "speedup"}
@@ -295,7 +297,9 @@ def render_report(rows, title: str, input_path: Path, meta_path: Optional[Path] 
         lines.append("- Direct architecture-specific dispatch is allowed and recorded. `CVH algorithm`, `CVH dispatch`, `Observed ISA`, and stage-level `Kernel route` remain separate fields; unavailable ISA observation is reported as `unknown` rather than inferred from the host.")
     else:
         lines.append("- Direct architecture-specific dispatch is rejected. `CVH algorithm`, `CVH dispatch`, `Observed ISA`, and stage-level `Kernel route` are separate fields; unavailable ISA observation is reported as `unknown` rather than inferred from the host.")
-    lines.append("- The reference is the upstream OpenCV build recorded in the metadata, running on the same host with matching inputs and parameters.")
+    lines.append("- Both libraries run on the same host with matching case parameters.")
+    if any(r.get("op") in ("RANDU", "RANDN") for r in rows):
+        lines.append("- Random fills use independent streams with matching distribution parameters.")
     lines.append("")
 
     lines.append("## Comparison Model")
@@ -304,8 +308,8 @@ def render_report(rows, title: str, input_path: Path, meta_path: Optional[Path] 
     lines.append("| --- | --- | --- |")
     lines.append("| Public candidate | `cvh::headers` | Runtime mode is recorded by the implementation label (`cvh_auto`, `cvh_ui`, or `cvh_scalar`) |")
     lines.append("| Vector dialect | OpenCV Universal Intrinsics | Portable UI kernels selected by the compiler and intrinsics layer |")
-    lines.append("| Public fallback | Header-only scalar or generic fast path | Algorithm and actual kernel dispatch are recorded separately |")
-    lines.append("| Reference | Upstream OpenCV `core` / `imgproc` | Same input, dimensions, borders, parameters, and thread setting |")
+    lines.append("| Public fallback | Header-only scalar or generic fast path | Separate algorithm and dispatch fields |")
+    lines.append("| Reference | Upstream OpenCV `core` / `imgproc` | Matching dimensions, borders, parameters and thread setting |")
     lines.append("")
 
     if meta:
@@ -449,7 +453,7 @@ def render_report(rows, title: str, input_path: Path, meta_path: Optional[Path] 
 
     lines.append("## CVH Dispatch Route Overview")
     lines.append("")
-    lines.append("Each operator summarizes the observed route as `CVH algorithm -> CVH dispatch -> Observed ISA`. The detailed tables also retain the stage-level `Kernel route` for every concrete benchmark case.")
+    lines.append("Each operator summarizes the recorded algorithm, dispatch and observed ISA. The detailed tables include the kernel route for each case.")
     lines.append("")
     for suite in ("core_mat", "imgproc"):
         suite_rows = [r for r in supported if row_suite(r) == suite]
@@ -491,7 +495,7 @@ def render_report(rows, title: str, input_path: Path, meta_path: Optional[Path] 
 
     lines.append("## Detailed Results")
     lines.append("")
-    lines.append("Every row below records the route actually observed during that case; dispatch and ISA are never inferred from the host architecture.")
+    lines.append("Some cases use fixed labels such as `headers_baseline` and `header_fastpath`. These labels alone cannot identify which instructions ran. Only `Observed ISA` reports direct ISA observations.")
     lines.append("")
     for suite in ("core_mat", "imgproc"):
         suite_rows = [r for r in supported if row_suite(r) == suite]
@@ -562,7 +566,7 @@ def render_report(rows, title: str, input_path: Path, meta_path: Optional[Path] 
     lines.append("- Table timings use the minimum per-iteration time across repeats to reduce system-noise effects; this report is not a cross-machine ranking.")
     lines.append("- Mat cases compare matching allocation/reuse semantics; imgproc cases align input dimensions, types, kernels, borders, and primary parameters.")
     lines.append("- Historical CSV files without `algorithm_path`, `isa_observed`, or `kernel_route` remain renderable: their old dispatch label is used as the algorithm and stage-route fallback, and ISA is shown as `unknown`.")
-    lines.append("- `headers_baseline` describes a public header fallback for an operator without a UI kernel; it is not a separate target or implementation profile.")
+    lines.append("- `headers_baseline` and `header_fastpath` both refer to the public header target.")
     lines.append("- Raw CSV and metadata files are reproducible run artifacts; date-named Markdown files are milestone snapshots.")
 
     return "\n".join(lines) + "\n"

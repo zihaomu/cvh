@@ -37,8 +37,8 @@ suite, including operations outside this selection.
 Each cell is the geometric mean of per-case median ratios from three runs on
 the same host. The Linux measurements used a shared GitHub Actions runner.
 
-**Latest performance report:** [Apple M5](benchmark/opencv_compare/results/2026-12-23-apple-m5-opencv-upstream-performance.en.md) ·
-[Linux x86-64](benchmark/opencv_compare/results/2026-12-23-linux-x86-64-opencv-upstream-performance.en.md) ·
+**Latest performance report:** [Apple M5](benchmark/opencv_compare/results/2026-12-23-apple-m5-auto-opencv-upstream-performance.en.md) ·
+[Linux x86-64](benchmark/opencv_compare/results/2026-12-23-linux-x86-64-auto-opencv-upstream-performance.en.md) ·
 [Method, build settings and raw data](benchmark/opencv_compare/results/README.md#current-snapshot)
 
 ## Status
