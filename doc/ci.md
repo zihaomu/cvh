@@ -1,6 +1,6 @@
 # Continuous Integration
 
-Updated 2026-12-22
+Updated 2026-12-23
 
 ## 1. Scope
 
@@ -106,9 +106,8 @@ CVH_COMPARE_IMPLS=auto
 CVH_COMPARE_THREADS=1
 ```
 
-The cvh executable uses product `Auto` dispatch. Eligible specialized NEON or
-AVX2 kernels take priority over OpenCV UI and scalar fallbacks; the report names
-the implementation `cvh_auto` and records the actual dispatch and ISA. Forced
+The cvh executable uses product `Auto` dispatch. The report names the
+implementation `cvh_auto` and records the actual dispatch and observed ISA. Forced
 `ui` and `scalar` remain available for diagnostic runs.
 
 Run a local quick comparison with:
@@ -120,9 +119,11 @@ CVH_COMPARE_THREADS=1 \
 ./scripts/ci_compare_log_only.sh
 ```
 
-The workflow uploads Markdown, CSV, metadata, and environment artifacts. It
-fails for build, execution, or malformed-report errors; raw performance
-variance is not currently a required correctness gate.
+The quick comparison uploads Markdown, CSV, metadata and environment artifacts.
+For a [full snapshot](../benchmark/opencv_compare/README.md#full-linux-snapshot),
+supply the full cvh commit SHA as `full_revision` on manual dispatch. This mode
+collects three CSV and metadata pairs on a single runner with the pinned
+OpenCV build. Timing variance does not block the correctness gate.
 
 ## 5. Branch Protection
 

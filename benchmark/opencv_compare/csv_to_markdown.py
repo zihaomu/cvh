@@ -12,7 +12,9 @@ from typing import Optional
 
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Render cvh vs OpenCV compare CSV to Markdown")
-    p.add_argument("--input", required=True, help="Input CSV path")
+    source = p.add_mutually_exclusive_group(required=True)
+    source.add_argument("--input", help="Input CSV path")
+    source.add_argument("--runs", type=Path, help="Directory with three full run-N.csv and run-N.meta.json pairs")
     p.add_argument("--output", required=True, help="Output Markdown path")
     p.add_argument("--meta", default="", help="Optional metadata JSON path")
     p.add_argument("--title", default="cvh vs OpenCV Benchmark Report", help="Markdown title")
@@ -33,6 +35,62 @@ def read_rows(path: Path):
         for row in reader:
             rows.append(row)
     return rows
+
+
+def combine_runs(directory: Path, output: Path):
+    """Keep the complete timing pair from the middle OpenCV/cvh ratio per case."""
+    if not output.name.endswith(".en.md"):
+        raise SystemExit("Use a new .en.md output path for a snapshot")
+    base = output.name[:-len(".en.md")]
+    csv_path = output.with_name(base + ".csv")
+    meta_path = output.with_name(base + ".meta.json")
+    if any(p.exists() for p in (output, csv_path, meta_path)):
+        raise SystemExit("Refusing to replace an existing snapshot")
+
+    config = None
+    runs = []
+    timestamps = []
+    for i in range(1, 4):
+        meta = json.loads((directory / f"run-{i}.meta.json").read_text(encoding="utf-8"))
+        timestamps.append(meta.pop("generated_at_utc"))
+        meta.pop("output_csv", None)
+        meta.pop("output_md", None)
+        if config is None:
+            config = meta
+        if meta != config or meta["profile"] != "full" or meta["ops"] or meta["impls"] != ["cvh_auto"]:
+            raise SystemExit(f"Expected matching full product-auto configurations at run {i}")
+        rows = read_rows(directory / f"run-{i}.csv")
+        if not rows or (runs and len(rows) != len(runs[0])):
+            raise SystemExit(f"Missing cases in run {i}")
+        runs.append(rows)
+
+    timings = {"cvh_ms", "opencv_ms", "speedup"}
+    selected = []
+    for number, group in enumerate(zip(*runs), 2):
+        row = group[0]
+        identity = row.keys() - timings
+        if any(r.keys() != row.keys() or any(r[k] != row[k] for k in identity) for r in group[1:]):
+            raise SystemExit(f"Case, status or route mismatch at CSV line {number}")
+        if row["impl"] != "cvh_auto" or row["profile"] != "full" or row["status"] not in ("OK", "UNSUPPORTED"):
+            raise SystemExit(f"Unexpected mode or status at CSV line {number}")
+        if row["status"] == "OK" and not all(0 < float(r[k]) < math.inf for r in group for k in timings):
+            raise SystemExit(f"Invalid timing at CSV line {number}")
+        index = sorted(range(3), key=lambda j: float(group[j]["speedup"]))[1]
+        selected.append(dict(group[index], source_run=index + 1))
+
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with csv_path.open("x", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=selected[0].keys(), lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(selected)
+    config.update(
+        output_csv=csv_path.name,
+        output_md=output.name,
+        run_timestamps_utc=timestamps,
+        aggregation="median of three OpenCV/cvh ratios per case",
+    )
+    meta_path.write_text(json.dumps(config, sort_keys=True, indent=2) + "\n", encoding="utf-8")
+    return csv_path, meta_path
 
 
 def row_suite(row: dict) -> str:
@@ -226,7 +284,7 @@ def render_report(rows, title: str, input_path: Path, meta_path: Optional[Path] 
     lines.append("")
     lines.append("- `cvh` is a pure header-only library; every CVH row enters through the public `cvh::headers` API.")
     if auto_mode:
-        lines.append("- The benchmark uses product `Auto` dispatch; eligible specialized NEON/AVX2 kernels take priority over OpenCV UI and scalar fallbacks.")
+        lines.append("- The benchmark uses product `Auto` dispatch with eligible specialized kernels, OpenCV UI and scalar fallbacks.")
     elif ui_forced:
         lines.append("- The benchmark forces `OpenCVUIOnly`; the CVH implementation label is `cvh_ui`.")
     elif scalar_forced:
@@ -277,7 +335,14 @@ def render_report(rows, title: str, input_path: Path, meta_path: Optional[Path] 
             f"`{meta.get('opencv_git_commit', 'unknown')}`"
             f"{' + dirty' if meta.get('opencv_git_dirty', False) else ''}"
         )
-        lines.append(f"- Raw data: `{input_path.name}`; metadata: `{meta_path.name if meta_path else 'n/a'}`")
+        if meta.get("aggregation"):
+            lines.append(
+                f"- The [summary CSV]({input_path.name}) uses the {meta['aggregation']}. "
+                "Both timings come from the same run, identified by `source_run`. "
+                f"The [metadata]({meta_path.name}) lists all three timestamps."
+            )
+        else:
+            lines.append(f"- Raw data: `{input_path.name}`; metadata: `{meta_path.name if meta_path else 'n/a'}`")
         lines.append("")
 
     lines.append("## Summary")
@@ -314,72 +379,73 @@ def render_report(rows, title: str, input_path: Path, meta_path: Optional[Path] 
         )
         lines.append("")
 
-    lines.append("## Performance Priorities")
-    lines.append("")
-    lines.append("The multipliers below are within-group geometric means for this run. They prioritize follow-up work and do not indicate API support status.")
-    lines.append("")
-    lines.append(
-        md_table(
-            ["Area", "This Report", "Primary Cause", "Follow-up Boundary"],
-            [
+    if not meta.get("aggregation"):
+        lines.append("## Performance Priorities")
+        lines.append("")
+        lines.append("The multipliers below are within-group geometric means for this run. They prioritize follow-up work and do not indicate API support status.")
+        lines.append("")
+        lines.append(
+            md_table(
+                ["Area", "This Report", "Primary Cause", "Follow-up Boundary"],
                 [
-                    "`GEMM`",
-                    group_result({"GEMM"}),
-                    "The default upstream build can use Accelerate/LAPACK; this is not a pure SIMD comparison against built-in OpenCV UI kernels",
-                    "Keep the header-only boundary explicit when evaluating future improvements",
+                    [
+                        "`GEMM`",
+                        group_result({"GEMM"}),
+                        "The default upstream build can use Accelerate/LAPACK; this is not a pure SIMD comparison against built-in OpenCV UI kernels",
+                        "Keep the header-only boundary explicit when evaluating future improvements",
+                    ],
+                    [
+                        "filter / derivative",
+                        group_result({"BOX_FILTER", "FILTER2D", "GAUSSIAN", "SEP_FILTER2D", "SCHARR", "LAPLACIAN", "SPATIAL_GRADIENT"}),
+                        "CVH still has generic filter dispatch, border materialization, and intermediate-row processing; upstream specializes more deeply by type and kernel size",
+                        "Prioritize shared row/column work and fused U8-to-S16/F32 kernels",
+                    ],
+                    [
+                        "nonlinear",
+                        group_result({"BILATERAL_FILTER", "MEDIAN_BLUR", "STACK_BLUR"}),
+                        "Repeated window scans are gone, but bilateral weight accumulation, the median lane network, and large-image cache behavior still lag",
+                        "Separate pixel-kernel cost from memory-access cost using absolute runtime",
+                    ],
+                    [
+                        "pyramid",
+                        group_result({"PYR_DOWN", "PYR_UP", "BUILD_PYRAMID"}),
+                        "The ring workspace and UI are in place, but C3 interleaving, boundary rows, and up/downsample writeback still trail specialized upstream kernels",
+                        "Reuse the current ring infrastructure and avoid full-image temporaries",
+                    ],
+                    [
+                        "geometry",
+                        group_result({"CONVERT_MAPS", "REMAP", "WARP_AFFINE", "WARP_PERSPECTIVE"}),
+                        "Coordinate blocks are shared, but interpolation, border masks, and multi-channel gather/store still contain substantial scalar work",
+                        "Extend U8 C1/C3/C4 interior SIMD without duplicating public kernels",
+                    ],
+                    [
+                        "reduction",
+                        group_result({"MEAN_STD_DEV", "NORM", "REDUCE"}),
+                        "Fast paths mainly cover F32 C1; the matrix also includes multi-channel, dual-input, and high-precision paths",
+                        "Split gates by variant; do not trade precision for a better aggregate ratio",
+                    ],
+                    [
+                        "P2 random / point transform",
+                        group_result({"RANDU", "RANDN", "TRANSFORM", "PERSPECTIVE_TRANSFORM"}),
+                        random_transform_cause,
+                        random_transform_follow_up,
+                    ],
+                    [
+                        "P2 regions / contours / shape",
+                        group_result({"CONNECTED_COMPONENTS", "CONNECTED_COMPONENTS_WITH_STATS", "FIND_CONTOURS", "BOUNDING_RECT", "CONTOUR_AREA", "ARC_LENGTH", "APPROX_POLY_DP", "CONVEX_HULL", "IS_CONTOUR_CONVEX", "MOMENTS"}),
+                        regions_cause,
+                        regions_follow_up,
+                    ],
+                    [
+                        "P2 histogram / template",
+                        group_result({"CALC_HIST", "COMPARE_HIST", "MATCH_TEMPLATE"}),
+                        histogram_template_cause,
+                        histogram_template_follow_up,
+                    ],
                 ],
-                [
-                    "filter / derivative",
-                    group_result({"BOX_FILTER", "FILTER2D", "GAUSSIAN", "SEP_FILTER2D", "SCHARR", "LAPLACIAN", "SPATIAL_GRADIENT"}),
-                    "CVH still has generic filter dispatch, border materialization, and intermediate-row processing; upstream specializes more deeply by type and kernel size",
-                    "Prioritize shared row/column work and fused U8-to-S16/F32 kernels",
-                ],
-                [
-                    "nonlinear",
-                    group_result({"BILATERAL_FILTER", "MEDIAN_BLUR", "STACK_BLUR"}),
-                    "Repeated window scans are gone, but bilateral weight accumulation, the median lane network, and large-image cache behavior still lag",
-                    "Separate pixel-kernel cost from memory-access cost using absolute runtime",
-                ],
-                [
-                    "pyramid",
-                    group_result({"PYR_DOWN", "PYR_UP", "BUILD_PYRAMID"}),
-                    "The ring workspace and UI are in place, but C3 interleaving, boundary rows, and up/downsample writeback still trail specialized upstream kernels",
-                    "Reuse the current ring infrastructure and avoid full-image temporaries",
-                ],
-                [
-                    "geometry",
-                    group_result({"CONVERT_MAPS", "REMAP", "WARP_AFFINE", "WARP_PERSPECTIVE"}),
-                    "Coordinate blocks are shared, but interpolation, border masks, and multi-channel gather/store still contain substantial scalar work",
-                    "Extend U8 C1/C3/C4 interior SIMD without duplicating public kernels",
-                ],
-                [
-                    "reduction",
-                    group_result({"MEAN_STD_DEV", "NORM", "REDUCE"}),
-                    "Fast paths mainly cover F32 C1; the matrix also includes multi-channel, dual-input, and high-precision paths",
-                    "Split gates by variant; do not trade precision for a better aggregate ratio",
-                ],
-                [
-                    "P2 random / point transform",
-                    group_result({"RANDU", "RANDN", "TRANSFORM", "PERSPECTIVE_TRANSFORM"}),
-                    random_transform_cause,
-                    random_transform_follow_up,
-                ],
-                [
-                    "P2 regions / contours / shape",
-                    group_result({"CONNECTED_COMPONENTS", "CONNECTED_COMPONENTS_WITH_STATS", "FIND_CONTOURS", "BOUNDING_RECT", "CONTOUR_AREA", "ARC_LENGTH", "APPROX_POLY_DP", "CONVEX_HULL", "IS_CONTOUR_CONVEX", "MOMENTS"}),
-                    regions_cause,
-                    regions_follow_up,
-                ],
-                [
-                    "P2 histogram / template",
-                    group_result({"CALC_HIST", "COMPARE_HIST", "MATCH_TEMPLATE"}),
-                    histogram_template_cause,
-                    histogram_template_follow_up,
-                ],
-            ],
+            )
         )
-    )
-    lines.append("")
+        lines.append("")
 
     lines.append("## CVH Dispatch Route Overview")
     lines.append("")
@@ -504,14 +570,19 @@ def render_report(rows, title: str, input_path: Path, meta_path: Optional[Path] 
 
 def main() -> int:
     args = parse_args()
-    in_path = Path(args.input)
     out_path = Path(args.output)
+    if args.runs:
+        if args.meta:
+            raise SystemExit("--runs reads metadata from the run directory")
+        in_path, meta_path = combine_runs(args.runs, out_path)
+    else:
+        in_path = Path(args.input)
+        meta_path = Path(args.meta) if args.meta else None
 
     if not in_path.exists():
         raise SystemExit(f"input CSV not found: {in_path}")
 
     rows = read_rows(in_path)
-    meta_path = Path(args.meta) if args.meta else None
     report = render_report(rows, args.title, in_path, meta_path)
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
