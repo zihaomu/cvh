@@ -1,0 +1,58 @@
+name: ONNX ARM64
+
+on:
+  pull_request:
+    paths: &classifier
+      - .github/workflows/onnx-arm64.yml
+      - examples/CMakeLists.txt
+      - examples/onnx_classifier.cpp
+      - include/cvh/**
+      - test/imgproc/data/opencv_extra/cv/shared/fruits.png
+  push:
+    branches: [main]
+    paths: *classifier
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  classifier:
+    name: SqueezeNet on Linux ARM64
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Fetch the pinned CPU runtime and trained model
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL --retry 3 -o runtime.tgz https://github.com/microsoft/onnxruntime/releases/download/v1.32.0/onnxruntime-linux-aarch64-1.32.0.tgz
+          curl -fsSL --retry 3 -o model.onnx https://media.githubusercontent.com/media/onnx/models/c5cae0f1942c8d7727372c7b1f6b485aa39e4421/validated/vision/classification/squeezenet/model/squeezenet1.1-7.onnx
+          echo '81a46251dd90da4122f4b9ceb4433f836fbc79ee1eddffca7c09033af81a1939  runtime.tgz' | sha256sum -c -
+          echo '1eeff551a67ae8d565ca33b572fc4b66e3ef357b0eb2863bb9ff47a918cc4088  model.onnx' | sha256sum -c -
+          tar -xzf runtime.tgz
+      - name: Compare all input values and scores with the staged path
+        run: |
+          test "$(uname -m)" = aarch64
+          image=test/imgproc/data/opencv_extra/cv/shared/fruits.png
+          for opt in ON OFF; do
+            cmake -S examples -B "build-$opt" -DCMAKE_BUILD_TYPE=Release \
+              -DCVH_SOURCE="$PWD" -DCVH_ENABLE_OPTIMIZATION="$opt" \
+              -DCVH_ONNXRUNTIME_ROOT="$RUNNER_TEMP/onnxruntime-linux-aarch64-1.32.0"
+            cmake --build "build-$opt" --target onnx_classifier --parallel 2
+            "build-$opt/onnx_classifier" "$RUNNER_TEMP/model.onnx" "$image" --verify > result.txt
+            cat result.txt
+            grep -Fx 'verified_input=150528 verified_scores=1000' result.txt
+            if [[ "$opt" == ON ]]; then
+              path='kernel=packed-f32-linear-nchw-neon-channels observed_isa=neon'
+            else
+              path='kernel=packed-f32-scalar observed_isa=scalar'
+            fi
+            grep -E "^top1=951 score=[^ ]+ $path workspace_bytes=0$" result.txt
+            code=0
+            "build-$opt/onnx_classifier" "$RUNNER_TEMP/model.onnx" missing.png 2> error.txt || code=$?
+            test "$code" = 1
+            grep -Fx 'Cannot decode image' error.txt
+          done
