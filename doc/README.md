@@ -6,6 +6,8 @@ binary dependency of the normal cvh package.
 
 ## Current Documents
 
+- [cvh vs OpenCV](../README.md#performance-vs-opencv) summarizes operator timings on Apple M5 and Linux x86-64.
+  The [comparison archive](../benchmark/opencv_compare/results/README.md#current-snapshot) contains the complete results and reproduction steps.
 - [P9 on-device inference](p9-model-input.md) checks image and NV12/NV21 inputs through cvh and ONNX Runtime.
 - [P8 integration](p8-integration.md) tracks the selected changes and their evidence.
 - [design.md](design.md): product direction, header-only contract, public

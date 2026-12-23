@@ -8,23 +8,46 @@ OpenCV-style types and call patterns without linking the OpenCV libraries.
 Include the headers directly or link an interface CMake target—there is no
 required library build step.
 
-`cvh` is its own project and brand. OpenCV is the compatibility reference for
-API shape, naming, and behavior; `cvh` is not an OpenCV distribution and is not
-affiliated with or endorsed by the OpenCV project.
+## Performance vs OpenCV
 
-Repository: [github.com/zihaomu/cvh](https://github.com/zihaomu/cvh)
+On a synthetic 1920 × 1080 grayscale image, `Canny` took **6.03 ms** with
+cvh and **29.55 ms** with OpenCV on Apple M5. On Intel Xeon the same
+case took **4.80 ms** and **39.78 ms**, respectively.
 
-> **Latest performance report:** [cvh v0.1 RC product-auto vs OpenCV upstream benchmark (2026-08-06, English)](benchmark/opencv_compare/results/2026-08-06-v0.1-rc-auto-opencv-upstream-performance.en.md)
->
-> Apple M5, single-threaded full profile: 370 cases using the single public
-> `cvh::headers` target with product `cvh_auto` dispatch. The report records
-> `algorithm_path -> dispatch_path -> isa_observed` for every case; all 10 GEMM
-> cases selected the direct NEON backend on this host. Raw data, metadata, and
-> immutable older snapshots are listed in the
-> [benchmark result index](benchmark/opencv_compare/results/README.md).
+**OpenCV time ÷ cvh time** · Higher favors cvh. At **2×**, cvh takes half the time.
+
+| Selected operation and input | Cases | Apple M5 · macOS | Xeon 8573C · Linux |
+| :--- | ---: | ---: | ---: |
+| `Canny` · grayscale, 3×3, L1 | 4 | 4.99× | 8.00× |
+| `filter2D` · 3×3 cross kernel | 10 | 2.20× | 1.54× |
+| `remap` · float and fixed-point maps | 8 | 1.84× | 1.27× |
+| `warpPerspective` · bilinear, U8 C3 | 4 | 1.35× | 1.07× |
+| `Sobel` · 3×3 horizontal derivative | 6 | 1.28× | 1.56× |
+| `transpose` · U8 and F32 | 16 | 1.18× | 1.06× |
+| `divide` · U8 and F32 | 16 | 1.06× | 1.00× |
+| `resize` · bilinear and nearest | 10 | 0.77× | 0.54× |
+| `cvtColor` · packed color and YUV | 17 | 0.75× | 0.37× |
+| **All comparable cases** | 369 | **1.001×** | **0.945×** |
+
+cvh was faster in **134 of 369** cases on Apple M5 and **160 of 369** on Linux.
+Each operator row includes all comparable variants. The total covers the full
+suite, including operations outside this selection.
+
+**2026-12-23** · OpenCV 4.14.0-pre · Release · one thread · cvh Auto dispatch.
+Each cell is the geometric mean of per-case median ratios from three runs on
+the same host. The Linux measurements used a shared GitHub Actions runner.
+
+**Latest performance report:** [Apple M5](benchmark/opencv_compare/results/2026-12-23-apple-m5-opencv-upstream-performance.en.md) ·
+[Linux x86-64](benchmark/opencv_compare/results/2026-12-23-linux-x86-64-opencv-upstream-performance.en.md) ·
+[Method, build settings and raw data](benchmark/opencv_compare/results/README.md#current-snapshot)
 
 ## Status
 
+`cvh` is an independent project. OpenCV is the compatibility reference for API
+shape, naming and behavior. The OpenCV project has no affiliation with cvh
+and does not endorse it.
+
+- **Repository** [github.com/zihaomu/cvh](https://github.com/zihaomu/cvh)
 - **Project direction:** pure header-only
 - **Brand:** `cvh` (cv-header-only)
 - **Default target:** `cvh::headers`
@@ -120,16 +143,16 @@ Legend:
 | `core` | `Mat`, `Scalar`, `Range`, `Point`, `Size`, type/channel macros | Supported | Core data model and OpenCV-style type helpers. | Same behavior as baseline. |
 | `core` | `Mat::create`, `release`, `clone`, `copyTo`, `setTo`, `convertTo`, `reshape`, 2D ROI helpers | Supported | Covers common ownership, layout, continuous/non-contiguous, and conversion paths used by imgproc. | Same behavior as baseline. |
 | `core` | `parallel_for_`, thread controls | Supported | Header-only serial and standard-thread runtime. | Same behavior as baseline. |
-| `core` | `add`, `subtract`, `multiply`, `divide`, `compare`, `merge`, `split` | Supported | Header-only Mat-Mat/Mat-Scalar implementations with continuous and ROI coverage. | Inherits the scalar header baseline; SIMD specialization is pending. |
-| `core` | `absdiff`, `bitwise_and/not/or/xor`, `inRange`, `min`, `max` | Supported | Mat/Mat and applicable Scalar overloads; raw-bit floating bitwise, optional bitwise masks, C1/C3/C4 and ROI coverage. | Inherits the scalar header baseline; benchmark rows are established for future SIMD work. |
+| `core` | `add`, `subtract`, `multiply`, `divide`, `compare`, `merge`, `split` | Supported | Header-only Mat-Mat/Mat-Scalar implementations with continuous and ROI coverage. | Universal Intrinsics cover eligible arithmetic paths, including U8 division. |
+| `core` | `absdiff`, `bitwise_and/not/or/xor`, `inRange`, `min`, `max` | Supported | Mat/Mat and applicable Scalar overloads; raw-bit floating bitwise, optional bitwise masks, C1/C3/C4 and ROI coverage. | Includes a specialized U8 `inRange` path. |
 | `core` | `scaleAdd`, `convertScaleAbs`, `convertFp16`, `sqrt`, `pow`, `exp`, `log`, `checkRange`, `patchNaNs` | Supported | FP32/FP64 math, OpenCV-compatible FP16 bit storage, range validation, and F32 NaN patching; continuous, ROI and supported in-place paths. | Inherits the scalar header baseline; representative math benchmark rows are established. |
-| `core` | `norm`, `sum`, `mean`, `meanStdDev`, non-zero predicates, extrema, `reduce`, `reduceArgMin/Max`, `normalize` | Supported | C1/C3/C4 statistics, masks, ROI, N-D extrema, axis 0/1 reductions and norm/min-max normalization for the documented type subset. | Deterministic scalar header baseline; benchmark records single-thread and project-default configurations. |
+| `core` | `norm`, `sum`, `mean`, `meanStdDev`, non-zero predicates, extrema, `reduce`, `reduceArgMin/Max`, `normalize` | Supported | C1/C3/C4 statistics, masks, ROI, N-D extrema, axis 0/1 reductions and norm/min-max normalization for the documented type subset. | Includes vector reductions and zero-prefix scans with scalar fallback. |
 | `core` | `copyTo(mask)`, channel routing, `flip/flipND`, `rotate`, `repeat`, concat, `broadcast`, `swap`, `borderInterpolate` | Supported | Byte-preserving 2D/N-D layout operations with explicit alias handling and documented trailing-dimension broadcast rules. | Scalar header baseline; copy/layout benchmark rows are established. |
-| `core` | `transpose`, `transposeND` | Supported | Header-only blocked transpose with continuous, ROI, C1/C3/C4 and non-square coverage. | Inherits the scalar header baseline. |
-| `core` | `gemm`, `gemm_pack_b` | Supported + fast path | FP32 activation with FP32/FP16 weights, 2D/broadcast NN and packed-B; INT8 scales remain limited to the existing NT path. | `Auto` selects accepted NEON/AVX2 kernels, then OpenCV UI, then scalar. |
+| `core` | `transpose`, `transposeND` | Supported | Header-only blocked transpose with continuous, ROI, C1/C3/C4 and non-square coverage. | Tiled transpose with specialized interleaved C3 kernels. |
+| `core` | `gemm`, `gemm_pack_b` | Supported + fast path | FP32 activation with FP32/FP16 weights, 2D/broadcast NN and packed-B; INT8 scales remain limited to the existing NT path. | Eligible paths include Apple SME, NEON, AVX2 and Universal Intrinsics. |
 | `core` | `softmax`, `silu`, `rmsnorm`, `rope` | Out of scope | Legacy declaration-only inference APIs were removed from the installed surface. | Not applicable. |
-| `imgproc` | `resize` | Supported + fast path | `CV_8U` / `CV_32F`, `C1` / `C3` / `C4`, `INTER_NEAREST`, `INTER_NEAREST_EXACT`, `INTER_LINEAR`. | `CV_8UC1` exact 2x downsample with `INTER_LINEAR`. |
-| `imgproc` | `cvtColor` | Supported + fast path | `CV_8U` / `CV_32F` common BGR/RGB/GRAY/BGRA/RGBA conversions; `CV_8U` YUV encode/decode families. | `CV_8UC3` `BGR2GRAY` and `RGB2GRAY`. |
+| `imgproc` | `resize` | Supported + fast path | `CV_8U` / `CV_32F`, `C1` / `C3` / `C4`, `INTER_NEAREST`, `INTER_NEAREST_EXACT`, `INTER_LINEAR`. | Includes U8 bilinear resizing and exact 2× downsampling. |
+| `imgproc` | `cvtColor` | Supported + fast path | `CV_8U` / `CV_32F` common BGR/RGB/GRAY/BGRA/RGBA conversions; `CV_8U` YUV encode/decode families. | Includes packed color conversion and YUV420 decoding. |
 | `imgproc` | `threshold` | Supported + fast path | `CV_8U` / `CV_32F` fixed thresholds; `OTSU` / `TRIANGLE` for `CV_8UC1`. | Row-parallel `CV_32F` fixed thresholds; other modes fall back. |
 | `imgproc` | `LUT` | Supported + fast path | `src=CV_8U`, `lut.total()==256`, LUT channels `1` or source channel count. | Row-parallel `CV_8U` table path. |
 | `imgproc` | `copyMakeBorder` | Supported + fast path | `CV_8U` / `CV_32F`, `BORDER_CONSTANT`, `REPLICATE`, `REFLECT`, `REFLECT_101`, `WRAP`. | Row-parallel `BORDER_REPLICATE`; other borders fall back. |
@@ -138,13 +161,13 @@ Legend:
 | `imgproc` | `boxFilter`, `blur` | Supported + fast path | `CV_8U` / `CV_32F`, common border modes, `blur` as `boxFilter` semantic wrapper. | Specialized 3x3 and generic separable header paths. |
 | `imgproc` | `GaussianBlur` | Supported + fast path | `CV_8U` / `CV_32F`, odd kernel sizes and sigma-based separable path. | Specialized 3x3 and generic separable header paths. |
 | `imgproc` | `Sobel` | Supported + fast path | `CV_8U` / `CV_16S` / `CV_32F` input, `CV_16S` / `CV_32F` output, `ksize=3/5`, first-order derivatives. | `CV_8U`, `ksize=3/5`, first-order header path. |
-| `imgproc` | kernel generators, `integral`, `Scharr`, `Laplacian`, `spatialGradient`, `sqrBoxFilter` | Supported | F32/F64 kernel generation, U8 integral sums, derivative extensions, and wide-accumulator square filtering for the documented subset. | Scalar public-header baseline; benchmark rows are established. |
+| `imgproc` | kernel generators, `integral`, `Scharr`, `Laplacian`, `spatialGradient`, `sqrBoxFilter` | Supported | F32/F64 kernel generation, U8 integral sums, derivative extensions, and wide-accumulator square filtering for the documented subset. | Includes specialized Scharr and spatial gradient kernels. |
 | `imgproc` | `medianBlur`, `bilateralFilter`, `stackBlur`, `adaptiveThreshold`, `thresholdWithMask`, `equalizeHist`, `applyColorMap` | Supported | U8/F32 nonlinear filters and masked/statistical intensity transforms for the documented type, channel, border, and colormap subsets. | Scalar public-header baseline; no fast path is claimed. |
-| `imgproc` | accumulate family, `blendLinear`, pyramid family, `cvtColorTwoPlane` | Supported | U8/F32 accumulation and blending, fixed-kernel Gaussian pyramids, and separate-plane NV12/NV21 decode. | Scalar public-header baseline; benchmark rows are established. |
-| `imgproc` | `demosaicing` | WIP | The existing U8 bilinear Bayer implementation remains callable for evaluation, but is excluded from the v0.1 support commitment because demand is low and the RC benchmark is `11.70x` behind OpenCV. | Retain correctness and benchmark evidence; reconsider only in a demand-driven later batch. |
+| `imgproc` | accumulate family, `blendLinear`, pyramid family, `cvtColorTwoPlane` | Supported | U8/F32 accumulation and blending, fixed-kernel Gaussian pyramids, and separate-plane NV12/NV21 decode. | Includes vector accumulation and two-plane YUV420 decoding. |
+| `imgproc` | `demosaicing` | WIP | The existing U8 bilinear Bayer implementation remains callable for evaluation, but is excluded from the v0.1 support commitment pending further demand and performance work. | Retain correctness and benchmark evidence; reconsider only in a demand-driven later batch. |
 | `imgproc` | affine/perspective matrix generators, rotation matrix, affine inverse | Supported | Point2f/Point2d matrix generation plus F32/F64 2x3 inverse with explicit degenerate-input behavior. | Small fixed-size scalar solve; no fast path is needed. |
-| `imgproc` | `remap`, `convertMaps`, `warpPerspective`, `getRectSubPix` | Supported | U8/F32 C1/C3/C4 nearest/bilinear geometric sampling, three map layouts, F32/F64 perspective matrices, and sub-pixel patches. | Public scalar baseline with Mode A/B benchmark rows; SIMD is pending. |
-| `imgproc` | `Canny` | Supported + fast path | Image overload for `CV_8UC1`; derivative overload for `CV_16SC1`; `apertureSize=3/5`; L1/L2 gradient. | Shared header magnitude/NMS/hysteresis path. |
+| `imgproc` | `remap`, `convertMaps`, `warpPerspective`, `getRectSubPix` | Supported | U8/F32 C1/C3/C4 nearest/bilinear geometric sampling, three map layouts, F32/F64 perspective matrices, and sub-pixel patches. | Includes vectorized map conversion and projective U8 C3 sampling with scalar edges. |
+| `imgproc` | `Canny` | Supported + fast path | Image overload for `CV_8UC1`; derivative overload for `CV_16SC1`; `apertureSize=3/5`; L1/L2 gradient. | Fused gradient and non-maximum suppression with hysteresis tracing. |
 | `imgproc` | `erode`, `dilate`, `morphologyEx` | Supported + fast path | `CV_8U`; `MORPH_ERODE`, `DILATE`, `OPEN`, `CLOSE`, `GRADIENT`, `TOPHAT`, `BLACKHAT`, `HITMISS`; `HITMISS` limited to `CV_8UC1`. | Shared 3x3 rectangular min/max header path; generic kernels fall back. |
 | `pipeline` | `pipe`, `PipelinePlan`, borrowed views, `recipes::modelInput` | Supported + fast path | Ordered packed Gray/BGR/RGB U8/F32 scalar chains, plus the documented packed/NV12/NV21 model-input v1 matrix to continuous batch-1 F32/U8/S8 NCHW/NHWC tensors. | Staged scalar fallback, one-group scalar direct store for canonical Recipes, and narrow measured ARM NEON Nearest predicates; see `doc/pipeline-module-design.md`. |
 | `imgcodecs` | `imread` | Supported | stb-backed `CV_8U` image load with `IMREAD_UNCHANGED`, `IMREAD_GRAYSCALE`, `IMREAD_COLOR`; OpenCV-style BGR/BGRA output for color reads. | Same behavior as baseline. |
@@ -175,31 +198,23 @@ These are target areas, but they are not yet supported promises in the pure head
 
 | Area | Candidate APIs / work | Current intent |
 |---|---|---|
-| Core SIMD | `add/subtract/multiply/divide/transpose/GEMM` | Add UI or platform-specific paths only after the public header baseline is measured against upstream. |
+| Core SIMD | `add/subtract/multiply/divide/transpose/GEMM` | Extend coverage where the full comparison shows a material gain. |
 | SIMD expansion | general `resize`, broader `cvtColor`, YUV fast paths | Use direct OpenCV Universal Intrinsics style first; add platform-specific paths only when benchmark data justifies them. |
 | OpenCV compatibility | more flags, depths, borders, and edge cases | Expand only with explicit behavior contracts and regression tests. |
 
-## Performance
+## Running the benchmarks
 
 Performance work is benchmark-driven. `cvh::headers` enables all accepted CPU
 optimization paths while retaining scalar fallback code. The only public CPU
 policy switch is `CVH_ENABLE_OPTIMIZATION`.
 
-Current SIMD platform work is limited to ARM NEON and the x86 AVX family. RVV support is a future TODO; SSE headers/macros exist only as x86 OpenCV UI/AVX prerequisites, not as a separate current optimization track.
-
-Current accepted fast paths:
-
-- `cvtColor`: `CV_8UC3` `BGR2GRAY` / `RGB2GRAY`
-- `resize`: `CV_8UC1` exact 2x downsample with `INTER_LINEAR`
-- general U8 resize and RGB/GRAY/YUV conversion families
-- threshold FP32, U8 LUT, and replicate copyMakeBorder
-- box/Gaussian/filter2D/sepFilter2D/Sobel; S5 additions remain scalar baselines
-- Canny image/derivative and 3x3 rectangular morphology
-
-Compare workspace:
+To reproduce the [performance table](#performance-vs-opencv), use the
+[three-run procedure](benchmark/opencv_compare/README.md#reproduce-a-full-snapshot).
+The reports distinguish the algorithm, dispatch path and observed ISA. An
+`unknown` ISA means the benchmark could not identify it.
 
 - [Benchmark Framework](benchmark/readme.md) - internal header-only regression and OpenCV upstream compare design
-- [OpenCV Compare README](benchmark/opencv_compare/README.md) - UI-forced `cvh::headers` versus upstream OpenCV
+- [OpenCV Compare README](benchmark/opencv_compare/README.md) - product Auto dispatch, optional forced modes and upstream OpenCV
 - [OpenCV UI Kernel Migration Checklist](doc/opencv-ui-kernel-migration-checklist.md)
 
 Scripts:
@@ -224,9 +239,8 @@ Header-only validation:
 
 The command runs the required UI-enabled header-only gate with
 `CVH_ENABLE_OPTIMIZATION=ON`. Core, Imgproc and Imgcodecs are always
-header-only; scalar, OpenCV UI, direct NEON and direct AVX2 paths are inline
-header implementations. Scalar-only configuration remains available for local
-diagnostics but is not a hosted CI gate.
+header-only. Scalar, Universal Intrinsics and direct ISA paths are inline
+header implementations. CI also runs targeted scalar checks against upstream.
 
 Developer tests and benchmarks are disabled in the default product configure.
 Enable them explicitly with `CVH_BUILD_TESTS=ON` or

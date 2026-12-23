@@ -172,6 +172,10 @@ visible and carry no weight. The three output files must have new names.
 
 ## Dated Snapshots
 
+- 2026-12-23 full product-auto comparison on
+  [Apple M5](results/2026-12-23-apple-m5-opencv-upstream-performance.en.md) and
+  [Linux x86-64](results/2026-12-23-linux-x86-64-opencv-upstream-performance.en.md).
+  The [result index](results/README.md#current-snapshot) links all six runs.
 - [2026-08-06 v0.1 RC product-auto OpenCV upstream performance (English)](results/2026-08-06-v0.1-rc-auto-opencv-upstream-performance.en.md):
   clean `cbd5076` cvh snapshot on Apple M5, single-threaded full profile; 369
   valid rows, overall geometric mean `0.7406`, Core `0.6539`, and Imgproc
@@ -181,7 +185,7 @@ visible and carry no weight. The three output files must have new names.
   clean `f94f2d8` cvh snapshot on Apple M5, single-threaded full profile; this
   is historical diagnostic evidence that excluded direct NEON/AVX2 dispatch.
 - [2026-08-03 OpenCV upstream performance (English)](results/2026-08-03-opencv-upstream-performance.en.md):
-  current Apple M5, single-threaded full profile; all CVH rows use `cvh_ui`.
+  historical Apple M5, single-threaded full profile; all CVH rows use `cvh_ui`.
 - [2026-07-25 OpenCV upstream performance (English)](results/2026-07-25-opencv-upstream-performance.en.md):
   historical Apple M5, single-threaded full profile from before the current
   single-target CPU configuration.

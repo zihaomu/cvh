@@ -2,11 +2,71 @@
 
 ## Current Snapshot
 
+### 2026-12-23 · cvh vs OpenCV 4.14.0-pre
+
+Both hosts compared [cvh `b878b85`](https://github.com/zihaomu/cvh/commit/b878b853ba47081d1abfd102d9656732e3ee32df)
+with [OpenCV `d48bf69`](https://github.com/opencv/opencv/commit/d48bf69f65444a13f8a34b8982b083c1b78fa0e8).
+The [README](../../../README.md#performance-vs-opencv) highlights selected
+operations. These totals include every valid case. Ratios above 1 favor cvh.
+
+| Full report | Geometric mean | Median | Core · 183 | Imgproc · 186 | cvh faster |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| [Apple M5 · macOS](2026-12-23-apple-m5-opencv-upstream-performance.en.md) | 1.0013× | 0.8922× | 0.9365× | 1.0695× | 134/369 |
+| [Xeon 8573C · Linux](2026-12-23-linux-x86-64-opencv-upstream-performance.en.md) | 0.9452× | 0.9873× | 0.9900× | 0.9031× | 160/369 |
+
+| Source runs | Geometric means for runs 1 · 2 · 3 | Paired summary |
+| :--- | :--- | :--- |
+| [Apple M5 · macOS](2026-12-23-product-auto/apple-m5/) | 1.0064× · 1.0020× · 1.0045× | [CSV](2026-12-23-apple-m5-opencv-upstream-performance.csv) · [Metadata](2026-12-23-apple-m5-opencv-upstream-performance.meta.json) |
+| [Xeon 8573C · Linux](2026-12-23-product-auto/linux-x86-64/) | 0.9427× · 0.9480× · 0.9465× | [CSV](2026-12-23-linux-x86-64-opencv-upstream-performance.csv) · [Metadata](2026-12-23-linux-x86-64-opencv-upstream-performance.meta.json) |
+
+#### How to read the results
+
+- Each host ran the full profile three times with Release builds, one thread
+  and `cvh_auto`. Each comparison ran both implementations in the same process.
+  The standard cases use two warmups, ten iterations per repeat and five repeats.
+  See the [sampling exceptions](../README.md#sampling-policy).
+- For each case, divide the best OpenCV time by the best cvh time within a
+  run. Select the middle of the three recorded ratios and retain both timings
+  from that run. The summary CSV gives its number in `source_run`. Use the
+  recorded `speedup` because the displayed millisecond values are rounded.
+- Geometric means give each case equal weight, including microbenchmarks.
+  The full-suite median is the middle of the 369 case ratios. A cvh win means
+  a ratio strictly above 1. Small differences can reflect timing noise.
+  These measurements do not predict end-to-end application latency.
+- All six runs include 370 cases. Upstream has no single-call BGR-to-NV12
+  encoder, so this row remains `UNSUPPORTED` and contributes to no ratio.
+  The five random-fill cases use matched distributions with independent streams.
+- The 1080p `Canny` example uses a seeded U8 grayscale image, thresholds 50
+  and 130, aperture 3 and L1 gradient magnitude. The ten `filter2D` cases use
+  a 3×3 cross kernel with replicated borders. Image content and kernel choice
+  can materially change the results.
+
+#### Builds and reproduction
+
+- Apple M5 used Apple Clang 21 and upstream OpenCV with Accelerate/LAPACK,
+  Carotene and KleidiCV. Its OpenCV dirty flag reflects only a local
+  `.gitignore` change. The compiled library reports revision `d48bf69f65`.
+- The [Linux run](https://github.com/zihaomu/cvh/actions/runs/51281792720)
+  used GCC 15.2 on a shared Intel Xeon Platinum 8573C runner and the pinned
+  static OpenCV core and imgproc build with LAPACK disabled. Both hosts
+  disabled IPP and OpenCL. Read each column against its own OpenCV build.
+  The per-case algorithm,
+  dispatch and observed ISA are recorded separately in the CSVs.
+- [Reproduce or re-render the comparison](../README.md#reproduce-a-full-snapshot)
+  using one source directory per host. The archive normalizes hostnames,
+  local paths and line endings and omits unused Markdown output paths.
+  All measured CSV fields are preserved. The harness records the numeric
+  version `4.14.0` and the pinned OpenCV headers specify the `-pre` suffix.
+
+## Historical Snapshots
+
+### 2026-08-06 · v0.1 NEON hot kernels
+
 - [v0.1 NEON hot-kernel product-auto English report](2026-08-06-v0.1-neon-hot-opencv-upstream-performance.en.md)
 - [v0.1 NEON hot-kernel product-auto raw CSV](2026-08-06-v0.1-neon-hot-opencv-upstream-performance.csv)
 - [v0.1 NEON hot-kernel product-auto run metadata](2026-08-06-v0.1-neon-hot-opencv-upstream-performance.meta.json)
 
-This is the current reviewed full comparison. It used product `cvh_auto`
+This comparison used product `cvh_auto`
 dispatch on Apple M5 with one thread and contains 370 rows. Of these, 369 are
 valid and the one expected `UNSUPPORTED` row records that upstream OpenCV has
 no single-call BGR-to-NV12 encoder. The clean `adac8bd` cvh snapshot records
@@ -20,7 +80,7 @@ decrease, within the `1%` gate), while the 151 non-target Imgproc rows improve
 to `1.0031x`. The upstream checkout's dirty marker is limited to its
 `.gitignore`; the compared OpenCV source commit is `d48bf69`.
 
-## Historical Snapshots
+### Earlier reports
 
 - [2026-08-06 pre-hot-kernel v0.1 RC product-auto report](2026-08-06-v0.1-rc-auto-opencv-upstream-performance.en.md),
   [CSV](2026-08-06-v0.1-rc-auto-opencv-upstream-performance.csv), and
