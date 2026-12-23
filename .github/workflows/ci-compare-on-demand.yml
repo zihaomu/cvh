@@ -12,6 +12,11 @@ on:
         required: false
         default: ""
         type: string
+      full_revision:
+        description: "Full snapshot at a 40-character ancestor SHA (three runs, leave pr_number empty)."
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -21,6 +26,7 @@ concurrency:
     ci-compare-on-demand-${{
       github.event_name == 'repository_dispatch' && github.event.client_payload.pr_number ||
       github.event_name == 'pull_request' && github.event.pull_request.number ||
+      inputs.full_revision ||
       inputs.pr_number ||
       github.ref
     }}
@@ -30,8 +36,9 @@ jobs:
   opencv_compare_auto:
     name: OpenCV Compare Auto
     if: >
-      github.event_name != 'pull_request' ||
-      contains(github.event.pull_request.labels.*.name, 'ci/run-opencv-compare')
+      inputs.full_revision == '' &&
+      (github.event_name != 'pull_request' ||
+      contains(github.event.pull_request.labels.*.name, 'ci/run-opencv-compare'))
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -77,3 +84,57 @@ jobs:
           name: opencv-compare-auto
           path: build-ci-compare-reports/*
           if-no-files-found: warn
+
+  full_snapshot:
+    name: Full OpenCV comparison
+    if: github.event_name == 'workflow_dispatch' && inputs.full_revision != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Select the measured revision
+        env:
+          REVISION: ${{ inputs.full_revision }}
+          PR_NUMBER: ${{ inputs.pr_number }}
+        run: |
+          if [[ -n "$PR_NUMBER" || ! "$REVISION" =~ ^[0-9a-f]{40}$ ]] || ! git merge-base --is-ancestor "$REVISION" HEAD; then
+            echo "::error::Supply only a full commit SHA from the selected branch history."
+            exit 2
+          fi
+          git worktree add --detach build-source "$REVISION"
+      - uses: actions/checkout@v6
+        with:
+          repository: opencv/opencv
+          ref: d48bf69f65444a13f8a34b8982b083c1b78fa0e8
+          path: build-reference
+          persist-credentials: false
+      - name: Build the same OpenCV configuration as the upstream contract tests
+        run: |
+          cmake -S build-reference -B build-reference-bin -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_LIST=core,imgproc -DBUILD_SHARED_LIBS=OFF -DBUILD_TESTS=OFF \
+            -DBUILD_PERF_TESTS=OFF -DBUILD_EXAMPLES=OFF -DBUILD_opencv_apps=OFF \
+            -DWITH_IPP=OFF -DWITH_OPENCL=OFF -DWITH_ITT=OFF -DWITH_LAPACK=OFF
+          cmake --build build-reference-bin --parallel 2
+      - name: Run three full comparisons on one runner
+        working-directory: build-source
+        env:
+          CVH_OPENCV_DIR: ${{ github.workspace }}/build-reference
+          CVH_OPENCV_CONFIG_DIR: ${{ github.workspace }}/build-reference-bin
+          CVH_COMPARE_SKIP_OPENCV_SETUP: "1"
+          CVH_COMPARE_RENDER_MD: "0"
+          OPENBLAS_NUM_THREADS: "1"
+        run: |
+          for i in 1 2 3; do
+            f=build-snapshot/run-$i
+            ./benchmark/opencv_compare/run_compare.sh --profile full --impls auto \
+              --threads 1 --warmup 2 --iters 10 --repeats 5 \
+              --output "$f.csv" --output-md "$f.en.md" --output-meta "$f.meta.json"
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: opencv-full
+          path: build-source/build-snapshot/
+          if-no-files-found: error

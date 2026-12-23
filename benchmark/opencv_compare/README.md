@@ -120,6 +120,22 @@ Current caveats:
   fallback; `headers_baseline` is a dispatch description, not another product
   target.
 
+## Full Linux snapshot
+
+Run the manual comparison workflow from a branch containing the revision to
+measure. Supply its full commit SHA and leave `pr_number` empty.
+
+```sh
+gh workflow run ci-compare-on-demand.yml --ref main -f full_revision="$(git rev-parse origin/main)"
+```
+
+The `opencv-full` artifact contains three CSV and metadata pairs from one
+Ubuntu runner. Each run uses the full profile, product Auto dispatch, one
+thread, two warmups, ten iterations and five repeats, subject to the case
+overrides above. The workflow builds the pinned upstream OpenCV configuration
+used by the Linux contract tests. With no `full_revision`, the existing quick
+comparison remains the default.
+
 ## Dated Snapshots
 
 - [2026-08-06 v0.1 RC product-auto OpenCV upstream performance (English)](results/2026-08-06-v0.1-rc-auto-opencv-upstream-performance.en.md):
