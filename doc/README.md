@@ -6,7 +6,7 @@ binary dependency of the normal cvh package.
 
 ## Current Documents
 
-- [P9 on-device inference](p9-model-input.md) follows a real image through cvh and ONNX Runtime.
+- [P9 on-device inference](p9-model-input.md) checks image and NV12/NV21 inputs through cvh and ONNX Runtime.
 - [P8 integration](p8-integration.md) tracks the selected changes and their evidence.
 - [design.md](design.md): product direction, header-only contract, public
   targets, module boundaries, and optimization principles.

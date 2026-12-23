@@ -7,21 +7,12 @@ Keep inference optional and outside the installed cvh headers.
 | Stage | Status | Acceptance |
 | --- | --- | --- |
 | P9.1 Image to CPU tensor | Implemented | Compare the full input tensor, all scores and the winning class. See the M5 results below and [Linux ARM64 runs](https://github.com/zihaomu/cvh/actions/workflows/onnx-arm64.yml). |
-| P9.2 Camera frames | In progress | Replay a documented capture as NV12 and NV21. Check the color range, independent plane strides, model input and all scores against a staged reference. |
+| P9.2 Camera frames | Implemented | [Replay a video frame](#replay-a-video-frame) as NV12 and NV21. Check color range, independent plane strides, model input and all scores against a staged reference. |
 | P9.3 Device measurements | Planned | On a named Linux edge device, measure preprocessing, inference, frame latency and peak memory separately. Record the model, capture, CPU settings and variance. |
 
 Use the first two stages to select any further optimization work. Hosted ARM64
 checks cover compatibility. Device performance and dataset accuracy require
 separate measurements. The P8 release gates remain open.
-
-### P9.2 Boundary checks
-
-Review found a chroma read past the plane when a float rounded the last
-sample index 16,777,219 up to 16,777,220. The sampler now clamps exact
-quarter-sample coordinates before converting the fractional part to float.
-The staged resize uses pointer-sized channel offsets for wide BGR rows.
-`PipelineYuvTest` checks the extreme coordinates without allocating a giant
-frame, alongside the existing independent color and stride tests.
 
 ## Run SqueezeNet on one image
 
@@ -68,3 +59,54 @@ optimization on and scalar with it off. Both runs passed both comparisons
 and returned class 951 with a displayed score of 31.8876. The fused plan
 reported zero workspace bytes in both runs. The model, image, input tensor,
 prepared tables and runtime allocations are outside this count.
+
+## Replay a video frame
+
+Use the same model and executable as above. This example reads one recorded
+frame from a file. It does not open a camera. The
+[Chromium fixture metadata](https://github.com/chromium/chromium/blob/ee69c5cc8f1b04eafe4b1a6e3c5a77b15b078df4/media/test/data/bear_320x192.nv12.yuv.json)
+specifies NV12 at 320×192. The matrix, chroma location and range are absent
+from the metadata. For replay we choose BT.601 with centered chroma and
+exercise both ranges explicitly.
+
+```sh
+frame=build-edge-runtime/bear_320x192.nv12.yuv
+curl -fsSL --retry 3 -o "$frame" https://raw.githubusercontent.com/chromium/chromium/ee69c5cc8f1b04eafe4b1a6e3c5a77b15b078df4/media/test/data/bear_320x192.nv12.yuv
+echo "dfba671f42eacfa1ee78202d9f40458f401335bc7260dfb5789b756844974e62  $frame" | shasum -a 256 -c -
+build-consumer-onnx-arm64-release/onnx_classifier "$model" "$frame" \
+  --nv12 320 192 320 320 limited --verify
+```
+
+After the format flag, pass width, height, Y stride, chroma stride and
+`limited` or `full`. Both dimensions must be positive and even. Each stride
+is in bytes and must be at least the width. The file contains exactly
+`height × Y stride` bytes followed by `height / 2 × chroma stride` bytes,
+including final-row padding. NV12 stores UV pairs and `--nv21` expects VU.
+For live buffers, use `cvh::nv12` or `cvh::nv21` with the two plane addresses,
+capacities, strides and the capture's actual color specification. Keep the
+buffers alive until the plan finishes.
+
+The normal path writes directly into the ONNX Runtime tensor. Only
+`--verify` materializes a full-resolution BGR image via the U8 identity
+recipe before the staged image path. Both paths share YUV color arithmetic.
+The independent formula checks live in `PipelineYuvTest`. The
+[replay check](../scripts/check_onnx_camera.py) compares input and score
+checksums across UV orders, tight rows, padded rows with 337/351-byte
+strides and optimization modes on the same host. It also checks black at
+Y=16 limited and Y=0 full with neutral chroma, plus malformed inputs.
+
+On 2026-12-23 the Apple M5 Release run matched all 150,528 inputs and
+1,000 scores bitwise against the staged path in all 16 replay combinations.
+Both modes reported `yuv420-f32-scalar` and zero plan workspace bytes.
+The predicted class was 289 in both ranges, with raw top scores of 16.2654
+for limited and 15.9017 for full. These are consistency checks on a single
+frame. They do not establish the correct capture range or model accuracy.
+
+### P9.2 Boundary checks
+
+Review found a chroma read past the plane when a float rounded the last
+sample index 16,777,219 up to 16,777,220. The sampler now clamps exact
+quarter-sample coordinates before converting the fractional part to float.
+The staged resize uses pointer-sized channel offsets for wide BGR rows.
+`PipelineYuvTest` checks the extreme coordinates without allocating a giant
+frame, alongside the existing independent color and stride tests.
