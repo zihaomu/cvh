@@ -382,9 +382,22 @@ inline void cvtcolor_3ch_to_yuv(const uchar* src_data,
             const float r = static_cast<float>(src_row[sx + (rgb_order ? 0 : 2)]);
             const float g = static_cast<float>(src_row[sx + 1]);
             const float b = static_cast<float>(src_row[sx + (rgb_order ? 2 : 0)]);
-            const float yy = 0.299f * r + 0.587f * g + 0.114f * b;
-            const float uu = 0.492f * (b - yy) + delta;
-            const float vv = 0.877f * (r - yy) + delta;
+            float yy, uu, vv;
+#if defined(__FMA__)
+            if constexpr (std::is_same_v<T, uchar>)
+            {
+                // Match the packed path even when implicit contraction is disabled.
+                yy = std::fma(b, 0.114f, std::fma(r, 0.299f, g * 0.587f));
+                uu = std::fma(b - yy, 0.492f, delta);
+                vv = std::fma(r - yy, 0.877f, delta);
+            }
+            else
+#endif
+            {
+                yy = 0.299f * r + 0.587f * g + 0.114f * b;
+                uu = 0.492f * (b - yy) + delta;
+                vv = 0.877f * (r - yy) + delta;
+            }
 
             if constexpr (std::is_same_v<T, uchar>)
             {

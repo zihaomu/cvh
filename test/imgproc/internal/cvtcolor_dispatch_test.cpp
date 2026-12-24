@@ -113,6 +113,26 @@ TEST(CvtColorDispatchInternalTest,
             expect_u8_mat_equal(scalar, forced);
         }
     }
+    for (int type : {CV_8UC3, CV_32FC3})
+        for (int code : {COLOR_BGR2BGRA, COLOR_BGR2RGBA})
+        {
+            Mat original({3, 37}, type);
+            original.setTo(Scalar(11, 42, 93));
+            cpu::set_dispatch_mode(cpu::DispatchMode::ScalarOnly);
+            Mat reference;
+            cvtColor(original, reference, code);
+            for (auto mode : {cpu::DispatchMode::ScalarOnly, cpu::DispatchMode::Auto,
+                              cpu::DispatchMode::Avx2Only})
+            {
+                cpu::set_dispatch_mode(mode);
+                Mat aliased = original.clone();
+                cvtColor(aliased, aliased, code);
+                ASSERT_EQ(aliased.type(), reference.type());
+                ASSERT_EQ(aliased.shape(), reference.shape());
+                EXPECT_EQ(std::memcmp(aliased.data, reference.data,
+                                      reference.total() * reference.elemSize()), 0);
+            }
+        }
 }
 
 TEST(CvtColorDispatchInternalTest,
@@ -279,6 +299,13 @@ TEST(CvtColorDispatchInternalTest,
             state = state * 1664525u + 1013904223u;
             row[x] = static_cast<uchar>(state >> 24);
         }
+    }
+    // Include the same half-way inputs in both the vector span and scalar tail.
+    for (int x : {3, 259})
+    {
+        parent.at<uchar>(0, x, 0) = 1;
+        parent.at<uchar>(0, x, 1) = 5;
+        parent.at<uchar>(0, x, 2) = 249;
     }
     const Mat color = parent(Range::all(), Range(3, 260));
     ASSERT_FALSE(color.isContinuous());

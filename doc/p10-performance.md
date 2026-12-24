@@ -77,3 +77,12 @@ its own scalar path, independently of the upstream contract suite.
 EPYC passed the imgproc and upstream contract tests. The x86-64-v3 tests
 exercise the half-way case, ROI and forced dispatch including in-place RGB.
 Despite the gains, BGR-to-YUV still takes about 4.6 times the OpenCV time.
+
+Review of [PR #17](https://github.com/zihaomu/cvh/pull/17) found that
+recreating the destination could discard the source in a same-object
+3-to-4 channel conversion. A retained Mat header now keeps that allocation
+alive. Tests cover U8 and F32 in-place expansion. Explicit FMA in the U8
+scalar tail of FMA builds also keeps it aligned with vector code when
+implicit contraction is disabled. The full color sweep passed again with
+`-march=x86-64-v3 -ffp-contract=off`. The timed paths above used separate
+matrices and the default x86-64 target, so neither fix changes their math.
