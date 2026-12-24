@@ -1288,8 +1288,8 @@ void append_shape_rows(const Args& args, const ShapeCase& shape, std::vector<Res
             shape.cols,
             bgr_bytes * 2 + logical_bytes(weights1) * 2,
             result);
-        row.dispatch_path = "scalar_baseline";
-        row.note = "Not qualified as a fast path";
+        row.dispatch_path = cvh::cpu::dispatch_tag_name(cvh::cpu::last_dispatch_tag());
+        row.note = cvh::cpu::last_kernel_route();
         rows.push_back(row);
     }
 
