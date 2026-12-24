@@ -120,11 +120,28 @@ end of a row. Padded-ROI tests now check both guard columns, fractional
 sampling and shifts exceeding the width for all three channel counts.
 Both hosts passed imgproc and the OpenCV contract smoke tests.
 
+Review also found unsafe coordinate conversion for extreme shifts and an
+unclipped U8 border loop. The two paths now share clipping, border iteration
+and channel selection. On each host we compared the pinned OpenCV build
+with cvh for ten extreme X offsets (including ±2147483646), Y offset 0.25,
+replicate and reflect-101 borders. The first row of the 3×2 F32 fixture
+matched on each target. The two reference builds themselves can differ
+outside the 32-bit grid, so the regression uses offsets that stay outside
+the image on both hosts.
+
+The first span implementation reduced M5 C1/C3/C4 time by 87.9/72.1/65.0%
+and EPYC by 83.9/64.5/58.0%. We replaced that implementation after boundary
+review. In the first M5 run after the fix, C3 produced 0.357, 0.349 and
+1.452 ms against 1.888, 2.181 and 1.349 ms. OpenCV in the third candidate
+run also rose to 1.716 ms. Because one pair reversed direction, that series
+is excluded from acceptance. The table uses a fresh complete series with
+the identical binary after local builds finished.
+
 | Host and variant | Baseline ms | Candidate ms | Reduction | OpenCV ms | Dispatch / observed ISA |
 | --- | --- | --- | --- | --- | --- |
-| m5 C1 | 1.202450, 1.097500, 1.027788 | 0.127975, 0.132379, 0.144721 | 87.9% | 0.500004 | scalar/unknown |
-| m5 C3 | 1.626979, 1.353962, 1.398946 | 0.403963, 0.377613, 0.426317 | 72.1% | 0.728579 | scalar/unknown |
-| m5 C4 | 1.764292, 1.496742, 1.555362 | 0.528133, 0.523375, 0.573421 | 65.0% | 0.784821 | scalar/unknown |
-| x86 C1 | 1.866233, 1.869229, 1.867133 | 0.300679, 0.301241, 0.301649 | 83.9% | 0.926546 | scalar/unknown |
-| x86 C3 | 2.496898, 2.504661, 2.496489 | 0.885229, 0.886724, 0.885367 | 64.5% | 1.269147 | scalar/unknown |
-| x86 C4 | 2.776179, 2.782782, 2.774319 | 1.166711, 1.168326, 1.167655 | 58.0% | 1.741961 | scalar/unknown |
+| m5 C1 | 0.893546, 0.907467, 0.912888 | 0.119708, 0.118433, 0.119204 | 86.9% | 0.456213 | scalar/unknown |
+| m5 C3 | 1.198871, 1.242079, 1.251017 | 0.349892, 0.349125, 0.350546 | 71.9% | 0.914488 | scalar/unknown |
+| m5 C4 | 1.353067, 1.454604, 1.441379 | 0.466079, 0.463917, 0.499079 | 65.6% | 0.699183 | scalar/unknown |
+| x86 C1 | 1.866166, 1.865996, 1.915129 | 0.302054, 0.302412, 0.303208 | 83.8% | 0.933514 | scalar/unknown |
+| x86 C3 | 2.495808, 2.499164, 2.518396 | 0.884825, 0.885373, 0.886938 | 64.6% | 1.268246 | scalar/unknown |
+| x86 C4 | 2.776452, 2.775056, 2.785113 | 1.167639, 1.166383, 1.168365 | 58.0% | 1.743894 | scalar/unknown |

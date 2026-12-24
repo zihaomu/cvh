@@ -137,6 +137,34 @@ TEST(WarpAffineTest, f32_translation_clips_to_destination_and_preserves_roi_padd
                 }
         }
     }
+    for (int type : {CV_8UC1, CV_32FC1})
+    {
+        Mat src({2, 3}, type);
+        src.setTo(Scalar::all(25));
+        Mat transform({2, 3}, CV_64FC1);
+        transform.setTo(Scalar::all(0));
+        transform.at<double>(0, 0) = transform.at<double>(1, 1) = 1;
+        transform.at<double>(1, 2) = 0.25;
+        // The reference rounds the fixed-point origin to int on SSE2 and
+        // through long on ARM64. These shifts leave all three pixels outside
+        // the source on both targets while exercising out-of-range conversion.
+        for (double shift : {-32., 32., 2147483632., -2147483632., 2147483648. + 32.})
+        {
+            Mat guard({2, 5}, type);
+            guard.setTo(Scalar::all(42));
+            Mat dst = guard(Range::all(), Range(1, 4));
+            transform.at<double>(0, 2) = shift;
+            warpAffine(src, dst, transform, Size(3, 2), INTER_LINEAR | WARP_INVERSE_MAP,
+                       BORDER_CONSTANT, Scalar::all(17));
+            for (int y = 0; y < 2; ++y)
+                for (int x = 0; x < 5; ++x)
+                {
+                    const double actual = type == CV_8UC1 ? guard.at<uchar>(y, x)
+                                                         : guard.at<float>(y, x);
+                    EXPECT_EQ(actual, x == 0 || x == 4 ? 42 : 17);
+                }
+        }
+    }
 }
 
 TEST(WarpAffineTest, linear_half_pixel_center_for_f32_is_expected_average)
