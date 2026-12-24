@@ -103,6 +103,42 @@ TEST(WarpAffineTest, nearest_inverse_translation_constant_border_matches_expecte
     EXPECT_EQ(dst.at<uchar>(1, 2), 5);
 }
 
+TEST(WarpAffineTest, f32_translation_clips_to_destination_and_preserves_roi_padding)
+{
+    for (int type : {CV_32FC1, CV_32FC3, CV_32FC4})
+    {
+        Mat parent({7, 27}, type);
+        Mat src = parent(Range(1, 6), Range(2, 23));
+        const int channels = src.channels();
+        for (int y = 0; y < 5; ++y)
+            for (int x = 0; x < 21; ++x)
+                for (int c = 0; c < channels; ++c)
+                    src.at<float>(y, x, c) = static_cast<float>(y * 128 + x * 4 + c);
+
+        for (int shift : {-32, -2, 2, 32})
+        {
+            Mat guard({5, 21}, type);
+            guard.setTo(Scalar::all(-1));
+            Mat dst = guard(Range::all(), Range(1, 20));
+            const Mat matrix = make_affine_f32(1, 0, shift + 0.25, 0, 1, 0.75);
+            warpAffine(src, dst, matrix, Size(19, 5), INTER_LINEAR | WARP_INVERSE_MAP,
+                       BORDER_REPLICATE);
+            for (int y = 0; y < 5; ++y)
+                for (int c = 0; c < channels; ++c)
+                {
+                    EXPECT_EQ(guard.at<float>(y, 0, c), -1);
+                    EXPECT_EQ(guard.at<float>(y, 20, c), -1);
+                    for (int x = 0; x < 19; ++x)
+                    {
+                        const double sx = std::clamp(x + shift + 0.25, 0., 20.);
+                        const double sy = std::min(y + 0.75, 4.);
+                        EXPECT_EQ(dst.at<float>(y, x, c), sy * 128 + sx * 4 + c);
+                    }
+                }
+        }
+    }
+}
+
 TEST(WarpAffineTest, linear_half_pixel_center_for_f32_is_expected_average)
 {
     Mat src({2, 2}, CV_32FC1);

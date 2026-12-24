@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <vector>
 
 namespace cvh {
@@ -96,53 +97,32 @@ inline void warp_affine_linear_f32_translation_row(
     int border_type,
     const Scalar& border_value)
 {
-    const bool source_rows_are_interior =
-        static_cast<unsigned>(source_y) <
-        static_cast<unsigned>(src.size[0] - 1);
-    const int interior_begin = source_rows_are_interior
-        ? std::max(0, -source_x)
-        : 0;
-    const int interior_end = source_rows_are_interior
-        ? std::min(dst_cols, src.size[1] - 1 - source_x)
-        : 0;
-    int x = 0;
-    for (; x < interior_begin; ++x)
-    {
-        float* destination_pixel =
-            destination + static_cast<size_t>(x) * Channels;
-        const int current_source_x = source_x + x;
+    const bool interior_rows = static_cast<unsigned>(source_y) <
+                               static_cast<unsigned>(src.size[0] - 1);
+    // Clip both ends before writing. A negative shift can exceed the entire
+    // destination width, including when the source has only one column.
+    const auto clip = [&](int edge) {
+        const auto offset = static_cast<std::int64_t>(edge) - source_x;
+        return interior_rows ? static_cast<int>(std::clamp<std::int64_t>(offset, 0, dst_cols)) : 0;
+    };
+    const int begin = clip(0);
+    const int end = clip(src.size[1] - 1);
+    const auto border = [&](int x) {
         geometric_write_linear_f32(
-            src,
-            destination_pixel,
-            current_source_x,
-            source_y,
-            fraction_x,
-            fraction_y,
-            border_type,
-            border_value);
-    }
-    for (; x < interior_end; ++x)
+            src, destination + static_cast<size_t>(x) * Channels,
+            source_x + x, source_y, fraction_x, fraction_y, border_type, border_value);
+    };
+    for (int x = 0; x < begin; ++x)
+        border(x);
+    if (begin < end)
     {
         geometric_write_linear_f32_interior<Channels>(
-            src,
-            destination + static_cast<size_t>(x) * Channels,
-            source_x + x,
-            source_y,
-            fraction_x,
-            fraction_y);
+            src, destination + static_cast<size_t>(begin) * Channels,
+            source_x + begin, source_y, fraction_x, fraction_y,
+            static_cast<size_t>(end - begin) * Channels);
     }
-    for (; x < dst_cols; ++x)
-    {
-        geometric_write_linear_f32(
-            src,
-            destination + static_cast<size_t>(x) * Channels,
-            source_x + x,
-            source_y,
-            fraction_x,
-            fraction_y,
-            border_type,
-            border_value);
-    }
+    for (int x = end; x < dst_cols; ++x)
+        border(x);
 }
 
 inline bool warp_affine_try_linear_f32_translation_row(

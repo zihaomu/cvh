@@ -10,7 +10,7 @@ snapshot. Keep machine paths and SSH credentials out of the source tree.
 | P10.1 | blendLinear U8 C3 with F32 weights | 25% on each host | Passed measurements and tests, [review](https://github.com/zihaomu/cvh/pull/16) |
 | P10.2 | Linux U8 BGR to RGB, BGRA and interleaved YUV | 40% per case | Passed measurements and tests |
 | P10.3 | Linux U8 C3 linear resize at 0.75, continuous and ROI | 30% per case | Passed measurements and tests |
-| P10.4 | F32 bilinear translation with replicate border, C1/C3/C4 | 20% per case on each host | In progress |
+| P10.4 | F32 bilinear translation with replicate border, C1/C3/C4 | 20% per case on each host | Passed measurements and tests |
 | P10.5 | Linux U8 C1 boxFilter 3×3 at 1080p and adaptiveThreshold mean 11×11 | 25% per case | In progress |
 
 ## Measurement and acceptance
@@ -104,3 +104,27 @@ narrow rows and tails. The x86-64-v3 focused tests passed as well.
 | --- | --- | --- | --- | --- | --- |
 | linear_0.75_u8c3 | 1.132516, 1.132856, 1.134213 | 0.137875, 0.137879, 0.137754 | 87.8% | 0.267610 | avx2/avx2 |
 | linear_0.75_u8c3_roi | 1.365536, 1.367856, 1.364491 | 0.135719, 0.136511, 0.135762 | 90.1% | 0.265526 | avx2/avx2 |
+
+## P10.4 — F32 warpAffine translation
+
+The scanline now uses the existing double-precision bilinear interpolation
+loop once per contiguous interior span. Only the borders need per-pixel
+coordinate handling. No new ISA branch is involved. Dispatch remains
+`scalar`, algorithm `affine_translation_f32_scanline`. This measurement
+covers inverse translation (−1.25, +0.75) at 640×480 with replicate border.
+It does not establish a speedup for rotations, scaling or shear.
+
+Both ends of the span are clipped to the output. A negative translation
+wider than the destination used to extend the left border loop past the
+end of a row. Padded-ROI tests now check both guard columns, fractional
+sampling and shifts exceeding the width for all three channel counts.
+Both hosts passed imgproc and the OpenCV contract smoke tests.
+
+| Host and variant | Baseline ms | Candidate ms | Reduction | OpenCV ms | Dispatch / observed ISA |
+| --- | --- | --- | --- | --- | --- |
+| m5 C1 | 1.202450, 1.097500, 1.027788 | 0.127975, 0.132379, 0.144721 | 87.9% | 0.500004 | scalar/unknown |
+| m5 C3 | 1.626979, 1.353962, 1.398946 | 0.403963, 0.377613, 0.426317 | 72.1% | 0.728579 | scalar/unknown |
+| m5 C4 | 1.764292, 1.496742, 1.555362 | 0.528133, 0.523375, 0.573421 | 65.0% | 0.784821 | scalar/unknown |
+| x86 C1 | 1.866233, 1.869229, 1.867133 | 0.300679, 0.301241, 0.301649 | 83.9% | 0.926546 | scalar/unknown |
+| x86 C3 | 2.496898, 2.504661, 2.496489 | 0.885229, 0.886724, 0.885367 | 64.5% | 1.269147 | scalar/unknown |
+| x86 C4 | 2.776179, 2.782782, 2.774319 | 1.166711, 1.168326, 1.167655 | 58.0% | 1.741961 | scalar/unknown |
