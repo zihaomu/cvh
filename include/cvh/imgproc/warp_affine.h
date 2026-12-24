@@ -7,6 +7,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
+#include <type_traits>
 #include <vector>
 
 namespace cvh {
@@ -84,198 +86,98 @@ inline void warp_affine_resolve_inverse_map(double& m00, double& m01, double& m0
     m12 = a12;
 }
 
-template<int Channels>
-inline void warp_affine_linear_f32_translation_row(
-    const Mat& src,
-    float* destination,
-    int dst_cols,
-    int source_x,
-    int source_y,
-    double fraction_x,
-    double fraction_y,
-    int border_type,
-    const Scalar& border_value)
+// Keep normal translations at their existing precision. Outside the short
+// map, reproduce the reference's 10-bit fixed-point origin before converting
+// to int. In particular, x86 rounds out-of-range doubles to INT_MIN.
+inline double affine_translation_origin(double value)
 {
-    const bool source_rows_are_interior =
-        static_cast<unsigned>(source_y) <
-        static_cast<unsigned>(src.size[0] - 1);
-    const int interior_begin = source_rows_are_interior
-        ? std::max(0, -source_x)
-        : 0;
-    const int interior_end = source_rows_are_interior
-        ? std::min(dst_cols, src.size[1] - 1 - source_x)
-        : 0;
-    int x = 0;
-    for (; x < interior_begin; ++x)
-    {
-        float* destination_pixel =
-            destination + static_cast<size_t>(x) * Channels;
-        const int current_source_x = source_x + x;
-        geometric_write_linear_f32(
-            src,
-            destination_pixel,
-            current_source_x,
-            source_y,
-            fraction_x,
-            fraction_y,
-            border_type,
-            border_value);
-    }
-    for (; x < interior_end; ++x)
-    {
-        geometric_write_linear_f32_interior<Channels>(
-            src,
-            destination + static_cast<size_t>(x) * Channels,
-            source_x + x,
-            source_y,
-            fraction_x,
-            fraction_y);
-    }
-    for (; x < dst_cols; ++x)
-    {
-        geometric_write_linear_f32(
-            src,
-            destination + static_cast<size_t>(x) * Channels,
-            source_x + x,
-            source_y,
-            fraction_x,
-            fraction_y,
-            border_type,
-            border_value);
-    }
+    if (value >= -32768.0 && value < 32768.0)
+        return value;
+    double fixed = std::nearbyint(value * 1024.0);
+#if defined(__SSE2__) || defined(_M_X64)
+    if (!(fixed >= -0x1p31 && fixed < 0x1p31))
+        fixed = -0x1p31;
+#else
+    if (!(fixed >= -0x1p63 && fixed < 0x1p63))
+        return 0.0;
+    fixed = std::remainder(fixed, 0x1p32);
+    if (fixed == 0x1p31)
+        fixed = -0x1p31;
+#endif
+    return std::floor((fixed + 16.0) / 32.0) / 32.0;
 }
 
-inline bool warp_affine_try_linear_f32_translation_row(
-    const Mat& src,
-    float* destination,
-    int dst_cols,
-    int y,
-    double m00,
-    double m01,
-    double m02,
-    double m10,
-    double m11,
-    double m12,
-    int border_type,
-    const Scalar& border_value)
+// Add the destination offset before saturation. The upstream fixed-point
+// addition wraps at 2^21 pixels and stores the resulting index in a short.
+inline int affine_translation_index(std::int64_t coordinate)
 {
-    if (m00 != 1.0 || m01 != 0.0 || m10 != 0.0 || m11 != 1.0)
-    {
-        return false;
-    }
-    const double source_x_coordinate = m02;
-    const double source_y_coordinate =
-        static_cast<double>(y) + m12;
-    const int source_x =
-        static_cast<int>(std::floor(source_x_coordinate));
-    const int source_y =
-        static_cast<int>(std::floor(source_y_coordinate));
-    const double fraction_x = source_x_coordinate - source_x;
-    const double fraction_y = source_y_coordinate - source_y;
-    switch (src.channels())
-    {
-    case 1:
-        warp_affine_linear_f32_translation_row<1>(
-            src, destination, dst_cols, source_x, source_y,
-            fraction_x, fraction_y, border_type, border_value);
-        return true;
-    case 3:
-        warp_affine_linear_f32_translation_row<3>(
-            src, destination, dst_cols, source_x, source_y,
-            fraction_x, fraction_y, border_type, border_value);
-        return true;
-    case 4:
-        warp_affine_linear_f32_translation_row<4>(
-            src, destination, dst_cols, source_x, source_y,
-            fraction_x, fraction_y, border_type, border_value);
-        return true;
-    default:
-        return false;
-    }
+    if (coordinate >= (1 << 21))
+        coordinate -= 1 << 22;
+    return static_cast<int>(std::clamp<std::int64_t>(coordinate, -32768, 32767));
 }
 
-template<int Channels>
-inline void warp_affine_linear_u8_translation_row(
-    const Mat& src,
-    uchar* destination,
-    int dst_cols,
-    int source_x,
-    int source_y,
-    int fraction_x,
-    int fraction_y,
-    int border_type,
-    const Scalar& border_value)
+template<int Channels, typename T, typename Fraction>
+inline void warp_affine_linear_translation_row(
+    const Mat& src, T* destination, int dst_cols, int source_x, int source_y,
+    Fraction fraction_x, Fraction fraction_y, int border_type, const Scalar& border_value)
 {
-    const bool source_rows_are_interior =
-        static_cast<unsigned>(source_y) <
-        static_cast<unsigned>(src.size[0] - 1);
-    const int interior_begin = source_rows_are_interior
-        ? std::max(0, -source_x)
-        : 0;
-    const int interior_end = source_rows_are_interior
-        ? std::min(dst_cols, src.size[1] - 1 - source_x)
-        : 0;
-    int x = 0;
-    for (; x < interior_begin; ++x)
+    source_y = affine_translation_index(source_y);
+    const bool interior_rows = static_cast<unsigned>(source_y) <
+                               static_cast<unsigned>(src.size[0] - 1);
+    // Clip both ends even if the whole row falls outside the source.
+    const auto clip = [&](int edge) {
+        const auto offset = static_cast<std::int64_t>(edge) - source_x;
+        return interior_rows ? static_cast<int>(std::clamp<std::int64_t>(offset, 0, dst_cols)) : 0;
+    };
+    const int begin = clip(0);
+    const int end = clip(src.size[1] - 1);
+    const auto border = [&](int x) {
+        T* pixel = destination + static_cast<size_t>(x) * Channels;
+        const int sx = affine_translation_index(static_cast<std::int64_t>(source_x) + x);
+        if constexpr (std::is_same_v<T, float>)
+            geometric_write_linear_f32(src, pixel, sx, source_y, fraction_x, fraction_y,
+                                       border_type, border_value);
+        else
+            geometric_write_linear_u8_fixed(src, pixel, sx, source_y, fraction_x, fraction_y,
+                                            border_type, border_value);
+    };
+    for (int x = 0; x < begin; ++x)
+        border(x);
+    if (begin < end)
     {
-        geometric_write_linear_u8_fixed(
-            src,
-            destination + static_cast<size_t>(x) * Channels,
-            source_x + x,
-            source_y,
-            fraction_x,
-            fraction_y,
-            border_type,
-            border_value);
-    }
-    const int inverse_x = INTER_TAB_SIZE - fraction_x;
-    const int inverse_y = INTER_TAB_SIZE - fraction_y;
-    const int weight00 = inverse_x * inverse_y;
-    const int weight01 = fraction_x * inverse_y;
-    const int weight10 = inverse_x * fraction_y;
-    const int weight11 = fraction_x * fraction_y;
-    const uchar* interior_top = source_rows_are_interior
-        ? src.data + static_cast<size_t>(source_y) * src.step(0) +
-              static_cast<size_t>(source_x + interior_begin) * Channels
-        : nullptr;
-    const uchar* interior_bottom = source_rows_are_interior
-        ? interior_top + src.step(0)
-        : nullptr;
-    uchar* interior_destination =
-        destination + static_cast<size_t>(interior_begin) * Channels;
-    for (; x < interior_end; ++x)
-    {
-        for (int channel = 0; channel < Channels; ++channel)
+        T* output = destination + static_cast<size_t>(begin) * Channels;
+        const size_t count = static_cast<size_t>(end - begin) * Channels;
+        if constexpr (std::is_same_v<T, float>)
         {
-            interior_destination[channel] = static_cast<uchar>(
-                (interior_top[channel] * weight00 +
-                 interior_top[Channels + channel] * weight01 +
-                 interior_bottom[channel] * weight10 +
-                 interior_bottom[Channels + channel] * weight11 +
-                 INTER_TAB_SIZE2 / 2) /
-                INTER_TAB_SIZE2);
+            geometric_write_linear_f32_interior<Channels>(
+                src, output, source_x + begin, source_y, fraction_x, fraction_y, count);
         }
-        interior_top += Channels;
-        interior_bottom += Channels;
-        interior_destination += Channels;
+        else
+        {
+            const int inverse_x = INTER_TAB_SIZE - fraction_x;
+            const int inverse_y = INTER_TAB_SIZE - fraction_y;
+            const int w00 = inverse_x * inverse_y, w01 = fraction_x * inverse_y;
+            const int w10 = inverse_x * fraction_y, w11 = fraction_x * fraction_y;
+            const uchar* top = src.data + static_cast<size_t>(source_y) * src.step(0) +
+                               static_cast<size_t>(source_x + begin) * Channels;
+            const uchar* bottom = top + src.step(0);
+            for (size_t i = 0; i < count; ++i)
+            {
+                output[i] = static_cast<uchar>(
+                    (top[i] * w00 + top[i + Channels] * w01 +
+                     bottom[i] * w10 + bottom[i + Channels] * w11 + INTER_TAB_SIZE2 / 2) /
+                    INTER_TAB_SIZE2);
+            }
+        }
     }
-    for (; x < dst_cols; ++x)
-    {
-        geometric_write_linear_u8_fixed(
-            src,
-            destination + static_cast<size_t>(x) * Channels,
-            source_x + x,
-            source_y,
-            fraction_x,
-            fraction_y,
-            border_type,
-            border_value);
-    }
+    for (int x = end; x < dst_cols; ++x)
+        border(x);
 }
 
-inline bool warp_affine_try_linear_u8_translation_row(
+template<typename T>
+inline bool warp_affine_try_linear_translation_row(
     const Mat& src,
-    uchar* destination,
+    T* destination,
     int dst_cols,
     int y,
     double m00,
@@ -291,29 +193,38 @@ inline bool warp_affine_try_linear_u8_translation_row(
     {
         return false;
     }
-    int source_x = 0;
-    int source_y = 0;
-    int fraction_x = 0;
-    int fraction_y = 0;
-    geometric_fixed_linear_coordinate(m02, source_x, fraction_x);
-    geometric_fixed_linear_coordinate(
-        static_cast<double>(y) + m12,
-        source_y,
-        fraction_y);
+    const double source_x_coordinate = affine_translation_origin(m02);
+    const double source_y_coordinate =
+        affine_translation_origin(static_cast<double>(y) + m12);
+    int source_x, source_y;
+    using Fraction = std::conditional_t<std::is_same_v<T, float>, double, int>;
+    Fraction fraction_x, fraction_y;
+    if constexpr (std::is_same_v<T, float>)
+    {
+        source_x = static_cast<int>(std::floor(source_x_coordinate));
+        source_y = static_cast<int>(std::floor(source_y_coordinate));
+        fraction_x = source_x_coordinate - source_x;
+        fraction_y = source_y_coordinate - source_y;
+    }
+    else
+    {
+        geometric_fixed_linear_coordinate(source_x_coordinate, source_x, fraction_x);
+        geometric_fixed_linear_coordinate(source_y_coordinate, source_y, fraction_y);
+    }
     switch (src.channels())
     {
     case 1:
-        warp_affine_linear_u8_translation_row<1>(
+        warp_affine_linear_translation_row<1>(
             src, destination, dst_cols, source_x, source_y,
             fraction_x, fraction_y, border_type, border_value);
         return true;
     case 3:
-        warp_affine_linear_u8_translation_row<3>(
+        warp_affine_linear_translation_row<3>(
             src, destination, dst_cols, source_x, source_y,
             fraction_x, fraction_y, border_type, border_value);
         return true;
     case 4:
-        warp_affine_linear_u8_translation_row<4>(
+        warp_affine_linear_translation_row<4>(
             src, destination, dst_cols, source_x, source_y,
             fraction_x, fraction_y, border_type, border_value);
         return true;
@@ -368,50 +279,20 @@ inline void warpAffine_fallback_impl_typed(const Mat& src,
     for (int y = 0; y < dst_rows; ++y)
     {
         T* dst_row = reinterpret_cast<T*>(dst.data + static_cast<size_t>(y) * dst_step);
-        if constexpr (std::is_same<T, float>::value)
+        if (interpolation == INTER_LINEAR &&
+            warp_affine_try_linear_translation_row(
+                *src_ref, dst_row, dst_cols, y, m00, m01, m02, m10, m11, m12,
+                border_type, borderValue))
         {
-            if (interpolation == INTER_LINEAR &&
-                warp_affine_try_linear_f32_translation_row(
-                    *src_ref,
-                    dst_row,
-                    dst_cols,
-                    y,
-                    m00,
-                    m01,
-                    m02,
-                    m10,
-                    m11,
-                    m12,
-                    border_type,
-                    borderValue))
-            {
-                g_last_warp_affine_algorithm_path =
-                    "affine_translation_f32_scanline";
-                continue;
-            }
+            g_last_warp_affine_algorithm_path = std::is_same_v<T, float>
+                ? "affine_translation_f32_scanline"
+                : "affine_translation_u8_fixed_scanline";
+            continue;
         }
         if constexpr (std::is_same<T, uchar>::value)
         {
             if (interpolation == INTER_LINEAR)
             {
-                if (warp_affine_try_linear_u8_translation_row(
-                        *src_ref,
-                        dst_row,
-                        dst_cols,
-                        y,
-                        m00,
-                        m01,
-                        m02,
-                        m10,
-                        m11,
-                        m12,
-                        border_type,
-                        borderValue))
-                {
-                    g_last_warp_affine_algorithm_path =
-                        "affine_translation_u8_fixed_scanline";
-                    continue;
-                }
                 g_last_warp_affine_algorithm_path =
                     "affine_u8_fixed_coordinate_block";
                 constexpr int block_size = 64;

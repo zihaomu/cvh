@@ -103,6 +103,70 @@ TEST(WarpAffineTest, nearest_inverse_translation_constant_border_matches_expecte
     EXPECT_EQ(dst.at<uchar>(1, 2), 5);
 }
 
+TEST(WarpAffineTest, f32_translation_clips_to_destination_and_preserves_roi_padding)
+{
+    for (int type : {CV_32FC1, CV_32FC3, CV_32FC4})
+    {
+        Mat parent({7, 27}, type);
+        Mat src = parent(Range(1, 6), Range(2, 23));
+        const int channels = src.channels();
+        for (int y = 0; y < 5; ++y)
+            for (int x = 0; x < 21; ++x)
+                for (int c = 0; c < channels; ++c)
+                    src.at<float>(y, x, c) = static_cast<float>(y * 128 + x * 4 + c);
+
+        for (int shift : {-32, -2, 2, 32})
+        {
+            Mat guard({5, 21}, type);
+            guard.setTo(Scalar::all(-1));
+            Mat dst = guard(Range::all(), Range(1, 20));
+            const Mat matrix = make_affine_f32(1, 0, shift + 0.25, 0, 1, 0.75);
+            warpAffine(src, dst, matrix, Size(19, 5), INTER_LINEAR | WARP_INVERSE_MAP,
+                       BORDER_REPLICATE);
+            for (int y = 0; y < 5; ++y)
+                for (int c = 0; c < channels; ++c)
+                {
+                    EXPECT_EQ(guard.at<float>(y, 0, c), -1);
+                    EXPECT_EQ(guard.at<float>(y, 20, c), -1);
+                    for (int x = 0; x < 19; ++x)
+                    {
+                        const double sx = std::clamp(x + shift + 0.25, 0., 20.);
+                        const double sy = std::min(y + 0.75, 4.);
+                        EXPECT_EQ(dst.at<float>(y, x, c), sy * 128 + sx * 4 + c);
+                    }
+                }
+        }
+    }
+    for (int type : {CV_8UC1, CV_32FC1})
+    {
+        Mat src({2, 3}, type);
+        src.setTo(Scalar::all(25));
+        Mat transform({2, 3}, CV_64FC1);
+        transform.setTo(Scalar::all(0));
+        transform.at<double>(0, 0) = transform.at<double>(1, 1) = 1;
+        transform.at<double>(1, 2) = 0.25;
+        // The reference rounds the fixed-point origin to int on SSE2 and
+        // through long on ARM64. These shifts leave all three pixels outside
+        // the source on both targets while exercising out-of-range conversion.
+        for (double shift : {-32., 32., 2147483632., -2147483632., 2147483648. + 32.})
+        {
+            Mat guard({2, 5}, type);
+            guard.setTo(Scalar::all(42));
+            Mat dst = guard(Range::all(), Range(1, 4));
+            transform.at<double>(0, 2) = shift;
+            warpAffine(src, dst, transform, Size(3, 2), INTER_LINEAR | WARP_INVERSE_MAP,
+                       BORDER_CONSTANT, Scalar::all(17));
+            for (int y = 0; y < 2; ++y)
+                for (int x = 0; x < 5; ++x)
+                {
+                    const double actual = type == CV_8UC1 ? guard.at<uchar>(y, x)
+                                                         : guard.at<float>(y, x);
+                    EXPECT_EQ(actual, x == 0 || x == 4 ? 42 : 17);
+                }
+        }
+    }
+}
+
 TEST(WarpAffineTest, linear_half_pixel_center_for_f32_is_expected_average)
 {
     Mat src({2, 2}, CV_32FC1);

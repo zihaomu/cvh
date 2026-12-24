@@ -172,7 +172,8 @@ inline void geometric_write_linear_f32_interior(
     int source_x,
     int source_y,
     double fraction_x,
-    double fraction_y)
+    double fraction_y,
+    size_t count = Channels)
 {
     const float* row0 = reinterpret_cast<const float*>(
         src.data + static_cast<size_t>(source_y) * src.step(0));
@@ -182,7 +183,8 @@ inline void geometric_write_linear_f32_interior(
         row0 + static_cast<size_t>(source_x) * Channels;
     const float* bottom_left =
         row1 + static_cast<size_t>(source_x) * Channels;
-    for (int channel = 0; channel < Channels; ++channel)
+    // A translated span has the same weights for every successive component.
+    for (size_t channel = 0; channel < count; ++channel)
     {
         const double top =
             static_cast<double>(top_left[channel]) +
