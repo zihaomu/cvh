@@ -7,11 +7,11 @@ snapshot. Keep machine paths and SSH credentials out of the source tree.
 
 | Batch | Target cases in the full comparison | Required reduction in cvh latency | State |
 | --- | --- | --- | --- |
-| P10.1 | blendLinear U8 C3 with F32 weights | 25% on each host | Measured, pending review and CI |
-| P10.2 | Linux U8 BGR to RGB, BGRA and interleaved YUV | 40% per case | In progress |
-| P10.3 | Linux U8 C3 linear resize at 0.75, continuous and ROI | 30% per case | Planned |
-| P10.4 | F32 bilinear translation with replicate border, C1/C3/C4 | 20% per case on each host | Planned |
-| P10.5 | Linux U8 C1 boxFilter 3×3 at 1080p and adaptiveThreshold mean 11×11 | 25% per case | Planned |
+| P10.1 | blendLinear U8 C3 with F32 weights | 25% on each host | Passed measurements and tests, [review](https://github.com/zihaomu/cvh/pull/16) |
+| P10.2 | Linux U8 BGR to RGB, BGRA and interleaved YUV | 40% per case | Passed measurements and tests |
+| P10.3 | Linux U8 C3 linear resize at 0.75, continuous and ROI | 30% per case | In progress |
+| P10.4 | F32 bilinear translation with replicate border, C1/C3/C4 | 20% per case on each host | In progress |
+| P10.5 | Linux U8 C1 boxFilter 3×3 at 1080p and adaptiveThreshold mean 11×11 | 25% per case | In progress |
 
 ## Measurement and acceptance
 
@@ -51,3 +51,38 @@ The imgproc suite and OpenCV contract smoke test passed on both machines.
 | --- | --- | --- | --- | --- | --- |
 | m5 | 0.518621, 0.493004, 0.597100 | 0.237267, 0.236512, 0.245279 | 54.3% | 0.220754 | opencv_ui/unknown |
 | x86 | 2.792053, 2.790545, 2.788877 | 0.552229, 0.553675, 0.552879 | 80.2% | 0.856630 | opencv_ui/unknown |
+
+## P10.2 — packed colors and interleaved YUV on EPYC
+
+The first universal-intrinsics shuffle reduced BGR-to-RGB time only 22.0%
+(0.1887 to 0.1470 ms), so it was removed. One AVX2 shuffle handles both
+channel reordering and alpha insertion. It keeps the final overlap byte
+unchanged for in-place RGB and bounds both loads to the row. The YUV
+encoder shares expansion, packing and rounding with the existing decoder.
+
+An initial encoder reached 0.579 ms but failed the GCC x86-64-v3 scalar
+comparison for BGR (55, 111, 27). Fusing the green product gave 80 instead
+of 79. Rounding green first and then accumulating red and blue restored
+byte parity. The EPYC sweep checked all 16,777,216 input triples in both
+channel orders, both with default x86-64 and x86-64-v3 Release flags.
+All four comparisons had zero differing bytes. This checks cvh against
+its own scalar path, independently of the upstream contract suite.
+
+| Variant | Baseline ms | Candidate ms | Reduction | OpenCV ms | Dispatch / observed ISA |
+| --- | --- | --- | --- | --- | --- |
+| BGR2RGB_u8 | 0.188765, 0.188417, 0.188228 | 0.037086, 0.037403, 0.037668 | 80.1% | 0.023963 | avx2/avx2 |
+| BGR2BGRA_u8 | 0.430254, 0.431277, 0.430682 | 0.040669, 0.041117, 0.041212 | 90.5% | 0.028913 | avx2/avx2 |
+| BGR2YUV_u8 | 2.669782, 2.670575, 2.667912 | 0.578677, 0.579775, 0.579139 | 78.3% | 0.125330 | opencv_ui/unknown |
+
+EPYC passed the imgproc and upstream contract tests. The x86-64-v3 tests
+exercise the half-way case, ROI and forced dispatch including in-place RGB.
+Despite the gains, BGR-to-YUV still takes about 4.6 times the OpenCV time.
+
+Review of [PR #17](https://github.com/zihaomu/cvh/pull/17) found that
+recreating the destination could discard the source in a same-object
+3-to-4 channel conversion. A retained Mat header now keeps that allocation
+alive. Tests cover U8 and F32 in-place expansion. Explicit FMA in the U8
+scalar tail of FMA builds also keeps it aligned with vector code when
+implicit contraction is disabled. The full color sweep passed again with
+`-march=x86-64-v3 -ffp-contract=off`. The timed paths above used separate
+matrices and the default x86-64 target, so neither fix changes their math.

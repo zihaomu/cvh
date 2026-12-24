@@ -1497,6 +1497,13 @@ namespace cvh {
 
 inline void cvtColor(const Mat& src, Mat& dst, int code)
 {
+    if (&src == &dst)
+    {
+        // Keep the old allocation alive if changing the channel count recreates dst.
+        const Mat input = src;
+        detail::cvtColor_fast_impl(input, dst, code);
+        return;
+    }
     detail::cvtColor_fast_impl(src, dst, code);
 }
 
