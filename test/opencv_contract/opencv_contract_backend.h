@@ -58,6 +58,7 @@ enum class ImgprocIntensityOpId
     BilateralU8,
     StackBlurU8,
     AdaptiveMeanU8,
+    AdaptiveMean11U8,
     AdaptiveGaussianU8,
     ThresholdMaskU8,
     EqualizeHistU8,

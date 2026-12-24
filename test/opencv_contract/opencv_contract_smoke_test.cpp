@@ -2061,13 +2061,14 @@ TEST(OpenCVContractSmoke_TEST, imgproc_phase1_intensity_ops_match_upstream)
                 stackBlur(src, actual, Size(5, 3));
                 break;
             case ImgprocIntensityOpId::AdaptiveMeanU8:
+            case ImgprocIntensityOpId::AdaptiveMean11U8:
                 adaptiveThreshold(
                     src,
                     actual,
                     200.0,
                     ADAPTIVE_THRESH_MEAN_C,
                     THRESH_BINARY,
-                    5,
+                    op == ImgprocIntensityOpId::AdaptiveMean11U8 ? 11 : 5,
                     2.25);
                 break;
             case ImgprocIntensityOpId::AdaptiveGaussianU8:
@@ -2132,6 +2133,7 @@ TEST(OpenCVContractSmoke_TEST, imgproc_phase1_intensity_ops_match_upstream)
           ImgprocIntensityOpId::BilateralU8,
           ImgprocIntensityOpId::StackBlurU8,
           ImgprocIntensityOpId::AdaptiveMeanU8,
+          ImgprocIntensityOpId::AdaptiveMean11U8,
           ImgprocIntensityOpId::AdaptiveGaussianU8,
           ImgprocIntensityOpId::ThresholdMaskU8,
           ImgprocIntensityOpId::EqualizeHistU8,

@@ -1298,13 +1298,14 @@ bool validate_imgproc_intensity_u8(ImgprocIntensityOpId op,
             tolerance = 2;
             break;
         case ImgprocIntensityOpId::AdaptiveMeanU8:
+        case ImgprocIntensityOpId::AdaptiveMean11U8:
             cv::adaptiveThreshold(
                 src,
                 expected,
                 200.0,
                 cv::ADAPTIVE_THRESH_MEAN_C,
                 cv::THRESH_BINARY,
-                5,
+                op == ImgprocIntensityOpId::AdaptiveMean11U8 ? 11 : 5,
                 2.25);
             tolerance = 1;
             break;

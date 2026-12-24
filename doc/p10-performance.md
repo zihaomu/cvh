@@ -7,11 +7,11 @@ snapshot. Keep machine paths and SSH credentials out of the source tree.
 
 | Batch | Target cases in the full comparison | Required reduction in cvh latency | State |
 | --- | --- | --- | --- |
-| P10.1 | blendLinear U8 C3 with F32 weights | 25% on each host | Passed measurements and tests, [review](https://github.com/zihaomu/cvh/pull/16) |
-| P10.2 | Linux U8 BGR to RGB, BGRA and interleaved YUV | 40% per case | Passed measurements and tests |
-| P10.3 | Linux U8 C3 linear resize at 0.75, continuous and ROI | 30% per case | Passed measurements and tests |
-| P10.4 | F32 bilinear translation with replicate border, C1/C3/C4 | 20% per case on each host | Passed measurements and tests |
-| P10.5 | Linux U8 C1 boxFilter 3×3 at 1080p and adaptiveThreshold mean 11×11 | 25% per case | In progress |
+| [P10.1](https://github.com/zihaomu/cvh/pull/16) | blendLinear U8 C3 with F32 weights | 25% on each host | Passed measurements and tests |
+| [P10.2](https://github.com/zihaomu/cvh/pull/17) | Linux U8 BGR to RGB, BGRA and interleaved YUV | 40% per case | Passed measurements and tests |
+| [P10.3](https://github.com/zihaomu/cvh/pull/18) | Linux U8 C3 linear resize at 0.75, continuous and ROI | 30% per case | Passed measurements and tests |
+| [P10.4](https://github.com/zihaomu/cvh/pull/19) | F32 bilinear translation with replicate border, C1/C3/C4 | 20% per case on each host | Passed measurements and tests |
+| [P10.5](https://github.com/zihaomu/cvh/pull/20) | Linux U8 C1 boxFilter 3×3 at 1080p and adaptiveThreshold mean 11×11 | 25% per case | Passed measurements and tests |
 
 ## Measurement and acceptance
 
@@ -145,3 +145,41 @@ the identical binary after local builds finished.
 | x86 C1 | 1.866166, 1.865996, 1.915129 | 0.302054, 0.302412, 0.303208 | 83.8% | 0.933514 | scalar/unknown |
 | x86 C3 | 2.495808, 2.499164, 2.518396 | 0.884825, 0.885373, 0.886938 | 64.6% | 1.268246 | scalar/unknown |
 | x86 C4 | 2.776452, 2.775056, 2.785113 | 1.167639, 1.166383, 1.168365 | 58.0% | 1.743894 | scalar/unknown |
+
+## P10.5 — shared box means on EPYC
+
+Normalized U8 C1 filters with centered replicate borders and odd widths
+3 through 11 use one padded row of rolling vertical sums. Both boxFilter
+and the mean branch of adaptiveThreshold use this code. The remaining
+border, anchor, depth and kernel cases retain their previous paths. The
+integer normalization was checked against exact division for every
+possible pixel sum at all five widths.
+
+The initial version reduced latency by 61.8% and 88.1%. Review identified
+potential overflow at extreme sizes. The final version uses 64-bit row
+indices and relative offsets in the tail. Tests compare padded rows, tiny
+heights, forced scalar and UI modes, in-place thresholding and both binary
+polarities. The upstream smoke suite now compares the 11×11 adaptive mean
+case alongside 5×5.
+
+| Variant | Baseline ms | Candidate ms | Reduction | OpenCV ms | Dispatch / observed ISA |
+| --- | --- | --- | --- | --- | --- |
+| 3x3_replicate | 1.050310, 1.053616, 1.053227 | 0.401111, 0.400810, 0.400972 | 61.9% | 0.266665 | opencv_ui/unknown |
+| mean11_u8c1 | 1.358953, 1.378655, 1.358586 | 0.162669, 0.161689, 0.163597 | 88.0% | 0.319449 | opencv_ui/unknown |
+
+## Integrated check
+
+All 15 host/case combinations cleared their target in **each of three
+pairs**. A check with the final headers also cleared all 11 EPYC cases
+and all four M5 cases. Review the [paired CSV](../benchmark/opencv_compare/results/2026-12-24-p10/paired.csv)
+and [build metadata](../benchmark/opencv_compare/results/2026-12-24-p10/paired.meta.json)
+for the accepted series. The CSV retains the selected benchmark fields and
+adds batch, host, pair and role. Group by host, operation, variant and shape
+before comparing B to A. The recorded ratios use latency, whereas the
+runner's speedup column divides OpenCV time by cvh time.
+
+Both hosts passed the 235-test imgproc suite and OpenCV contract smoke.
+M5 also passed with optimization disabled and with ASan/UBSan (imgproc).
+EPYC passed 32 focused tests with x86-64-v3, ASan and UBSan. The linked
+pull requests track the independent reviews and CI. This targeted study
+leaves the published full-suite M5/Xeon comparison unchanged.

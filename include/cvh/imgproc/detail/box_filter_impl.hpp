@@ -21,6 +21,78 @@ inline void set_last_boxfilter_dispatch_path(const char* path)
     g_last_boxfilter_dispatch_path = path ? path : "fallback";
 }
 
+#if CVH_DETAIL_HAVE_OPENCV_UI && CV_SSE2
+// Shared by boxFilter and the isolated local mean in adaptiveThreshold.
+// A single padded row holds vertical sums, including replicated edge pixels.
+inline void box_mean_u8c1(const Mat& src, Mat& dst, int width)
+{
+    const int cols = src.size[1], radius = width / 2, area = width * width;
+    const auto row = [&](std::int64_t y) {
+        return src.data + static_cast<size_t>(std::clamp<std::int64_t>(y, 0, src.size[0] - 1)) * src.step(0);
+    };
+    std::vector<std::uint16_t> storage(static_cast<size_t>(cols) + 2 * radius);
+    auto* sums = storage.data() + radius;
+    for (int k = -radius; k <= radius; ++k)
+    {
+        const uchar* input = row(k);
+        for (int x = 0; x < cols; ++x)
+            sums[x] += input[x];
+    }
+
+    // ceil(2^(16+shift) / area) rounds up by less than one unit.
+    // For odd widths through 11 the biased sum is <= 30915 < 2^(16+shift)/area,
+    // so the approximation cannot cross the next integer quotient.
+    int shift = 0;
+    while ((2 << shift) <= area)
+        ++shift;
+    const int scale = 1 << (16 + shift);
+    const auto reciprocal = cv::v_setall_u16(static_cast<std::uint16_t>((scale + area - 1) / area));
+    const auto bias = cv::v_setall_u16(static_cast<std::uint16_t>(area / 2));
+    for (std::int64_t y = 0; y < src.size[0]; ++y)
+    {
+        if (y != 0)
+        {
+            const uchar* remove = row(y - radius - 1);
+            const uchar* add = row(y + radius);
+            int x = 0;
+            for (; x <= cols - 8; x += 8)
+            {
+                const auto kept = cv::v_sub_wrap(cv::v_load(sums + x), cv::v_load_expand(remove + x));
+                cv::v_store(sums + x, cv::v_add_wrap(kept, cv::v_load_expand(add + x)));
+            }
+            for (; x < cols; ++x)
+                sums[x] = static_cast<std::uint16_t>(sums[x] + add[x] - remove[x]);
+        }
+        std::fill_n(storage.data(), radius, sums[0]);
+        std::fill_n(sums + cols, radius, sums[cols - 1]);
+        uchar* output = dst.data + static_cast<size_t>(y) * dst.step(0);
+        int x = 0;
+        for (; x <= cols - 16; x += 16)
+        {
+            auto lo = bias, hi = bias;
+            for (int k = -radius; k <= radius; ++k)
+            {
+                lo = cv::v_add_wrap(lo, cv::v_load(sums + x + k));
+                hi = cv::v_add_wrap(hi, cv::v_load(sums + x + k + 8));
+            }
+            cv::v_store(output + x, cv::v_pack(
+                cv::v_shr(cv::v_mul_hi(lo, reciprocal), shift),
+                cv::v_shr(cv::v_mul_hi(hi, reciprocal), shift)));
+        }
+        for (; x < cols; ++x)
+        {
+            const auto* center = sums + x;
+            int sum = area / 2;
+            for (int k = -radius; k <= radius; ++k)
+                sum += center[k];
+            output[x] = static_cast<uchar>(sum / area);
+        }
+    }
+    cpu::set_last_dispatch_tag(cpu::DispatchTag::OpenCVUI);
+    cpu::set_last_kernel_route("box_mean:vertical=rolling_u16;horizontal=opencv_ui;tail=scalar");
+}
+#endif
+
 inline bool try_box3x3_u8(const Mat& src,
                           Mat& dst,
                           int border_type)
@@ -532,6 +604,16 @@ inline bool try_boxfilter_fastpath_u8(const Mat& src,
     const int ky = ksize.height;
     const int kernel_area = kx * ky;
     const float inv_kernel_area = kernel_area > 0 ? (1.0f / static_cast<float>(kernel_area)) : 0.0f;
+
+#if CVH_DETAIL_HAVE_OPENCV_UI && CV_SSE2
+    if (channels == 1 && cols >= 16 && normalize && border_type == BORDER_REPLICATE &&
+        kx == ky && kx >= 3 && kx <= 11 && (kx & 1) &&
+        anchor_x == kx / 2 && anchor_y == ky / 2 && cpu::opencv_ui_allowed())
+    {
+        box_mean_u8c1(*src_ref, dst, kx);
+        return true;
+    }
+#endif
 
     if (normalize && kx == 3 && ky == 3 &&
         anchor_x == 1 && anchor_y == 1 &&
@@ -1093,6 +1175,7 @@ inline void boxFilter_fast_impl(const Mat& src,
 {
     using namespace box_filter_fastpath;
     cpu::set_last_dispatch_tag(cpu::DispatchTag::Scalar);
+    cpu::set_last_kernel_route("unknown");
     set_last_boxfilter_dispatch_path("fallback");
 
     if (try_boxfilter_fastpath_u8(src, dst, ddepth, ksize, anchor, normalize, borderType))
