@@ -6,6 +6,8 @@ binary dependency of the normal cvh package.
 
 ## Current Documents
 
+- [P10 operator performance](p10-performance.md) tracks the five batches, measurement method and acceptance results.
+
 - [cvh vs OpenCV](../README.md#performance-vs-opencv) summarizes operator timings on Apple M5 and Linux x86-64.
   The [comparison archive](../benchmark/opencv_compare/results/README.md#current-snapshot) contains the complete results and reproduction steps.
 - [P9 on-device inference](p9-model-input.md) checks image and NV12/NV21 inputs through cvh and ONNX Runtime.
