@@ -6,6 +6,7 @@
 #include <array>
 #include <cstdint>
 #include <limits>
+#include <functional>
 
 namespace cvh
 {
@@ -19,6 +20,22 @@ inline thread_local const char* g_last_boxfilter_dispatch_path = "fallback";
 inline void set_last_boxfilter_dispatch_path(const char* path)
 {
     g_last_boxfilter_dispatch_path = path ? path : "fallback";
+}
+
+// Rolling sums and threshold writeback can read a source row after output
+// has already been written. External Mat views need a byte range check too.
+inline bool overlaps_input(const Mat& src, const Mat& dst)
+{
+    if (src.data == dst.data || array_detail::shares_storage(src, dst))
+        return true;
+    if ((src.u && dst.u) || dst.empty() || dst.dims != 2)
+        return false;
+    const auto end = [](const Mat& m) {
+        return m.data + static_cast<size_t>(m.size[0] - 1) * m.step(0) +
+               static_cast<size_t>(m.size[1]) * m.elemSize();
+    };
+    const std::less<const uchar*> before;
+    return before(src.data, end(dst)) && before(dst.data, end(src));
 }
 
 #if CVH_DETAIL_HAVE_OPENCV_UI && CV_SSE2
@@ -584,7 +601,7 @@ inline bool try_boxfilter_fastpath_u8(const Mat& src,
 
     Mat src_local;
     const Mat* src_ref = &src;
-    if (src.data == dst.data)
+    if (overlaps_input(src, dst))
     {
         src_local = src.clone();
         src_ref = &src_local;

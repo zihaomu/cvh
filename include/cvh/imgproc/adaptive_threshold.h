@@ -42,7 +42,7 @@ inline void adaptiveThreshold(const Mat& src,
         CV_Error(Error::StsBadFlag, "adaptiveThreshold unsupported threshold type");
     }
 
-    const Mat source = src.data == dst.data ? src.clone() : src;
+    const Mat source = detail::box_filter_fastpath::overlaps_input(src, dst) ? src.clone() : src;
     dst.create(source.shape(), source.type());
     if (maxValue < 0.0)
     {

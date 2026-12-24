@@ -162,10 +162,24 @@ heights, forced scalar and UI modes, in-place thresholding and both binary
 polarities. The upstream smoke suite now compares the 11×11 adaptive mean
 case alongside 5×5.
 
+A second review caught shifted ROIs that shared a parent allocation.
+With 3×17 input rows filled with 0, 100 and 200, a one-column output
+shift let the rolling update subtract an overwritten row. The middle
+row should stay at 100. Both this case and shifted mean thresholding
+failed before the fix. Both operators now retain a copy for shared
+storage or overlapping external byte ranges. Separate buffers avoid
+that copy. The regression tests include externally backed ROIs.
+
+The pre-fix measurements (61.9% and 88.0%) remain in the original archive
+at `93c318e`. The table uses the [post-fix pairs](../benchmark/opencv_compare/results/2026-12-24-p10/overlap.csv)
+and [metadata](../benchmark/opencv_compare/results/2026-12-24-p10/overlap.meta.json).
+The timing inputs use disjoint storage. Do not attribute variation between
+the two series to improved overlap handling.
+
 | Variant | Baseline ms | Candidate ms | Reduction | OpenCV ms | Dispatch / observed ISA |
 | --- | --- | --- | --- | --- | --- |
-| 3x3_replicate | 1.050310, 1.053616, 1.053227 | 0.401111, 0.400810, 0.400972 | 61.9% | 0.266665 | opencv_ui/unknown |
-| mean11_u8c1 | 1.358953, 1.378655, 1.358586 | 0.162669, 0.161689, 0.163597 | 88.0% | 0.319449 | opencv_ui/unknown |
+| 3x3_replicate | 1.052057, 1.052622, 1.050307 | 0.399966, 0.399112, 0.412521 | 62.0% | 0.265312 | opencv_ui/unknown |
+| mean11_u8c1 | 1.359754, 1.358416, 1.357801 | 0.129582, 0.129763, 0.129706 | 90.4% | 0.317997 | opencv_ui/unknown |
 
 ## Integrated check
 
@@ -173,7 +187,8 @@ All 15 host/case combinations cleared their target in **each of three
 pairs**. A check with the final headers also cleared all 11 EPYC cases
 and all four M5 cases. Review the [paired CSV](../benchmark/opencv_compare/results/2026-12-24-p10/paired.csv)
 and [build metadata](../benchmark/opencv_compare/results/2026-12-24-p10/paired.meta.json)
-for the accepted series. The CSV retains the selected benchmark fields and
+for the original five batches at `93c318e`. Use the P10.5 retest above
+for the two revised operators. The CSV retains the selected benchmark fields and
 adds batch, host, pair and role. Group by host, operation, variant and shape
 before comparing B to A. The recorded ratios use latency, whereas the
 runner's speedup column divides OpenCV time by cvh time.

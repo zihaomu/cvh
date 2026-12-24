@@ -125,4 +125,27 @@ TEST(BoxFilterTest, replicated_u8_means_preserve_exact_rounding_on_padded_rows)
                 }
             }
         }
+
+    // The rolling update still needs the original first row after producing
+    // output. A one-column shift shares storage without sharing data pointers.
+    for (auto mode : {cpu::DispatchMode::ScalarOnly, cpu::DispatchMode::Auto,
+                      cpu::DispatchMode::OpenCVUIOnly})
+    {
+        cpu::set_dispatch_mode(mode);
+        for (bool external : {false, true})
+        {
+            std::vector<uchar> bytes(3 * 17);
+            Mat parent = external ? Mat({3, 17}, CV_8UC1, bytes.data()) : Mat({3, 17}, CV_8UC1);
+            for (int y = 0; y < 3; ++y)
+                for (int x = 0; x < 17; ++x)
+                    parent.at<uchar>(y, x) = static_cast<uchar>(100 * y);
+            Mat src = parent(Range::all(), Range(0, 16));
+            Mat dst = parent(Range::all(), Range(1, 17));
+            boxFilter(src, dst, -1, Size(5, 5), Point(-1, -1), true,
+                      BORDER_REPLICATE | BORDER_ISOLATED);
+            for (int y = 0; y < 3; ++y)
+                for (int x = 0; x < 16; ++x)
+                    EXPECT_EQ(dst.at<uchar>(y, x), 60 + y * 40);
+        }
+    }
 }

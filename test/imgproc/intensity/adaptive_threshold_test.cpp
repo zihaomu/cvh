@@ -88,5 +88,12 @@ TEST(AdaptiveThresholdTest, mean_threshold_matches_scalar_with_odd_width_and_in_
         adaptiveThreshold(actual, actual, 213, ADAPTIVE_THRESH_MEAN_C, mode, 11, -1.75);
         for (int y = 0; y < 19; ++y)
             EXPECT_EQ(std::memcmp(actual.data + y * actual.step(0), ref.data + y * ref.step(0), 67), 0);
+
+        Mat shifted = parent.clone();
+        Mat left = shifted(Range(1, 20), Range(1, 68));
+        Mat right = shifted(Range(1, 20), Range(2, 69));
+        adaptiveThreshold(left, right, 213, ADAPTIVE_THRESH_MEAN_C, mode, 11, -1.75);
+        for (int y = 0; y < 19; ++y)
+            EXPECT_EQ(std::memcmp(right.data + y * right.step(0), ref.data + y * ref.step(0), 67), 0);
     }
 }

@@ -64,7 +64,9 @@ operations. These totals include every valid case. Ratios above 1 favor cvh.
 against cvh `0802c8c` on Apple M5 and AMD EPYC 9334. The
 [paired measurements](2026-12-24-p10/paired.csv) and
 [metadata](2026-12-24-p10/paired.meta.json) cover the 15 targeted host/case
-combinations. These are latency reductions relative to cvh. The current
+combinations. The [P10.5 retest](2026-12-24-p10/overlap.csv) and
+[metadata](2026-12-24-p10/overlap.meta.json) supersede the two filter
+rows after the overlapping-ROI fix. These are latency reductions relative to cvh. The current
 full-suite snapshot above uses a different Linux host.
 
 ## Historical Snapshots
