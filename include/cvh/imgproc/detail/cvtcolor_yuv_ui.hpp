@@ -3,6 +3,9 @@
 
 #include "../../core/simd/opencv_ui.h"
 #include "../../core/detail/dispatch_control.h"
+#if defined(__FMA__)
+#include <immintrin.h>
+#endif
 
 namespace cvh {
 namespace detail {
@@ -77,20 +80,48 @@ inline Bytes pack(const Ints& a, const Ints& b, const Ints& c, const Ints& d)
     return cv::v_pack(cv::v_pack_u(a, b), cv::v_pack_u(c, d));
 }
 
-template<bool Limited>
-inline void store(uchar* dst, const Bytes& y, const Bytes& u, const Bytes& v, bool rgb)
+template<class Convert>
+inline void transform(uchar* dst, const Bytes& y, const Bytes& u, const Bytes& v, bool rgb, Convert convert)
 {
     const auto yl = cv::v_expand_low(y), yh = cv::v_expand_high(y);
     const auto ul = cv::v_expand_low(u), uh = cv::v_expand_high(u);
     const auto vl = cv::v_expand_low(v), vh = cv::v_expand_high(v);
-    const auto a = convert<Limited>(cv::v_expand_low(yl), cv::v_expand_low(ul), cv::v_expand_low(vl));
-    const auto b = convert<Limited>(cv::v_expand_high(yl), cv::v_expand_high(ul), cv::v_expand_high(vl));
-    const auto c = convert<Limited>(cv::v_expand_low(yh), cv::v_expand_low(uh), cv::v_expand_low(vh));
-    const auto d = convert<Limited>(cv::v_expand_high(yh), cv::v_expand_high(uh), cv::v_expand_high(vh));
+    const auto a = convert(cv::v_expand_low(yl), cv::v_expand_low(ul), cv::v_expand_low(vl));
+    const auto b = convert(cv::v_expand_high(yl), cv::v_expand_high(ul), cv::v_expand_high(vl));
+    const auto c = convert(cv::v_expand_low(yh), cv::v_expand_low(uh), cv::v_expand_low(vh));
+    const auto d = convert(cv::v_expand_high(yh), cv::v_expand_high(uh), cv::v_expand_high(vh));
     const auto blue = pack(a.b, b.b, c.b, d.b);
     const auto green = pack(a.g, b.g, c.g, d.g);
     const auto red = pack(a.r, b.r, c.r, d.r);
     cv::v_store_interleave(dst, rgb ? red : blue, green, rgb ? blue : red);
+}
+
+template<bool Limited>
+inline void store(uchar* dst, const Bytes& y, const Bytes& u, const Bytes& v, bool rgb)
+{
+    transform(dst, y, u, v, rgb, convert<Limited>);
+}
+
+inline Channels encode(const cv::v_uint32x4& blue, const cv::v_uint32x4& green,
+                       const cv::v_uint32x4& red)
+{
+    const auto b = cv::v_cvt_f32(cv::v_reinterpret_as_s32(blue));
+    const auto g = cv::v_cvt_f32(cv::v_reinterpret_as_s32(green));
+    const auto r = cv::v_cvt_f32(cv::v_reinterpret_as_s32(red));
+    // Round green first, just as in the scalar expression. Contracting green
+    // instead of red changes half-way cases such as BGR (55, 111, 27).
+    const auto madd = [](cv::v_float32x4 x, float scale, cv::v_float32x4 add) {
+#if defined(__FMA__)
+        return cv::v_float32x4(_mm_fmadd_ps(x.val, _mm_set1_ps(scale), add.val));
+#else
+        return cv::v_add(cv::v_mul(x, cv::v_setall_f32(scale)), add);
+#endif
+    };
+    const auto rg = madd(r, 0.299f, cv::v_mul(g, cv::v_setall_f32(0.587f)));
+    const auto y = madd(b, 0.114f, rg);
+    const auto u = madd(cv::v_sub(b, y), 0.492f, cv::v_setall_f32(128.f));
+    const auto v = madd(cv::v_sub(r, y), 0.877f, cv::v_setall_f32(128.f));
+    return {round_to_byte_range(y), round_to_byte_range(u), round_to_byte_range(v)};
 }
 
 // Eight chroma samples cover sixteen luma samples. No read past the plane.

@@ -90,11 +90,28 @@ TEST(CvtColorDispatchInternalTest,
                 std::string(cpu::last_kernel_route()).find("cvtcolor_packed"),
                 std::string::npos);
         }
+        else if (cpu::avx2_fma_runtime_available() &&
+                 (code == COLOR_BGR2RGB || code == COLOR_BGR2BGRA || code == COLOR_BGR2RGBA))
+        {
+            EXPECT_EQ(cpu::last_dispatch_tag(), cpu::DispatchTag::AVX2);
+        }
         else
         {
             EXPECT_EQ(cpu::last_dispatch_tag(), cpu::DispatchTag::Scalar);
         }
         expect_u8_mat_equal(scalar, accelerated);
+        if (code == COLOR_BGR2RGB || code == COLOR_BGR2BGRA || code == COLOR_BGR2RGBA)
+        {
+            cpu::set_dispatch_mode(cpu::DispatchMode::Avx2Only);
+            Mat forced = source.clone();
+            if (code == COLOR_BGR2RGB)
+                cvtColor(forced, forced, code);
+            else
+                cvtColor(source, forced, code);
+            EXPECT_EQ(cpu::last_dispatch_tag(), cpu::avx2_fma_runtime_available()
+                          ? cpu::DispatchTag::AVX2 : cpu::DispatchTag::Scalar);
+            expect_u8_mat_equal(scalar, forced);
+        }
     }
 }
 
@@ -280,7 +297,8 @@ TEST(CvtColorDispatchInternalTest,
         cpu::last_dispatch_tag(),
         cpu::neon_runtime_available()
             ? cpu::DispatchTag::NEON
-            : cpu::DispatchTag::Scalar);
+            : (detail::yuv_ui::enabled(257)
+                  ? cpu::DispatchTag::OpenCVUI : cpu::DispatchTag::Scalar));
     {
         SCOPED_TRACE("BGR2YUV");
         expect_u8_mat_equal(scalar_yuv, neon_yuv);
@@ -306,13 +324,15 @@ TEST(CvtColorDispatchInternalTest, yuv_decode_ui_plane_offsets_channel_order_and
     const cvh::test::DispatchModeGuard guard;
     for (const int width : {14, 16, 34, 66})
     {
-        for (const int code : {COLOR_YUV2BGR_NV12, COLOR_YUV2RGB_NV12,
+        for (const int code : {COLOR_BGR2YUV, COLOR_RGB2YUV,
+                               COLOR_YUV2BGR_NV12, COLOR_YUV2RGB_NV12,
                                COLOR_YUV2BGR_NV21, COLOR_YUV2RGB_NV21,
                                COLOR_YUV2BGR_I420, COLOR_YUV2RGB_I420,
                                COLOR_YUV2BGR_YV12, COLOR_YUV2RGB_YV12,
                                COLOR_YUV2BGR, COLOR_YUV2RGB})
         {
-            const bool packed = code == COLOR_YUV2BGR || code == COLOR_YUV2RGB;
+            const bool packed = code == COLOR_YUV2BGR || code == COLOR_YUV2RGB ||
+                                code == COLOR_BGR2YUV || code == COLOR_RGB2YUV;
             Mat parent({packed ? 18 : 27, width + 7}, packed ? CV_8UC3 : CV_8UC1);
             fill_color_pattern(parent);
             Mat src = parent(Range::all(), Range(1, width + 1));

@@ -2,7 +2,7 @@
 #define CVH_IMGPROC_DETAIL_CVTCOLOR_RGB_GRAY_HPP
 
 #include "fastpath_common.hpp"
-
+#include "../../core/detail/cpu_features.hpp"
 #include "cvtcolor_yuv_ui.hpp"
 
 namespace cvh
@@ -195,89 +195,74 @@ inline void cvtcolor_4ch_to_gray_f32(const uchar* src_data,
     });
 }
 
-template <typename T>
-inline void cvtcolor_swap_rb_3ch(const uchar* src_data,
-                          std::size_t src_step,
-                          uchar* dst_data,
-                          std::size_t dst_step,
-                          int rows,
-                          int cols)
+#if CVH_DETAIL_HAVE_AVX2_KERNEL
+template<int Outputs>
+CVH_DETAIL_TARGET_AVX2 inline int reorder_u8(const uchar* src, uchar* dst, int cols, bool swap_rb)
 {
-    const bool do_parallel = should_parallelize_cvtcolor(rows, cols, 3);
-    parallel_for_index_if(do_parallel, rows, [&](int y) {
-        const T* src_row = reinterpret_cast<const T*>(src_data + static_cast<std::size_t>(y) * src_step);
-        T* dst_row = reinterpret_cast<T*>(dst_data + static_cast<std::size_t>(y) * dst_step);
-
-        int x = 0;
-        for (; x + 3 < cols; x += 4)
-        {
-            const int sx0 = x * 3;
-            const int sx1 = sx0 + 3;
-            const int sx2 = sx1 + 3;
-            const int sx3 = sx2 + 3;
-
-            dst_row[sx0 + 0] = src_row[sx0 + 2];
-            dst_row[sx0 + 1] = src_row[sx0 + 1];
-            dst_row[sx0 + 2] = src_row[sx0 + 0];
-
-            dst_row[sx1 + 0] = src_row[sx1 + 2];
-            dst_row[sx1 + 1] = src_row[sx1 + 1];
-            dst_row[sx1 + 2] = src_row[sx1 + 0];
-
-            dst_row[sx2 + 0] = src_row[sx2 + 2];
-            dst_row[sx2 + 1] = src_row[sx2 + 1];
-            dst_row[sx2 + 2] = src_row[sx2 + 0];
-
-            dst_row[sx3 + 0] = src_row[sx3 + 2];
-            dst_row[sx3 + 1] = src_row[sx3 + 1];
-            dst_row[sx3 + 2] = src_row[sx3 + 0];
-        }
-        for (; x < cols; ++x)
-        {
-            const int sx = x * 3;
-            dst_row[sx + 0] = src_row[sx + 2];
-            dst_row[sx + 1] = src_row[sx + 1];
-            dst_row[sx + 2] = src_row[sx + 0];
-        }
-    });
+    // Each lane shuffles either five RGB pixels or four RGBA pixels.
+    // Preserve byte 15 in RGB so the next group can also be read in place.
+    constexpr int pixels = Outputs == 3 ? 5 : 4;
+    const auto order = Outputs == 3
+        ? _mm_setr_epi8(2,1,0, 5,4,3, 8,7,6, 11,10,9, 14,13,12, 15)
+        : swap_rb ? _mm_setr_epi8(2,1,0,-1, 5,4,3,-1, 8,7,6,-1, 11,10,9,-1)
+                  : _mm_setr_epi8(0,1,2,-1, 3,4,5,-1, 6,7,8,-1, 9,10,11,-1);
+    const auto mask = _mm256_broadcastsi128_si256(order);
+    int x = 0;
+    // The second 16-byte load also stays within the logical source row.
+    for (; x <= cols - pixels - 6; x += 2 * pixels, src += 6 * pixels, dst += 2 * pixels * Outputs)
+    {
+        const auto data = _mm256_loadu2_m128i(
+            reinterpret_cast<const __m128i*>(src + 3 * pixels),
+            reinterpret_cast<const __m128i*>(src));
+        auto shuffled = _mm256_shuffle_epi8(data, mask);
+        if constexpr (Outputs == 4)
+            shuffled = _mm256_or_si256(shuffled, _mm256_set1_epi32(static_cast<int>(0xff000000u)));
+        _mm_storeu_si128(reinterpret_cast<__m128i*>(dst), _mm256_castsi256_si128(shuffled));
+        _mm_storeu_si128(reinterpret_cast<__m128i*>(dst + pixels * Outputs),
+                         _mm256_extracti128_si256(shuffled, 1));
+    }
+    return x;
 }
+#endif
 
-template <typename T>
-inline void cvtcolor_3ch_to_4ch_alpha(const uchar* src_data,
-                               std::size_t src_step,
-                               uchar* dst_data,
-                               std::size_t dst_step,
-                               int rows,
-                               int cols,
-                               T alpha,
-                               bool swap_rb)
+template<typename T, int Outputs>
+inline void reorder_three(const Mat& src, Mat& dst, bool swap_rb, T alpha)
 {
-    const bool do_parallel = should_parallelize_cvtcolor(rows, cols, 3);
-    parallel_for_index_if(do_parallel, rows, [&](int y) {
-        const T* src_row = reinterpret_cast<const T*>(src_data + static_cast<std::size_t>(y) * src_step);
-        T* dst_row = reinterpret_cast<T*>(dst_data + static_cast<std::size_t>(y) * dst_step);
-
+    const int rows = src.size[0], cols = src.size[1];
+#if CVH_DETAIL_HAVE_AVX2_KERNEL
+    const auto mode = cpu::dispatch_mode();
+    const bool use_avx2 = std::is_same_v<T, uchar> && cols >= 32 &&
+        (mode == cpu::DispatchMode::Auto || mode == cpu::DispatchMode::Avx2Only) &&
+        cpu::avx2_fma_runtime_available();
+    if (use_avx2)
+    {
+        cpu::set_last_dispatch_tag(cpu::DispatchTag::AVX2);
+        cpu::set_last_kernel_route("cvtcolor_packed:reorder=avx2;tail=scalar");
+    }
+#endif
+    parallel_for_index_if(should_parallelize_cvtcolor(rows, cols, 3), rows, [&](int y) {
+        const T* in = reinterpret_cast<const T*>(src.data + y * src.step(0));
+        T* out = reinterpret_cast<T*>(dst.data + y * dst.step(0));
         int x = 0;
-        for (; x + 3 < cols; x += 4)
+#if CVH_DETAIL_HAVE_AVX2_KERNEL
+        if constexpr (std::is_same_v<T, uchar>)
         {
-            for (int i = 0; i < 4; ++i)
+            if (use_avx2)
             {
-                const int sx = (x + i) * 3;
-                const int dx = (x + i) * 4;
-                dst_row[dx + 0] = src_row[sx + (swap_rb ? 2 : 0)];
-                dst_row[dx + 1] = src_row[sx + 1];
-                dst_row[dx + 2] = src_row[sx + (swap_rb ? 0 : 2)];
-                dst_row[dx + 3] = alpha;
+                x = reorder_u8<Outputs>(in, out, cols, swap_rb);
+                in += size_t(x) * 3;
+                out += size_t(x) * Outputs;
             }
         }
-        for (; x < cols; ++x)
+#endif
+        for (; x < cols; ++x, in += 3, out += Outputs)
         {
-            const int sx = x * 3;
-            const int dx = x * 4;
-            dst_row[dx + 0] = src_row[sx + (swap_rb ? 2 : 0)];
-            dst_row[dx + 1] = src_row[sx + 1];
-            dst_row[dx + 2] = src_row[sx + (swap_rb ? 0 : 2)];
-            dst_row[dx + 3] = alpha;
+            const T last = in[swap_rb ? 0 : 2];
+            out[0] = in[swap_rb ? 2 : 0];
+            out[1] = in[1];
+            out[2] = last;
+            if constexpr (Outputs == 4)
+                out[3] = alpha;
         }
     });
 }
@@ -364,6 +349,12 @@ inline void cvtcolor_3ch_to_yuv(const uchar* src_data,
                          int cols,
                          bool rgb_order)
 {
+    const bool use_ui = std::is_same_v<T, uchar> && yuv_ui::enabled(cols);
+    if (use_ui)
+    {
+        cpu::set_last_dispatch_tag(cpu::DispatchTag::OpenCVUI);
+        cpu::set_last_kernel_route("cvtcolor_yuv444:encode=opencv_ui;tail=scalar");
+    }
     const bool do_parallel = should_parallelize_cvtcolor(rows, cols, 3);
     const float delta = std::is_same_v<T, uchar> ? 128.0f : 0.5f;
     parallel_for_index_if(do_parallel, rows, [&](int y) {
@@ -371,32 +362,20 @@ inline void cvtcolor_3ch_to_yuv(const uchar* src_data,
         T* dst_row = reinterpret_cast<T*>(dst_data + static_cast<std::size_t>(y) * dst_step);
 
         int x = 0;
-        for (; x + 3 < cols; x += 4)
+#if CVH_DETAIL_HAVE_OPENCV_UI && CV_SSE2
+        if constexpr (std::is_same_v<T, uchar>)
         {
-            for (int i = 0; i < 4; ++i)
-            {
-                const int sx = (x + i) * 3;
-                const float r = static_cast<float>(src_row[sx + (rgb_order ? 0 : 2)]);
-                const float g = static_cast<float>(src_row[sx + 1]);
-                const float b = static_cast<float>(src_row[sx + (rgb_order ? 2 : 0)]);
-                const float yy = 0.299f * r + 0.587f * g + 0.114f * b;
-                const float uu = 0.492f * (b - yy) + delta;
-                const float vv = 0.877f * (r - yy) + delta;
-
-                if constexpr (std::is_same_v<T, uchar>)
+            if (use_ui)
+                for (; x <= cols - 16; x += 16)
                 {
-                    dst_row[sx + 0] = saturate_cast<uchar>(yy);
-                    dst_row[sx + 1] = saturate_cast<uchar>(uu);
-                    dst_row[sx + 2] = saturate_cast<uchar>(vv);
+                    yuv_ui::Bytes a, g, b;
+                    const auto offset = static_cast<size_t>(x) * 3;
+                    cv::v_load_deinterleave(src_row + offset, a, g, b);
+                    yuv_ui::transform(dst_row + offset, rgb_order ? b : a, g, rgb_order ? a : b,
+                                      false, yuv_ui::encode);
                 }
-                else
-                {
-                    dst_row[sx + 0] = yy;
-                    dst_row[sx + 1] = uu;
-                    dst_row[sx + 2] = vv;
-                }
-            }
         }
+#endif
         for (; x < cols; ++x)
         {
             const int sx = x * 3;
@@ -637,7 +616,7 @@ inline bool try_cvtcolor_fastpath_u8_rgb_gray(const Mat& src, Mat& dst, int code
         }
 
         dst.create(std::vector<int>{rows, cols}, CV_8UC3);
-        cvtcolor_swap_rb_3ch<uchar>(src.data, src_step, dst.data, dst.step(0), rows, cols);
+        reorder_three<uchar, 3>(src, dst, true, 0);
         return true;
     }
 
@@ -689,7 +668,7 @@ inline bool try_cvtcolor_fastpath_u8_rgb_gray(const Mat& src, Mat& dst, int code
         }
 
         dst.create(std::vector<int>{rows, cols}, CV_8UC4);
-        cvtcolor_3ch_to_4ch_alpha<uchar>(src.data, src_step, dst.data, dst.step(0), rows, cols, static_cast<uchar>(255), swap_rb);
+        reorder_three<uchar, 4>(src, dst, swap_rb, static_cast<uchar>(255));
         return true;
     }
 
@@ -779,7 +758,7 @@ inline bool try_cvtcolor_fastpath_f32_rgb_gray(const Mat& src, Mat& dst, int cod
         }
 
         dst.create(std::vector<int>{rows, cols}, CV_32FC3);
-        cvtcolor_swap_rb_3ch<float>(src.data, src_step, dst.data, dst.step(0), rows, cols);
+        reorder_three<float, 3>(src, dst, true, 0);
         return true;
     }
 
@@ -831,7 +810,7 @@ inline bool try_cvtcolor_fastpath_f32_rgb_gray(const Mat& src, Mat& dst, int cod
         }
 
         dst.create(std::vector<int>{rows, cols}, CV_32FC4);
-        cvtcolor_3ch_to_4ch_alpha<float>(src.data, src_step, dst.data, dst.step(0), rows, cols, 1.0f, swap_rb);
+        reorder_three<float, 4>(src, dst, swap_rb, 1.0f);
         return true;
     }
 
