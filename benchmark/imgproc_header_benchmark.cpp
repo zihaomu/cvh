@@ -503,6 +503,7 @@ void append_resize_matrix_rows(const Args& args, const ShapeCase& shape, std::ve
                     ? "INTER_NEAREST"
                     : interpolation == cvh::INTER_NEAREST_EXACT ? "INTER_NEAREST_EXACT" : "INTER_LINEAR";
             cvh::Mat dst;
+            cvh::cpu::reset_last_dispatch_tag();
             const auto result = measure(
                 [&]() { cvh::resize(src, dst, cvh::Size(out_cols, out_rows), 0.0, 0.0, interpolation); },
                 dst,
@@ -517,7 +518,8 @@ void append_resize_matrix_rows(const Args& args, const ShapeCase& shape, std::ve
                 out_cols,
                 logical_bytes(src),
                 result);
-            row.dispatch_path = CV_MAT_DEPTH(type) == CV_8U ? "header_fastpath" : "headers_baseline";
+            row.dispatch_path = cvh::cpu::dispatch_tag_name(cvh::cpu::last_dispatch_tag());
+            row.note = cvh::cpu::last_kernel_route();
             rows.push_back(row);
         }
     }
@@ -861,13 +863,15 @@ void append_roi_rows(const Args& args, const ShapeCase& shape, std::vector<Resul
         cvh::Mat dst;
         const int out_rows = shape.rows * 3 / 4;
         const int out_cols = shape.cols * 3 / 4;
+        cvh::cpu::reset_last_dispatch_tag();
         const auto result = measure(
             [&]() { cvh::resize(u8c3, dst, cvh::Size(out_cols, out_rows), 0.0, 0.0, cvh::INTER_LINEAR); },
             dst,
             args);
         auto row = make_row(args, shape, "RESIZE", "INTER_LINEAR_0.75_U8C3_ROI", CV_8UC3, out_rows, out_cols, logical_bytes(u8c3), result);
         row.layout = "roi";
-        row.dispatch_path = "header_fastpath";
+        row.dispatch_path = cvh::cpu::dispatch_tag_name(cvh::cpu::last_dispatch_tag());
+        row.note = cvh::cpu::last_kernel_route();
         rows.push_back(row);
     }
 

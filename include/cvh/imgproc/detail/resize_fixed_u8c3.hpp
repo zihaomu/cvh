@@ -2,6 +2,8 @@
 #define CVH_IMGPROC_DETAIL_RESIZE_FIXED_U8C3_HPP
 
 #include "fastpath_common.hpp"
+#include "../../core/detail/cpu_features.hpp"
+#include "../../core/detail/dispatch_control.h"
 
 #include <array>
 #include <cstdint>
@@ -258,11 +260,45 @@ inline uchar interpolate_output_byte(
         y_fraction);
 }
 
-inline void resize_linear_scalar_reference(
-    const Mat& src,
-    Mat& dst,
-    int dst_rows,
-    int dst_cols)
+#if CVH_DETAIL_HAVE_AVX2_KERNEL
+// Eight consecutive output bytes, including groups that straddle a pixel.
+// Each pair of bytes selected by the shuffle feeds one Q11 multiply-add.
+struct Q11Window
+{
+    size_t offset;
+    uchar indices[16];
+    short coefficients[16];
+};
+
+CVH_DETAIL_TARGET_AVX2 inline __m128i horizontal_q11(const uchar* row, const Q11Window& w)
+{
+    const auto data = _mm_loadu_si128(reinterpret_cast<const __m128i*>(row + w.offset));
+    const auto mask = _mm_loadu_si128(reinterpret_cast<const __m128i*>(w.indices));
+    const auto pairs = _mm256_cvtepu8_epi16(_mm_shuffle_epi8(data, mask));
+    const auto weights = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(w.coefficients));
+    const auto sum = _mm256_srli_epi32(_mm256_madd_epi16(pairs, weights), 4);
+    return _mm_packus_epi32(_mm256_castsi256_si128(sum), _mm256_extracti128_si256(sum, 1));
+}
+
+CVH_DETAIL_TARGET_AVX2 inline void row_q11(const uchar* top, const uchar* bottom,
+                                           uchar* dst, int weight,
+                                           const std::vector<Q11Window>& windows)
+{
+    const auto upper = _mm_set1_epi16(static_cast<short>(2048 - weight));
+    const auto lower = _mm_set1_epi16(static_cast<short>(weight));
+    for (const auto& w : windows)
+    {
+        const auto a = _mm_mulhi_epu16(horizontal_q11(top, w), upper);
+        const auto b = _mm_mulhi_epu16(horizontal_q11(bottom, w), lower);
+        const auto value = _mm_srli_epi16(_mm_add_epi16(_mm_add_epi16(a, b), _mm_set1_epi16(2)), 2);
+        _mm_storel_epi64(reinterpret_cast<__m128i*>(dst), _mm_packus_epi16(value, value));
+        dst += 8;
+    }
+}
+#endif
+
+inline void resize_linear_fixed(
+    const Mat& src, Mat& dst, int dst_rows, int dst_cols, [[maybe_unused]] bool dispatch)
 {
     CV_Assert(!src.empty() && src.dims == 2 && src.type() == CV_8UC3);
     CV_Assert(dst_rows > 0 && dst_cols > 0);
@@ -287,11 +323,53 @@ inline void resize_linear_scalar_reference(
     };
     const auto horizontal = axis(src_cols, dst_cols);
     const auto vertical = axis(src_rows, dst_rows);
+    int first_scalar = 0;
+#if CVH_DETAIL_HAVE_AVX2_KERNEL
+    std::vector<Q11Window> windows;
+    const auto mode = cpu::dispatch_mode();
+    if (dispatch && dst_cols >= 16 && src_cols >= 6 &&
+        (mode == cpu::DispatchMode::Auto || mode == cpu::DispatchMode::Avx2Only) &&
+        cpu::avx2_fma_runtime_available())
+    {
+        // Three windows end at a whole pixel. Clamp the final load to this ROI.
+        windows.resize(static_cast<size_t>(dst_cols / 8) * 3);
+        for (size_t k = 0; k < windows.size(); ++k)
+        {
+            auto& w = windows[k];
+            const size_t start = 8 * k;
+            w.offset = std::min(3 * size_t(horizontal[start / 3].first) + start % 3,
+                                3 * size_t(src_cols) - 16);
+            for (size_t i = 0; i < 8; ++i)
+            {
+                const auto& tap = horizontal[(start + i) / 3];
+                const size_t channel = (start + i) % 3;
+                const size_t left = 3 * size_t(tap.first) + channel - w.offset;
+                const size_t right = 3 * size_t(tap.second) + channel - w.offset;
+                if (left >= 16 || right >= 16)
+                {
+                    windows.clear();
+                    break;
+                }
+                w.indices[2 * i] = static_cast<uchar>(left);
+                w.indices[2 * i + 1] = static_cast<uchar>(right);
+                w.coefficients[2 * i] = static_cast<short>(2048 - tap.weight);
+                w.coefficients[2 * i + 1] = static_cast<short>(tap.weight);
+            }
+        }
+        if (!windows.empty())
+        {
+            first_scalar = dst_cols / 8 * 8;
+            cpu::set_last_dispatch_tag(cpu::DispatchTag::AVX2);
+            cpu::set_last_kernel_route(
+                "resize_linear_u8c3:map=fixed_q11;layout=flat_c3;interpolate=avx2;store=avx2;tail=fixed_scalar");
+        }
+    }
+#endif
     // A 4-to-3 grid repeats the same three fractions (1/6, 1/2, 5/6).
     // Verify the actual Q11 taps before specializing, since rounding or a
     // cropped width may invalidate the pattern.
     constexpr int weights[] = {341, 1024, 1707};
-    bool periodic = src_cols % 4 == 0 && dst_cols == src_cols / 4 * 3;
+    bool periodic = first_scalar == 0 && src_cols % 4 == 0 && dst_cols == src_cols / 4 * 3;
     for (int x = 0; periodic && x < dst_cols; ++x)
     {
         const Tap& h = horizontal[x];
@@ -316,6 +394,10 @@ inline void resize_linear_scalar_reference(
                 output[3 * x + c] = static_cast<uchar>((a + b + 2) >> 2);
             }
         };
+#if CVH_DETAIL_HAVE_AVX2_KERNEL
+        if (first_scalar != 0)
+            row_q11(top, bottom, output, v.weight, windows);
+#endif
         if (periodic)
         {
             for (int x = 0, sx = 0; x < dst_cols; x += 3, sx += 4)
@@ -326,7 +408,7 @@ inline void resize_linear_scalar_reference(
             }
             return;
         }
-        for (int x = 0; x < dst_cols; ++x)
+        for (int x = first_scalar; x < dst_cols; ++x)
         {
             const Tap& h = horizontal[x];
             pixel(x, h.first, h.second, h.weight);
@@ -365,6 +447,12 @@ inline void resize_linear_scalar_reference(
         }
     });
 #endif
+}
+
+inline void resize_linear_scalar_reference(
+    const Mat& src, Mat& dst, int dst_rows, int dst_cols)
+{
+    resize_linear_fixed(src, dst, dst_rows, dst_cols, false);
 }
 
 }  // namespace resize_fixed_u8c3

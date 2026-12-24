@@ -9,7 +9,7 @@ snapshot. Keep machine paths and SSH credentials out of the source tree.
 | --- | --- | --- | --- |
 | P10.1 | blendLinear U8 C3 with F32 weights | 25% on each host | Passed measurements and tests, [review](https://github.com/zihaomu/cvh/pull/16) |
 | P10.2 | Linux U8 BGR to RGB, BGRA and interleaved YUV | 40% per case | Passed measurements and tests |
-| P10.3 | Linux U8 C3 linear resize at 0.75, continuous and ROI | 30% per case | In progress |
+| P10.3 | Linux U8 C3 linear resize at 0.75, continuous and ROI | 30% per case | Passed measurements and tests |
 | P10.4 | F32 bilinear translation with replicate border, C1/C3/C4 | 20% per case on each host | In progress |
 | P10.5 | Linux U8 C1 boxFilter 3×3 at 1080p and adaptiveThreshold mean 11×11 | 25% per case | In progress |
 
@@ -86,3 +86,21 @@ scalar tail of FMA builds also keeps it aligned with vector code when
 implicit contraction is disabled. The full color sweep passed again with
 `-march=x86-64-v3 -ffp-contract=off`. The timed paths above used separate
 matrices and the default x86-64 target, so neither fix changes their math.
+
+## P10.3 — x86 U8 C3 bilinear resize
+
+Both 640×480 continuous and 641×479 ROI inputs use the existing Q11 maps
+at floor(3/4) output dimensions. The AVX2 path precomputes bounded
+16-byte source windows for eight consecutive output bytes. Pairwise
+products retain the original horizontal truncation and vertical rounding.
+Three windows at a time leave a whole-pixel tail for the scalar loop.
+Other ratios, narrow inputs and unsupported CPUs keep their previous paths.
+
+The EPYC Release imgproc and upstream contract tests passed. Tests compare
+scalar, Auto, UI-only, NEON-only and AVX2-only output for unaligned ROIs,
+narrow rows and tails. The x86-64-v3 focused tests passed as well.
+
+| Variant | Baseline ms | Candidate ms | Reduction | OpenCV ms | Dispatch / observed ISA |
+| --- | --- | --- | --- | --- | --- |
+| linear_0.75_u8c3 | 1.132516, 1.132856, 1.134213 | 0.137875, 0.137879, 0.137754 | 87.8% | 0.267610 | avx2/avx2 |
+| linear_0.75_u8c3_roi | 1.365536, 1.367856, 1.364491 | 0.135719, 0.136511, 0.135762 | 90.1% | 0.265526 | avx2/avx2 |

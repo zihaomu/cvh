@@ -196,6 +196,7 @@ TEST(ResizeFixedPointInternalTest,
         {40, 12, false, true},
         {40, 16, false, true},
         {40, 16, true, true},
+        {40, 27, true, true},
         {479, 641, true, true},
     };
 
@@ -263,12 +264,11 @@ TEST(ResizeFixedPointInternalTest,
             0.0, 0.0, INTER_LINEAR);
         const bool expects_neon =
             test_case.expects_vector_path && cpu::neon_runtime_available();
-        EXPECT_EQ(
-            cpu::last_dispatch_tag(),
-            expects_neon
-                ? cpu::DispatchTag::NEON
-                : cpu::DispatchTag::Scalar);
-        if (expects_neon)
+        const bool expects_avx2 = dst_cols >= 16 && cpu::avx2_fma_runtime_available();
+        EXPECT_EQ(cpu::last_dispatch_tag(),
+                  expects_neon ? cpu::DispatchTag::NEON :
+                  expects_avx2 ? cpu::DispatchTag::AVX2 : cpu::DispatchTag::Scalar);
+        if (expects_neon || expects_avx2)
         {
             EXPECT_NE(
                 std::string(cpu::last_kernel_route()).find("layout=flat_c3"),
@@ -297,6 +297,13 @@ TEST(ResizeFixedPointInternalTest,
                 std::string::npos);
         }
         expect_resize_equal(scalar, neon_only);
+
+        cpu::set_dispatch_mode(cpu::DispatchMode::Avx2Only);
+        Mat avx2_only;
+        resize(source, avx2_only, Size(dst_cols, dst_rows), 0.0, 0.0, INTER_LINEAR);
+        EXPECT_EQ(cpu::last_dispatch_tag(),
+                  expects_avx2 ? cpu::DispatchTag::AVX2 : cpu::DispatchTag::Scalar);
+        expect_resize_equal(scalar, avx2_only);
     }
 
     // Exercise every narrow/block/tail layout produced by exact floor-3/4
@@ -361,9 +368,9 @@ TEST(ResizeDispatchInternalTest,
             0.0, 0.0, INTER_LINEAR);
         EXPECT_EQ(
             cpu::last_dispatch_tag(),
-            cpu::neon_runtime_available()
-                ? cpu::DispatchTag::NEON
-                : cpu::DispatchTag::Scalar);
+            cpu::neon_runtime_available() ? cpu::DispatchTag::NEON :
+            cpu::avx2_fma_runtime_available() && dst_cols == cols * 3 / 4 &&
+                dst_rows == rows * 3 / 4 ? cpu::DispatchTag::AVX2 : cpu::DispatchTag::Scalar);
         expect_resize_equal(scalar, accelerated);
     }
 }

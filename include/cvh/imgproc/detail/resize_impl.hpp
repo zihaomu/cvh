@@ -370,8 +370,8 @@ inline bool try_resize_fastpath_u8(const Mat& src, Mat& dst, Size dsize, double 
         cpu::set_last_kernel_route(
             "resize_linear_u8c3:map=fixed_q11;layout=flat_c3;interpolate=fixed11_scalar;store=scalar;tail=scalar");
 #endif
-        resize_fixed_u8c3::resize_linear_scalar_reference(
-            src, dst, dst_rows, dst_cols);
+        resize_fixed_u8c3::resize_linear_fixed(
+            src, dst, dst_rows, dst_cols, true);
         return true;
     }
 
