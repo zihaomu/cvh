@@ -635,6 +635,13 @@ const char* gaussian_benchmark_path()
         ? "gauss5x5_fixedpoint_avx2" : cvh::detail::last_gaussianblur_dispatch_path();
 }
 
+void record_box_dispatch(ResultRow& row)
+{
+    row.dispatch_path = cvh::cpu::dispatch_tag_name(cvh::cpu::last_dispatch_tag());
+    row.note = std::string("mean=") + cvh::detail::last_boxfilter_dispatch_path() +
+               ";route=" + cvh::cpu::last_kernel_route();
+}
+
 enum class MatrixFilterOp
 {
     Box,
@@ -676,7 +683,6 @@ void append_filter_matrix_case(const Args& args,
                 [&]() { cvh::boxFilter(src, dst, -1, cvh::Size(3, 3), cvh::Point(-1, -1), true, cvh::BORDER_REPLICATE); },
                 dst,
                 args);
-            dispatch_path = cvh::detail::last_boxfilter_dispatch_path();
             break;
         case MatrixFilterOp::Blur:
             op_name = "BLUR";
@@ -684,7 +690,6 @@ void append_filter_matrix_case(const Args& args,
                 [&]() { cvh::blur(src, dst, cvh::Size(3, 3), cvh::Point(-1, -1), cvh::BORDER_REPLICATE); },
                 dst,
                 args);
-            dispatch_path = cvh::detail::last_boxfilter_dispatch_path();
             break;
         case MatrixFilterOp::Gaussian:
             op_name = "GAUSSIANBLUR";
@@ -720,7 +725,10 @@ void append_filter_matrix_case(const Args& args,
         shape.cols,
         logical_bytes(src),
         result);
-    row.dispatch_path = dispatch_path;
+    if (op == MatrixFilterOp::Box || op == MatrixFilterOp::Blur)
+        record_box_dispatch(row);
+    else
+        row.dispatch_path = dispatch_path;
     rows.push_back(row);
 }
 
@@ -906,7 +914,7 @@ void append_roi_rows(const Args& args, const ShapeCase& shape, std::vector<Resul
         args);
     auto box_row = make_row(args, shape, "BOXFILTER", "3x3_U8C3_ROI", CV_8UC3, shape.rows, shape.cols, logical_bytes(u8c3), box_result);
     box_row.layout = "roi";
-    box_row.dispatch_path = cvh::detail::last_boxfilter_dispatch_path();
+    record_box_dispatch(box_row);
     rows.push_back(box_row);
 
     cvh::Mat gaussian_dst;
@@ -1089,7 +1097,7 @@ void append_shape_rows(const Args& args, const ShapeCase& shape, std::vector<Res
             dst,
             args);
         auto row = make_row(args, shape, "BOXFILTER", "3x3_NORMALIZED_U8C1", CV_8UC1, shape.rows, shape.cols, gray_bytes, result);
-        row.dispatch_path = cvh::detail::last_boxfilter_dispatch_path();
+        record_box_dispatch(row);
         rows.push_back(row);
     }
 
@@ -1100,7 +1108,7 @@ void append_shape_rows(const Args& args, const ShapeCase& shape, std::vector<Res
             dst,
             args);
         auto row = make_row(args, shape, "BLUR", "3x3_U8C1", CV_8UC1, shape.rows, shape.cols, gray_bytes, result);
-        row.dispatch_path = cvh::detail::last_boxfilter_dispatch_path();
+        record_box_dispatch(row);
         rows.push_back(row);
     }
 
@@ -1218,8 +1226,7 @@ void append_shape_rows(const Args& args, const ShapeCase& shape, std::vector<Res
             shape.cols,
             gray_bytes + logical_bytes(dst),
             result);
-        row.dispatch_path = "scalar_baseline";
-        row.note = "Not qualified as a fast path";
+        record_box_dispatch(row);
         rows.push_back(row);
     }
 

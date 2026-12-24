@@ -1,0 +1,94 @@
+{
+  "scope": "P10 paired cases only. Extract of full comparisons, not a canonical full-suite report.",
+  "baseline": "0802c8ca2cbae2308fdacaef2e8c7e22c35b415b",
+  "reference": "d48bf69f65444a13f8a34b8982b083c1b78fa0e8",
+  "options": "--profile full --impl cvh_auto --threads 1 --warmup 2 --iters 10 --repeats 5",
+  "build": "Release C++17 -O3 -DNDEBUG, default target with CVH_ENABLE_OPTIMIZATION=ON",
+  "hosts": {
+    "m5": "Apple M5, macOS arm64, Apple Clang 21.0.0, OS scheduler",
+    "x86": "AMD EPYC 9334, Linux x86-64, GCC 13.3, taskset -c 24, IPP off"
+  },
+  "order": [
+    "1A",
+    "1B",
+    "2B",
+    "2A",
+    "3A",
+    "3B"
+  ],
+  "roles": {
+    "A": "baseline",
+    "B": "candidate"
+  },
+  "reduction": "100 * (1 - median(B.cvh_ms / A.cvh_ms)) for each case over three pairs",
+  "results_per_invocation": {
+    "OK": 369,
+    "UNSUPPORTED": 1
+  },
+  "runs": [
+    {
+      "batch": "P10.1",
+      "host": "m5",
+      "candidate_headers": "dad21d5",
+      "started_utc": "Thu Dec 24 07:50:55 UTC 2026",
+      "minimum_reduction_pct": 25,
+      "baseline_binary_sha256": "9588cc0d3b1179d9cd2339f536ad67092a6f5295d33f10630c8a9d911d2dbd96",
+      "candidate_binary_sha256": "97902a792ebf151f71f0f94505a0202a6fb6e33bf1894494c78d1064f34cf351"
+    },
+    {
+      "batch": "P10.1",
+      "host": "x86",
+      "candidate_headers": "dad21d5",
+      "started_utc": "Thu Dec 24 07:52:36 UTC 2026",
+      "minimum_reduction_pct": 25,
+      "baseline_binary_sha256": "2e1bccc57a12fc2f89f06cd0c7228e70d12f7cd762f747528644f6fc5490bfd0",
+      "candidate_binary_sha256": "04c0fd3a754b7410f7c2732f168e895d7c13b3c8a524987517715f4a2e3b0887"
+    },
+    {
+      "batch": "P10.2",
+      "host": "x86",
+      "candidate_headers": "af9abdb",
+      "started_utc": "Thu Dec 24 08:00:13 UTC 2026",
+      "minimum_reduction_pct": 40,
+      "baseline_binary_sha256": "2e1bccc57a12fc2f89f06cd0c7228e70d12f7cd762f747528644f6fc5490bfd0",
+      "candidate_binary_sha256": "0d9b7bbcf53afcad6bbf462d2355fe095dea00067e4fa12018f186a3cdda6f95"
+    },
+    {
+      "batch": "P10.3",
+      "host": "x86",
+      "candidate_headers": "af9abdb + resize_fixed_u8c3.hpp and resize_impl.hpp from 6ce4292",
+      "started_utc": "Thu Dec 24 08:02:41 UTC 2026",
+      "minimum_reduction_pct": 30,
+      "baseline_binary_sha256": "2e1bccc57a12fc2f89f06cd0c7228e70d12f7cd762f747528644f6fc5490bfd0",
+      "candidate_binary_sha256": "3d3e94ea89157b420a6f3adb5cd285ac529a59e9630f403e8912d68df3ede0d9"
+    },
+    {
+      "batch": "P10.4",
+      "host": "m5",
+      "candidate_headers": "headers in this snapshot",
+      "started_utc": "Thu Dec 24 08:14:15 UTC 2026",
+      "minimum_reduction_pct": 20,
+      "baseline_binary_sha256": "9588cc0d3b1179d9cd2339f536ad67092a6f5295d33f10630c8a9d911d2dbd96",
+      "candidate_binary_sha256": "984834d6499b58b394d8f1437da38586082d6a30dc90f9d436ff3947ed2891c7"
+    },
+    {
+      "batch": "P10.4",
+      "host": "x86",
+      "candidate_headers": "headers in this snapshot",
+      "started_utc": "Thu Dec 24 08:12:30 UTC 2026",
+      "minimum_reduction_pct": 20,
+      "baseline_binary_sha256": "2e1bccc57a12fc2f89f06cd0c7228e70d12f7cd762f747528644f6fc5490bfd0",
+      "candidate_binary_sha256": "8009982668c8038386acf55fd6af583b0841cbf4b59f3c0a11adf3ed9fec6291"
+    },
+    {
+      "batch": "P10.5",
+      "host": "x86",
+      "candidate_headers": "73a3e14 + box_filter_impl.hpp from this snapshot",
+      "started_utc": "Thu Dec 24 08:10:02 UTC 2026",
+      "minimum_reduction_pct": 25,
+      "baseline_binary_sha256": "2e1bccc57a12fc2f89f06cd0c7228e70d12f7cd762f747528644f6fc5490bfd0",
+      "candidate_binary_sha256": "b88ffb06132c2519d64e69cd74f9891db98e239f373f991418978060397d9512"
+    }
+  ],
+  "paired_csv_sha256": "94adf44987a67ab266300025789a60142ac6b3a647c0c24b9cbbbb793c9ac54d"
+}
