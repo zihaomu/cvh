@@ -56,7 +56,11 @@ TEST(BlendLinearTest, packed_u8_roi_and_tail_match_scalar)
         {
             cpu::set_dispatch_mode(mode);
             Mat dst = roi(CV_8UC3);
-            blendLinear(a, b, u, v, dst);
+            a.copyTo(dst);
+            if (mode == cpu::DispatchMode::Auto)
+                blendLinear(dst, b, u, v, dst);
+            else
+                blendLinear(a, b, u, v, dst);
             EXPECT_EQ(cpu::last_dispatch_tag(), width < 16 ? cpu::DispatchTag::Scalar
                                                           : cvh::test::expected_fixed_width_dispatch_tag());
             for (int y = 0; y < 5; ++y)

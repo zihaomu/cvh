@@ -42,7 +42,9 @@ The U8 C3 loop now shares weight loads and reciprocals across the channels
 of 16 pixels. The first M5 probe (~0.19 ms) lacked protection for signed
 weights and very large intermediates. The accepted path returns to the
 scalar loop for the remainder of a row when a block has unsafe weights.
-Tests cover odd widths, padded ROIs, in-place use and dispatch controls.
+Tests cover odd widths, padded ROIs, in-place use with both normal and
+negative weights, and dispatch controls. The internal imgproc benchmark
+also reports the observed dispatch and kernel route after review.
 The imgproc suite and OpenCV contract smoke test passed on both machines.
 
 | Host | Baseline ms | Candidate ms | Reduction | OpenCV ms | Dispatch / observed ISA |
