@@ -17,6 +17,7 @@
 | How does cvh compare with OpenCV? | [Full-suite summary](../README.md#performance-vs-opencv) · [Reports and raw data](../benchmark/opencv_compare/results/README.md#current-snapshot) · [Reproduction steps](../benchmark/opencv_compare/README.md#reproduce-a-full-snapshot) |
 | What changed in the five P10 batches? | [Paired cvh timings on Apple M5 and AMD EPYC](p10-performance.md) |
 | Which performance gates remain open? | [Regression review](p11-release.md#p113-follow-up) · [Controls and M5 repeatability](../benchmark/opencv_compare/results/2026-12-25-p11-gates/README.md) · [Candidate decisions](../benchmark/opencv_compare/results/2026-12-25-p11-gates/README.md#isolated-product-experiments) |
+| Which regressions survived layout changes? | [GCC and EPYC measurements](../benchmark/opencv_compare/results/2026-12-25-p11-layout/README.md) |
 | How do I test a regression? | [Paired regression checks](../benchmark/readme.md#配对验收) · [GCC layout controls](../benchmark/readme.md#gcc-链接布局对照) · [Operator comparison runner](../benchmark/opencv_compare/README.md) |
 | What does Pipeline fusion achieve? | [P11 results](p11-release.md#pipeline-results) · [Internal measurements](../benchmark/results/internal/pipeline/README.md) · [Timing criteria](pipeline-performance-proof-plan.md) |
 

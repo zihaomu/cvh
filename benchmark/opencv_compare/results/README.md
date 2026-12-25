@@ -27,6 +27,8 @@ and a [three-version EPYC comparison](2026-12-25-p11-gates/README.md#epyc-rechec
 The two [initial F32 experiments](../../../doc/p11-release.md#rejected-f32-reorder-experiments)
 and [five follow-ups](2026-12-25-p11-gates/README.md#isolated-product-experiments)
 were rejected. Their results are separate from product measurements.
+The [GCC layout study](2026-12-25-p11-layout/README.md) checks which EPYC
+regressions persist when identical objects move to different addresses.
 
 #### How to read the results
 
