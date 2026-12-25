@@ -38,6 +38,16 @@ LUT-consumed sessions and the December M5 sessions produced byte-identical
 aggregate CSVs before and after the wording change. The timing thresholds
 and validation rules are unchanged.
 
+### Paired regressions
+
+The [six-pair replay](../benchmark/opencv_compare/results/2026-12-25-p11-regressions/README.md)
+returned 1 on both hosts. M5 had 574 misses in 5,518 valid comparisons
+and two invalid zero timings. EPYC had 297 misses in 5,520 comparisons.
+Both kept all internal checksums. The M5 retained Core check still had
+40 of 76 rows above the spread limit in a second run set. The highest
+priority EPYC regression is the F32 three-channel red/blue swap. Verify
+it separately from threshold and pyramid results that differed by harness.
+
 ### Pipeline results
 
 All 144 implementation rows on each host passed the scalar oracle.

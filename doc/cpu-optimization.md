@@ -147,6 +147,10 @@ isolated ARM64 host. Run three single-thread Release sessions with
 `--profile stable --warmup 5 --iters 100 --repeats 5`, retaining all 76
 cases, checksums and observed routes in each run.
 
+In the [P11 follow-up](../benchmark/opencv_compare/results/2026-12-25-p11-regressions/README.md#apple-m5-retained-core-cases),
+70 cases exceeded 5% on the first pass and 40 on a separate three-run set
+after a cooldown. Both sets used the same shared M5. The check remains open.
+
 ## 8. OpenCV Comparison Policy
 
 The optional OpenCV comparison defaults to product `Auto` dispatch so eligible

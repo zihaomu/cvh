@@ -19,6 +19,9 @@ operations. These totals include every valid case. Ratios above 1 favor cvh.
 | [Apple M5 · macOS](2026-12-25-product-auto/apple-m5/) | 1.0203× · 1.0222× · 1.0101× | [CSV](2026-12-25-apple-m5-auto-opencv-upstream-performance.csv) · [Metadata](2026-12-25-apple-m5-auto-opencv-upstream-performance.meta.json) |
 | [EPYC 9334 · Linux](2026-12-25-product-auto/epyc-9334/) | 0.8170× · 0.8177× · 0.8200× | [CSV](2026-12-25-epyc-9334-auto-opencv-upstream-performance.csv) · [Metadata](2026-12-25-epyc-9334-auto-opencv-upstream-performance.meta.json) |
 
+See the [P11 regression review](2026-12-25-p11-regressions/README.md)
+for the pre-P10 comparison, M5 stability and the failed latency gates.
+
 #### How to read the results
 
 - Each host ran the full profile three times with Release builds, one thread
