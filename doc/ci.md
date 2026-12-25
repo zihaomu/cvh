@@ -151,7 +151,10 @@ The header job also runs `python3 -B benchmark/common/test_benchmark_report.py`.
 It replays the [P11 internal comparisons](../benchmark/opencv_compare/results/2026-12-25-p11-regressions/README.md)
 and checks the distinction between a measured slowdown and invalid data.
 A green replay confirms the expected verdicts, including historical failures.
-Dedicated hosts measure [new timings](../benchmark/readme.md#配对验收).
+The same job runs `python3 -B benchmark/common/test_gcc_layout.py` to
+verify address coverage, measurement order and the per-pair limit.
+Dedicated hosts measure [new timings](../benchmark/readme.md#配对验收)
+and [layout sensitivity](../benchmark/readme.md#gcc-链接布局对照).
 
 ## 7. Release checks
 
