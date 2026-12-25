@@ -45,3 +45,10 @@ Run the examples outside the source tree with an installed package, direct
 headers with optimization disabled and FetchContent pinned to a full Git
 revision. Check header origins and runtime library dependencies. Validate
 the final archive separately from the benchmark runs.
+
+## P11.5 release materials
+
+Review the [changelog](../CHANGELOG.md), [release notes](release-notes-0.1.0.md),
+[contribution guide](../CONTRIBUTING.md) and
+[private reporting instructions](../SECURITY.md). All version references
+use `0.1.0`. Keep the release marked unreleased until the publication step.

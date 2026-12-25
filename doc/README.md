@@ -21,7 +21,11 @@
 
 ## Develop and validate cvh
 
-[0.1.0 release readiness](p11-release.md) tracks the remaining checks and publication status.
+Read the [0.1.0 release notes](release-notes-0.1.0.md) and
+[changelog](../CHANGELOG.md). The [P11 release checklist](p11-release.md)
+tracks validation and publication status.
+
+- [Contribute a change](../CONTRIBUTING.md) or [report a vulnerability privately](../SECURITY.md).
 
 - [Design and public targets](design.md) describes the header-only product boundary.
 - [CPU dispatch](cpu-optimization.md) explains runtime selection and fallback.

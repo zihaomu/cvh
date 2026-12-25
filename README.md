@@ -8,7 +8,7 @@ OpenCV-style types and call patterns without linking the OpenCV libraries.
 Include the headers directly or link an interface CMake target—there is no
 required library build step.
 
-[Documentation](doc/README.md) · [Usage](#usage) · [API coverage](doc/opencv-core-imgproc-api-coverage.md) · [Tutorials](doc/tutorial/README.md)
+[Documentation](doc/README.md) · [0.1.0 release notes (unreleased)](doc/release-notes-0.1.0.md) · [Usage](#usage) · [API coverage](doc/opencv-core-imgproc-api-coverage.md) · [Tutorials](doc/tutorial/README.md)
 
 ## Performance vs OpenCV
 
@@ -91,21 +91,50 @@ New optimized paths enter `cvh::headers` only after correctness and benchmark ac
 
 ## Usage
 
-The [optional ONNX classifier](doc/p9-model-input.md) reads a photo and
-writes model input directly into a CPU tensor allocated by ONNX Runtime.
+Use a C++17 compiler. The [examples](examples/) cover matrices, image I/O
+and model input. The [optional ONNX classifier](doc/p9-model-input.md) writes
+directly into a CPU tensor allocated by ONNX Runtime.
 
-For CMake users, `cvh::headers` propagates all required include roots. For non-CMake direct include usage, add both `include/` and `include/cvh/3rdparty/opencv_intrin/` to the compiler include path.
+### Install with CMake
+
+From the source directory, run the following with CMake 3.16 or newer.
+
+```bash
+cmake -S . -B build-package -DCMAKE_INSTALL_PREFIX="$PWD/build-package/prefix"
+cmake --install build-package
+```
+
+Configure your application with `CMAKE_PREFIX_PATH` pointing to that absolute
+prefix. After creating the `app` target, add these lines.
+
+```cmake
+find_package(cvh 0.1.0 EXACT CONFIG REQUIRED)
+target_link_libraries(app PRIVATE cvh::headers)
+```
+
+### Fetch a pinned revision
+
+This example pins the source revision used for the full comparison.
+
+```cmake
+include(FetchContent)
+FetchContent_Declare(cvh
+  GIT_REPOSITORY https://github.com/zihaomu/cvh.git
+  GIT_TAG 5313fc211f292899957a362a2f67ade99303a779)
+FetchContent_MakeAvailable(cvh)
+target_link_libraries(app PRIVATE cvh::headers)
+```
+
+### Include the headers directly
+
+Add both `include/` and `include/cvh/3rdparty/opencv_intrin/` to the
+compiler include path. The CMake target supplies both paths automatically.
 
 ```cpp
 #include <cvh/cvh.h>
 ```
 
-CMake integration:
-
-```cmake
-find_package(cvh CONFIG REQUIRED)
-target_link_libraries(app PRIVATE cvh::headers)
-```
+### CPU optimization and display
 
 Validated CPU optimizations are enabled by default. Project builds can select
 a fully scalar header configuration with `-DCVH_ENABLE_OPTIMIZATION=OFF`; the
