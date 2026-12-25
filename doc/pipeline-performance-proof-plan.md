@@ -251,7 +251,9 @@ CSV 必须记录：
 
 - 对 `opencv_best_valid` 的几何平均 speedup 至少 1.20x；
 - 没有主 case 稳定低于 0.95x；
-- PF5/PF6 的 observed ISA 符合窄 NEON predicate；
+- PF5/PF6 在 ARM 上仍须实测到原定的 NEON 路径。在支持 AVX2 的 x86 上，
+  单独核对 AVX2 候选、实际分派与实测 ISA 三者一致。记录所有回退原因，
+  回退数据不能用于证明对应的 ISA 路径通过。
 
 才能使用“cvh Pipeline 在该设备的常见 packed 模型输入矩阵上整体快于 OpenCV
 完整链”。否则只发布通过门槛的精确 case，不做家族级结论。

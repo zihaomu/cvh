@@ -150,7 +150,8 @@ open. The [P10 results](p10-performance.md) cover selected cases only.
 Before publishing 0.1.0, verify the following on the release candidate.
 
 - Match the version, package, tag, changelog and release notes. Check the
-  support table against tests and examples, using portable paths.
+  support table against tests and examples, using portable paths. Include
+  contribution guidelines and a private reporting channel in the release docs.
 - Run the platform, header, ODR, sanitizer and upstream checks. Exercise
   direct inclusion, FetchContent and installed consumers outside the checkout.
 - Check forced scalar, UI, NEON and AVX2 paths where available. Review

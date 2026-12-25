@@ -12,7 +12,7 @@ fixed during measurement. Revalidate any change to those inputs.
 | P11.2 · Full comparison | In progress | Three single-thread Release Auto runs on M5 and EPYC, matching metadata, raw data, reports and README. |
 | P11.3 · Regression review | Pending | Check internal regressions, the 76 retained Core cases and PF1–PF6 in both cache modes. Keep failed gates visible. |
 | P11.4 · Distribution | Pending | Verify platform CI, sanitizers, upstream comparisons and external consumers of the source archive. |
-| P11.5 · Release materials | Pending | Match the version, changelog, notes, archive and independent checksum verification. |
+| P11.5 · Release materials | Pending | Prepare CHANGELOG.md, CONTRIBUTING.md, SECURITY.md, release notes and a versioned archive with independent checksum verification. |
 | P11.6 · Publication | On hold | Resolve release blockers, verify the final revision and obtain publication approval before tagging or publishing. |
 
 Use the [release checks](ci.md#7-release-checks) and the
