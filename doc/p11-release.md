@@ -112,3 +112,18 @@ The Git archive commit, contents and executable bits matched all 865 files.
 The 578 frozen inputs matched the [comparison manifest](../benchmark/opencv_compare/results/2026-12-25-product-auto/compare-inputs.sha256).
 macOS `shasum`, a separate Python digest and Linux `sha256sum` agreed. A
 later source revision needs a new archive and a new checksum.
+
+## P11.6 publication decision
+
+**Hold 0.1.0.** No tag or published artifact is part of this review.
+Distribution preflight passed, but the internal, retained Core and
+Pipeline checks above are still open.
+
+1. Resolve the repeated EPYC regressions and invalid zero timings. Recheck
+   Core on an isolated ARM64 host with per-case output checksums.
+2. Repeat the affected suites and PF1–PF6 against the frozen criteria.
+   Refresh the full comparison if any measured inputs change. Keep each
+   superseded measurement available for review.
+3. Verify CI on the final source revision, rebuild its archive and check
+   its consumers and digest on a second host. Update the unreleased notes
+   and obtain explicit publication approval before tagging `v0.1.0`.
