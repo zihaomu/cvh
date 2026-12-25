@@ -48,6 +48,28 @@ Both kept all internal checksums. The M5 retained Core check still had
 priority EPYC regression is the F32 three-channel red/blue swap. Verify
 it separately from threshold and pyramid results that differed by harness.
 
+### Rejected F32 reorder experiments
+
+Two isolated edits to `reorder_three` kept the same API and reference.
+The [paired rows](../benchmark/opencv_compare/results/2026-12-25-p11-reorder.csv) and
+[metadata with both patches](../benchmark/opencv_compare/results/2026-12-25-p11-reorder.meta.json)
+record the full-profile sampling settings and binary digests. A is the
+P11 baseline and B is an experimental header. Each value below is the
+median of three paired B/A latency ratios for 640×480 F32 BGR-to-RGB.
+A value below 1 favors the edit.
+
+| Experiment | Apple M5 | EPYC 9334 | Decision |
+| --- | ---: | ---: | --- |
+| Constant red/blue offsets for three-channel output | 0.774×, repeat 0.776× | 0.935× | Reject. The EPYC slowdown against pre-P10 persisted and ten other cases exceeded 1.08 in all three pairs. |
+| Same offsets with a four-pixel F32 loop | 1.293× | 0.568× | Reject. M5 regressed in every pair. On EPYC both axis-1 extrema, checkRange and masked threshold regressed by 22–25% in all three pairs. |
+
+The two additional M5 misses for the first edit, half-size resize and
+packed GEMM, did not repeat consistently in its second set. Both edits
+passed the local color dispatch tests and an in-place, strided F32 ROI
+round trip with optimization enabled and disabled. Neither edit entered
+the product. Check the compiler output and repeat the other affected
+cases before considering a replacement.
+
 ### Pipeline results
 
 All 144 implementation rows on each host passed the scalar oracle.

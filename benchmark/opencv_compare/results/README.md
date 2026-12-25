@@ -21,6 +21,8 @@ operations. These totals include every valid case. Ratios above 1 favor cvh.
 
 See the [P11 regression review](2026-12-25-p11-regressions/README.md)
 for the pre-P10 comparison, M5 stability and the failed latency gates.
+Two [F32 color experiments](../../../doc/p11-release.md#rejected-f32-reorder-experiments)
+were rejected. Their results are separate from the product measurements.
 
 #### How to read the results
 
