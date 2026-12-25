@@ -12,6 +12,9 @@ This directory is the installed `cvh` C++17 header surface.
 - `imgproc/`: color, filtering, geometry, intensity, morphology, and feature
   primitives.
 - `imgcodecs/`: image file decode and encode.
+- [`pipeline/pipeline.h`](pipeline/pipeline.h) and [`recipes/model_input.h`](recipes/model_input.h)
+  provide ordered preprocessing and model input plans. Include these headers
+  explicitly. See the [Pipeline guide](../../doc/pipeline-module-design.md).
 - `highgui/`: optional window and event API; intentionally excluded from the
   aggregate header.
 - `detail/`: cross-module internal configuration.

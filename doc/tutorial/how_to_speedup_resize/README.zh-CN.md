@@ -473,7 +473,7 @@ Selector 见
 | flat-C3 fixed NEON | `0.060 ms` | 整数插值、不拆通道、一次输出 16 bytes |
 | OpenCV 参考 | `0.056 ms` | 当前 Apple ARM64 upstream 路径 |
 
-正式旧基线和当前候选的三轮中位数是：
+下表对比了 ARM 原始基线和当时三轮候选测量的中位数。
 
 | Case | 旧 cvh | 新 cvh candidate | OpenCV | 新 cvh / OpenCV 速度水平 |
 | --- | ---: | ---: | ---: | ---: |
@@ -490,9 +490,9 @@ Selector 见
 
 已归档的旧基线见
 [`2026-08-06-v0.1-neon-hot-opencv-upstream-performance.en.md`](../../../benchmark/opencv_compare/results/2026-08-06-v0.1-neon-hot-opencv-upstream-performance.en.md)。
-新结果目前仍是 dirty-worktree candidate；配置、三轮证据和未关闭项以
-[`Resize U8C3 定点 NEON 加速计划`](../../cvh-v0.1-resize-u8c3-fixed-point-neon-acceleration-plan.md)
-为准。
+上表的定点结果来自当时尚未提交的 ARM 候选版本。当前实现见
+[CPU 分派规则](../../cpu-optimization.md)，x86 上的独立测量见
+[P10 性能报告](../../p10-performance.md)。
 
 ## 13. 为什么我们相信“变快以后仍然是同一个 Resize”
 
@@ -576,7 +576,7 @@ aligned coordinate，再取小数部分的高 8 bit 作为 Q8 权重。
 
 ### A.2 为什么定点实现固定为先纵向、再横向
 
-当前 fixed scalar 与 NEON 都执行：
+ARM64 上的定点标量和 NEON 实现采用相同的运算顺序。
 
 ```text
 left  = lerp(P00, P10, wy)

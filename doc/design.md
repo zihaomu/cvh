@@ -4,7 +4,7 @@
 
 `cvh`（cv-header-only）是一个独立品牌的纯 header-only C++ 计算机视觉库。
 项目以 OpenCV 作为 API 风格和行为兼容参照，在不引入必需库构建步骤的
-前提下，提供常用 `Mat`、`core`、`imgproc`、`imgcodecs` 能力和可选
+前提下，提供常用 `Mat`、`core`、`imgproc`、`pipeline`、`imgcodecs` 能力和可选
 `highgui` 显示子集，并为 AI
 vision preprocessing/postprocessing 的热点路径提供可验证的 header-only
 加速。项目不是 OpenCV 的发行版，也不以完整替代 OpenCV 为目标。
@@ -19,9 +19,7 @@ cvh::highgui
 - `cvh::headers`：唯一计算入口，默认启用所有已接纳优化并保留 scalar fallback。
 - `cvh::highgui`：可选窗口与事件循环入口，依赖平台系统 GUI 库，但不生成 cvh 二进制。
 
-P7.1 已删除旧编译型 HighGUI `.cpp/.mm` 后端。HighGUI 随后以
-C++17 inline header 重新实现；scalar、OpenCV UI、direct NEON 和 direct
-AVX2 也均为 header 内联实现。
+HighGUI 和计算内核均通过 C++17 头文件实现。
 
 ## 核心目标
 
@@ -37,7 +35,6 @@ AVX2 也均为 header 内联实现。
 - 不承诺所有算子、所有类型、所有 flag 与 OpenCV 完全一致。
 - 不承诺完整复现 OpenCV HighGUI；当前只提供五个基础窗口 API。
 - 不引入项目 `.cpp` 实现。
-- 不把 xsimd 作为默认或推荐性能路线。
 - 不承诺所有路径都快于 OpenCV；只承诺 benchmark-gated 的热点优化。
 
 ## Header-only Contract
@@ -51,7 +48,7 @@ AVX2 也均为 header 内联实现。
 - 没有 header-only 实现或链接不过的 API 必须标记为 WIP 或移出公开入口。
 
 CPU 优化的唯一公开策略宏是 `CVH_ENABLE_OPTIMIZATION`，默认值为 `1`；
-设为 `0` 时只编译 scalar 路径。OpenCV UI、NEON 和 AVX2 的编译能力均由
+设为 `0` 时只编译 scalar 路径。OpenCV UI、NEON、AVX2 和 SME 的编译能力均由
 内部检测结果表示，消费者不配置逐 ISA 宏。
 
 ## Public Targets
@@ -63,8 +60,7 @@ CPU 优化的唯一公开策略宏是 `CVH_ENABLE_OPTIMIZATION`，默认值为 `
 要求：
 
 - 默认启用 OpenCV Universal Intrinsics。
-- 自动编译当前工具链支持的已接纳 NEON/AVX2 kernel，并在运行时安全选择。
-- 不默认启用 xsimd。
+- 自动编译当前工具链支持的已接纳 NEON、AVX2 和 SME 内核，并在运行时安全选择。
 - 不要求 OpenCV 库或其它二进制依赖。
 - 保留 scalar fallback 和标准 C++ 实现作为 correctness 基线。
 
@@ -82,38 +78,24 @@ CPU 优化的唯一公开策略宏是 `CVH_ENABLE_OPTIMIZATION`，默认值为 `
 - 只链接系统 GUI framework/library，不生成 cvh 编译产物；
 - 使用 C++17 inline 状态保证多翻译单元 ODR 安全。
 
-当前 accepted fast-path：
-
-- `cvtColor`：`CV_8UC3 BGR2GRAY/RGB2GRAY`
-- `resize`：exact 2x `CV_8UC1 INTER_LINEAR`
-
 ## Module Responsibilities
 
 ### `core`
 
-负责 `Mat`、基础类型、错误处理、类型/channel 宏、ROI、copy/clone/convert 等基础能力。
-
-`core` 的首要职责是支撑 header-only correctness，而不是承接所有 AI kernel 或历史算子。
+负责 `Mat`、ROI、类型转换、逐元素运算、归约和矩阵乘法。参见
+[Mat 合同](mat-contract-v1.md)和 [GEMM 实现](gemm-optimization.md)。
 
 ### `imgproc`
 
-负责 OpenCV-style 图像处理算子，例如：
+负责颜色转换、几何变换、滤波、形态学、轮廓与区域分析等图像算子。
+[API 覆盖表](opencv-core-imgproc-api-coverage.md)列出操作族和支持范围，
+[模块说明](../include/cvh/imgproc/readme.md)记录参数限制。
 
-- `resize`
-- `cvtColor`
-- `threshold`
-- `LUT`
-- `copyMakeBorder`
-- `filter2D`
-- `sepFilter2D`
-- `boxFilter` / `blur`
-- `GaussianBlur`
-- `Sobel`
-- `Canny`
-- `erode` / `dilate` / `morphologyEx`
-- `warpAffine`
+### `pipeline`
 
-每个算子必须明确支持的 depth、channel、flag、border 和错误行为。
+负责有序预处理、执行计划、外部工作区和模型输入融合。
+[Pipeline 合同](pipeline-module-design.md)定义输入格式、内存和执行边界。
+[ONNX 示例](p9-model-input.md)展示应用如何把结果写入推理运行时提供的张量。
 
 ### `imgcodecs`
 
@@ -145,15 +127,9 @@ UI 线程驱动；Linux 无 X11、无桌面会话或其它不支持的平台会�
 - OpenCV Universal Intrinsics 是默认内部 SIMD dialect。业务 SIMD kernel 可以直接使用 `cv::v_*`、`cv::VTraits`、`CV_SIMD`、`CV_SIMD_WIDTH` 和 `vx_*`，但这些类型不构成 `cvh` 用户公开 API。
 - direct platform intrinsics 只能在 benchmark 证明 OpenCV Universal Intrinsics 不足时进入候选。
 
-xsimd 不再作为图像 kernel 的主性能路线。P5.3 已移除 public adapter surface、legacy `.cpp` xsimd kernel、内部 `XSimdOnly` dispatch、测试入口和 vendor 目录；默认 header-only target、安装导出和 header-only CI 都不能依赖它。
-
-`cvh::detail::simd` 二次 facade 不再作为未来路线。P6 开始，已接受的 OpenCV UI fast path 会迁移到 direct OpenCV UI 写法；scalar fallback 保持为显式 `*_scalar_impl` 或 benchmark helper，而不是伪装成 SIMD backend。
-
-当前 SIMD 平台范围只处理 ARM NEON 和 x86 AVX 系列。RVV 支持放入后续 TODO；SSE header/宏只作为 x86 OpenCV UI/AVX 编译链路的基础条件，不作为当前独立优化路线。
-
-从 OpenCV 迁移新的 SIMD kernel 时，使用
-`doc/opencv-ui-kernel-migration-checklist.md` 作为评审 checklist；迁移应尽量保留
-OpenCV UI 原始表达，只替换 OpenCV runtime/module 依赖。
+优化实现遵循 [CPU 分派规则](cpu-optimization.md)和
+[内核评审清单](opencv-ui-kernel-migration-checklist.md)。
+报告分开记录算法、分派路径和实测 ISA。架构名称本身不能证明某条指令路径执行过。
 
 ## Documentation Rules
 
@@ -188,10 +164,3 @@ OpenCV UI 原始表达，只替换 OpenCV runtime/module 依赖。
 - fast-path 正确性与 scalar 对齐。
 - benchmark 证明收益存在。
 - 不满足 fast-path 条件时能回退到 scalar fallback。
-
-## 当前结论
-
-项目价值来自“独立、真实可用的纯 header-only 计算机视觉库”和低学习成本的
-OpenCV-style API，而不是依附旧仓库名称，也不是 header 和 `.cpp` 扩展的
-混合叙事。后续工作应优先收口公开面、补齐 header-only contract，再用 direct
-OpenCV UI 迁移和 benchmark gate 扩展内部 SIMD 能力。

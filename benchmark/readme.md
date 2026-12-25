@@ -1,14 +1,7 @@
 # `benchmark` Framework
 
-这个目录的目标不是临时跑几个数字，而是给 `cvh` 建立一套可以长期演进的性能判断系统。框架围绕两个模块展开：
-
-- `core`：以 `Mat` 和基础数组算子为中心。
-- `imgproc`：以图像预处理/后处理常用算子为中心。
-
-框架同时支持两种 benchmark 模式，Pipeline 作为独立 suite 复用同一输出合同：
-
-- **内部回归模式**：旧版本 header-only 和当前版本 header-only 对比，用来指导提速过程。
-- **OpenCV 对比模式**：当前 header-only 实现和官方 OpenCV 主仓库实现对比，用来展示差距和选择优化优先级。
+内部回归比较不同版本的 cvh，OpenCV 对比衡量相同输入下两套实现的差距。
+Core 和 Imgproc 按算子计时，Pipeline 另测整条模型输入链。
 
 ## Mode A: Internal Header-only Regression
 
@@ -63,7 +56,7 @@ cmake -S . -B build-bench \
   -DCVH_BUILD_TESTS=OFF \
   -DCVH_BUILD_BENCHMARKS=ON
 
-cmake --build build-bench -j --target \
+cmake --build build-bench --parallel 2 --target \
   cvh_benchmark_core_mat_header \
   cvh_benchmark_imgproc_header \
   cvh_benchmark_cvtcolor_bgr2gray_header \
@@ -103,7 +96,7 @@ workspace。指定 `--output` 时会同步生成 `<output>.meta.json`。
 Core 逐元素算子还支持在同一二进制内强制 scalar，用于排除编译器和机器差异：
 
 ```bash
-cmake --build build-bench -j --target cvh_benchmark_core_mat_header
+cmake --build build-bench --parallel 2 --target cvh_benchmark_core_mat_header
 
 ./build-bench/cvh_benchmark_core_mat_header \
   --profile quick --dispatch scalar --threads 1 \
@@ -111,13 +104,13 @@ cmake --build build-bench -j --target cvh_benchmark_core_mat_header
 
 ./build-bench/cvh_benchmark_core_mat_header \
   --profile quick --dispatch auto --threads 1 \
-  --output benchmark/results/internal/core_mat/quick/opencv_ui.csv
+  --output benchmark/results/internal/core_mat/quick/auto.csv
 ```
 
-`dispatch_path` 记录公共 API 最终命中的 `scalar` 或 `opencv_ui`，不以 target
-名称推测实际执行路径。
+`dispatch_path` 记录实际分派结果。Auto 允许特化内核、通用向量路径和标量回退。
+核对报告中的 ISA 字段时，保留无法识别的结果。
 
-P-ACC-8 的 GEMM 归因可以只运行 square/skinny/wide 矩阵和
+分析 GEMM 耗时可以单独运行 square/skinny/wide 矩阵和
 end-to-end/pack-only/pack-once/kernel-only 组件：
 
 ```bash
@@ -149,51 +142,23 @@ benchmark/internal/run_header_regression.sh --baseline-ref <git-ref> --suite img
 
 ## Mode B: OpenCV Upstream Compare
 
-OpenCV 对比模式回答的问题是：当前 `cvh` header-only 实现和官方 OpenCV 主仓库还有多大差距？
+### 单算子对比
 
-约束：
+[比较脚本](opencv_compare/README.md)默认在同一台机器上用单线程对比
+`cvh_auto` 与 OpenCV。不同模式共用 `cvh::headers`。
 
-- 对比对象只包括 `cvh::headers` 的 UI-forced 运行结果和官方 OpenCV `core` / `imgproc`。
-- CVH 侧固定 `OpenCVUIOnly`，实现名为 `cvh_ui`；发现 NEON/AVX2 tag 或 UI-required case 未命中 `opencv_ui` 时直接失败。
-- 这个模式默认是 report/log-only，不作为每个 PR 的硬 gate。
-- 每份结果必须记录 `cvh` commit、OpenCV commit、编译器、平台、CPU、线程数、profile 和 CMake 选项。
-- 不生成 scalar、NEON-only、AVX2-only、`native` 或 `lite` 产品实现行。
+| 参数 | 报告中的实现 | 用途 |
+| --- | --- | --- |
+| `--impls auto` | `cvh_auto` | 正常产品分派，允许符合条件的特化内核 |
+| `--impls ui` | `cvh_ui` | 强制 OpenCV Universal Intrinsics，排除直接 ISA 特化 |
+| `--impls scalar` | `cvh_scalar` | 验证标量回退 |
 
-本地 OpenCV 源码或 slim benchmark checkout 通过环境变量提供，例如：
+`--impls auto,ui,scalar` 可在同一轮运行三种模式。用 `--ops PHASE2_P0`
+单独检查 17 个操作族的 26 个用例。每次对比应记录两个项目的提交、构建配置、
+CPU、线程和采样参数。默认输出位于 `benchmark/opencv_compare/results/`，
+正式结果见[报告索引](opencv_compare/results/README.md)。
 
-```text
-CVH_OPENCV_DIR=/path/to/opencv-bench-slim
-```
-
-仓库自带 runner 的默认位置是：
-
-```text
-benchmark/opencv_compare/opencv-bench-slim
-```
-
-推荐输出位置：
-
-```text
-benchmark/results/opencv/<suite>/<profile>/compare.csv
-benchmark/results/opencv/<suite>/<profile>/report.md
-benchmark/results/opencv/<suite>/<profile>/meta.json
-```
-
-目标实现名：
-
-| Implementation | 含义 |
-|---|---|
-| `cvh_ui` | `cvh::headers` + forced `OpenCVUIOnly`。 |
-| `opencv` | 同机同编译模式下的官方 OpenCV。 |
-
-现状：
-
-- `benchmark/opencv_compare/` 已经可以生成 `cvh vs OpenCV` 报告。
-- P2-P0 的 17 个操作族已接入 26 条同参数 upstream 对比 case，可以
-  通过 `--ops PHASE2_P0` 独立运行，不必重跑全部历史矩阵。
-- 该目录已经裁剪为纯 header-only compare：只用 `cvh_ui` 对比 OpenCV。
-
-Pipeline 使用独立的完整链 compare target，不受上述单算子 `OpenCVUIOnly` 实现名约束：
+### Pipeline 完整链对比
 
 ```bash
 cmake -S . -B build-pipeline-proof-opencv \
@@ -206,10 +171,14 @@ cmake -S . -B build-pipeline-proof-opencv \
 cmake --build build-pipeline-proof-opencv \
   --target cvh_benchmark_pipeline_compare --parallel 2
 
-./build-pipeline-proof-opencv/cvh_benchmark_pipeline_compare \
-  --profile stable --cache-mode both \
-  --warmup 20 --iters 50 --repeats 15 --threads 1 --ring-mib 64 --session 1 \
-  --output benchmark/results/opencv/pipeline/stable/<date>-session-1.csv
+prefix="benchmark/results/opencv/pipeline/stable/$(date -u +%Y-%m-%d-%H%M%S)"
+mkdir -p "$(dirname "$prefix")"
+for session in 1 2 3; do
+  ./build-pipeline-proof-opencv/cvh_benchmark_pipeline_compare \
+    --profile stable --cache-mode both --threads 1 --ring-mib 64 \
+    --warmup 20 --iters 50 --repeats 15 --session "$session" \
+    --output "$prefix-session-$session.csv" || break
+done
 ```
 
 `cvh_benchmark_pipeline_compare` 由 machine-readable
@@ -218,18 +187,18 @@ cmake --build build-pipeline-proof-opencv \
 计时前会先用独立 scalar oracle 验证输出；OpenCV backend 只存在于该可选 target 的独立
 translation unit，不进入 `cvh::headers`、安装包或默认 configure。它记录 hot/streaming、
 实际 dispatch/ISA、完整中间图、显式临时内存和冻结误差。正式性能结论和采样门槛以
-`doc/pipeline-performance-proof-plan.md` 为准。
+[Pipeline 性能验证计划](../doc/pipeline-performance-proof-plan.md)为准。
 
-三个 session 完成后，用同一维护脚本聚合，不手工选择样本：
+三个 session 均成功后，在同一个终端中聚合全部样本。
 
 ```bash
 python3 -B scripts/report_pipeline_proof.py \
   --label "candidate label" \
-  --output-csv benchmark/results/opencv/pipeline/stable/<date>-aggregate.csv \
-  --output-md benchmark/results/opencv/pipeline/stable/<date>-report.md \
-  benchmark/results/opencv/pipeline/stable/<date>-session-1.csv \
-  benchmark/results/opencv/pipeline/stable/<date>-session-2.csv \
-  benchmark/results/opencv/pipeline/stable/<date>-session-3.csv
+  --output-csv "$prefix-aggregate.csv" \
+  --output-md "$prefix-report.md" \
+  "$prefix-session-1.csv" \
+  "$prefix-session-2.csv" \
+  "$prefix-session-3.csv"
 ```
 
 reporter 要求至少三个不同 session id，遇到任何 correctness failure 会停止；输出包含
@@ -318,7 +287,7 @@ Pipeline 的内部回归 target 是 `cvh_benchmark_pipeline_header`；与 OpenCV
 | `layout` | `continuous` / `roi` / YUV layout 等。 |
 | `shape` | 人类可读尺寸。 |
 | `pixels` | 输出像素数；core 非图像 case 可为元素数。 |
-| `implementation` | Mode A 产品行使用 `cvh_headers`，专项诊断可使用 `scalar_fallback` / `opencv_ui_fastpath`；Mode B 只使用 `cvh_ui`, `opencv`。 |
+| `implementation` | Mode A 产品行使用 `cvh_headers`，专项诊断可使用 `scalar_fallback` / `opencv_ui_fastpath`；单算子对比使用 `cvh_auto`、`cvh_ui` 或 `cvh_scalar`，对照为 `opencv`。 |
 | `dispatch_path` | 实际命中的内部路径。 |
 | `allocation_mode` | `reuse` / `recreate` / `none`。 |
 | `tail_ratio` | 当前 SIMD lane 下每行标量尾部比例。 |
@@ -362,7 +331,3 @@ Pipeline 的内部回归 target 是 `cvh_benchmark_pipeline_header`；与 OpenCV
   `benchmark/opencv_compare/results/`。
 - `core_mat` / `imgproc` 聚合 target 是产品 benchmark；专项 target 只在
   聚合覆盖等价后裁剪。
-
-The framework is implemented. Current behavior is owned by this README, the
-OpenCV compare README, executable scripts, and the result schema rather than a
-completed rollout plan.

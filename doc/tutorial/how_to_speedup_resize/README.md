@@ -522,7 +522,7 @@ Stage-by-stage results from the same machine build a useful intuition:
 | Flat-C3 fixed NEON | `0.060 ms` | Integer interpolation, no channel split, 16 output bytes per batch |
 | OpenCV reference | `0.056 ms` | Current Apple ARM64 upstream path |
 
-The formal old baseline and the median of the current three candidate runs are:
+The ARM comparison used the original baseline and the median of three candidate runs.
 
 | Case | Old cvh | New cvh candidate | OpenCV | New cvh / OpenCV speed level |
 | --- | ---: | ---: | ---: | ---: |
@@ -540,9 +540,9 @@ We must distinguish two conclusions honestly:
 
 The archived old baseline is
 [`2026-08-06-v0.1-neon-hot-opencv-upstream-performance.en.md`](../../../benchmark/opencv_compare/results/2026-08-06-v0.1-neon-hot-opencv-upstream-performance.en.md).
-The new measurements are still dirty-worktree candidate evidence; configuration,
-three-run results, and open gates are owned by the
-[`Resize U8C3 fixed-point NEON acceleration plan`](../../cvh-v0.1-resize-u8c3-fixed-point-neon-acceleration-plan.md).
+The fixed-point results above came from an uncommitted ARM candidate.
+See [current dispatch rules](../../cpu-optimization.md) and the
+[separate x86 measurements](../../p10-performance.md) for the retained paths.
 
 ## 13. Why We Believe It Is Still the Same Resize After It Gets Faster
 
@@ -644,7 +644,7 @@ See
 
 ### A.2 Why Does the Fixed-Point Path Interpolate Vertically First?
 
-Both fixed scalar and NEON currently execute:
+On ARM64, the fixed scalar and NEON paths use the same order of operations.
 
 ```text
 left  = lerp(P00, P10, wy)

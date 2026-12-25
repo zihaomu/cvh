@@ -35,7 +35,7 @@ cmake -S . -B build-tests \
   -DCVH_BUILD_TESTS=ON \
   -DCMAKE_BUILD_TYPE=Release
 cmake --build build-tests --target cvh_test_core cvh_test_imgproc --parallel 2
-ctest --test-dir build-tests --output-on-failure
+ctest --test-dir build-tests --output-on-failure -R '^cvh_test_(core|imgproc)$'
 ```
 
 The canonical module-level GTest targets are `cvh_test_core`,
@@ -47,7 +47,7 @@ without mixing architecture-conditional skips into the default Core baseline.
 `test/pipeline/sources.cmake` list sources explicitly; configure-time checks
 reject missing, duplicate, or unregistered `*_test.cpp` files.
 
-The complete release gate uses the optimized header-only configuration:
+The header-only CI job uses the optimized header-only configuration:
 
 ```bash
 ./scripts/ci_headers_all.sh
@@ -59,8 +59,9 @@ OpenCV UI, NEON, and AVX2 paths remain header-only. The gate builds the default
 CTest inventory, and executed/failed/skipped counts are validated against
 `test/ci/header_gate_expectations.json`.
 
-The scalar-only configuration remains available for local diagnostics and is
-not a hosted CI gate.
+The [main CI workflow](../doc/ci.md) also runs upstream differential tests
+with optimization enabled and disabled. Use `-DCVH_ENABLE_OPTIMIZATION=OFF`
+in a separate build directory to reproduce scalar-only behavior.
 
 ## Status Ownership
 

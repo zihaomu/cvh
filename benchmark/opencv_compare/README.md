@@ -12,7 +12,7 @@ runtime dispatch; forced UI/scalar modes remain available for diagnostics:
 | Implementation | Meaning |
 |---|---|
 | `cvh_auto` | Default product dispatch for `cvh::headers`, including eligible direct SME, NEON and AVX2 kernels, OpenCV UI and scalar fallbacks. |
-| `cvh_ui` | Current `cvh::headers` with `OpenCVUIOnly` forced; specialized NEON/AVX2 dispatch is rejected. |
+| `cvh_ui` | Current `cvh::headers` with `OpenCVUIOnly` forced; direct SME, NEON and AVX2 kernels are excluded. |
 | `cvh_scalar` | The same public headers with `ScalarOnly` forced, used to verify fallback correctness and dispatch observability. |
 | `opencv` | Official OpenCV `core` / `imgproc` built on the same machine. |
 
@@ -258,8 +258,7 @@ Focused v0.1 direct-NEON hot-kernel matrix:
 
 `V01_NEON_HOT` contains only `CVTCOLOR`, `RESIZE`, `SOBEL`, `SCHARR`, and
 `SPATIAL_GRADIENT`. Stable runs add the target resolutions and odd-width ROI
-needed by
-[`cvh-v0.1-neon-hot-kernel-acceleration-plan.md`](../../doc/cvh-v0.1-neon-hot-kernel-acceleration-plan.md).
+for comparing [specialized routes and fallbacks](../../doc/cpu-optimization.md).
 
 Focused v0.1 Core/Mat native-NEON matrix:
 
@@ -272,8 +271,7 @@ Focused v0.1 Core/Mat native-NEON matrix:
 rotate90/inRange, U8/F32 add/subtract/multiply retention cases, and a
 convertScaleAbs diagnostic for continuous target resolutions plus a fixed
 479x641 odd ROI. Each implementation reports the observed public dispatch and
-kernel route owned by
-[`cvh-v0.1-core-mat-native-neon-acceleration-plan.md`](../../doc/cvh-v0.1-core-mat-native-neon-acceleration-plan.md).
+kernel route. See the [dispatch policy](../../doc/cpu-optimization.md).
 For higher-resolution stability checks of only the product-retained native
 paths, use `--ops CORE_MAT_NEON_RETAINED`. It keeps the same shapes, odd ROI,
 checksum, dispatch telemetry, and OpenCV backend, but limits each implementation

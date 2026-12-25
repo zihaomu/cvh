@@ -1,7 +1,5 @@
 # CPU Optimization Configuration And Dispatch
 
-Updated: 2026-08-06
-
 ## 1. Public Configuration
 
 `CVH_ENABLE_OPTIMIZATION` is the only public CPU optimization policy switch:
@@ -50,6 +48,7 @@ Compile capability is detected in headers and is not consumer configuration:
 | `CVH_DETAIL_HAVE_OPENCV_UI` | Vendored OpenCV Universal Intrinsics may be used |
 | `CVH_DETAIL_HAVE_NEON_KERNEL` | AArch64 NEON specialized kernels compile in this translation unit |
 | `CVH_DETAIL_HAVE_AVX2_KERNEL` | x86 AVX2/FMA specialized kernels compile in this translation unit |
+| `CVH_DETAIL_HAVE_GEMM_SME` | Apple Clang can compile the macOS ARM64 SME GEMM kernel |
 
 NEON capability requires an AArch64/ARM64 NEON compilation environment. For
 Clang and GCC on x86, AVX2/FMA kernels use a function target attribute, allowing
@@ -62,8 +61,9 @@ an AVX2-enabled compilation unit.
   kernel compiled.
 - x86 AVX2/FMA checks CPU support and operating-system vector-state support
   before execution.
-- Failure to satisfy a specialized runtime capability leaves the operator on
-  OpenCV UI or scalar fallback.
+- GEMM checks SME support and the streaming vector length before selecting
+  the Apple SME path. When a specialized kernel cannot run, selection
+  continues through the other eligible paths.
 
 Runtime detection does not change the public ABI because all implementations
 are inline header code.
@@ -90,6 +90,7 @@ scalar
 opencv_ui
 neon
 avx2
+sme
 ```
 
 ## 6. Auto Selection
@@ -107,18 +108,18 @@ An operator without a specialized ISA kernel can still use OpenCV UI. An
 operator without either optimized path remains a valid scalar implementation.
 Optimization availability must never change public API availability.
 
-## 7. Retained Direct-ISA Routes
+## 7. Selected CPU paths
 
-The following table is the current direct-ISA inventory. It describes product
-`Auto`; an ineligible case continues through the operator's existing OpenCV UI
-or scalar implementation.
+The following examples describe Auto dispatch. Each kernel also checks
+its own inputs and runtime capabilities. Fallbacks remain available.
 
-| Public operator | Direct-kernel eligibility | Apple/AArch64 `Auto` | x86 `Auto` |
+| Public operator | Inputs | Apple/AArch64 | x86 |
 | --- | --- | --- | --- |
-| `gemm` | FP32 NN/NT, `m>=2`, `n>=8`, `k>=8`, work `>=32768`; AVX2 also requires `n>=16` | direct NEON packed-B kernel | direct AVX2/FMA when available, otherwise scalar |
-| `cvtColor` packed U8 | supported RGB/BGR/BGRA/RGBA shuffle, alpha/drop-alpha, BGRA/RGBA-to-gray, and gray expansion; width `>=16`, pixels `>=256` | direct NEON interior with scalar tail; existing BGR/RGB-to-gray UI route is deliberately retained | existing UI/scalar route |
-| `cvtColor` YUV U8 | YUV444 interleaved, YUV420 planar/semi-planar, and packed YUV422 supported codes; pixels `>=256`, plus format-specific even dimensions | direct NEON luma/chroma conversion with scalar tail | existing UI/scalar route |
-| `resize` | `INTER_LINEAR`, U8C3, destination width `>=8`, destination pixels `>=256` | direct NEON; 0.5x uses a specialized average kernel, exact floor-0.75x uses flat-C3 Q16/Q8 mapping with two-stage 8-bit fixed-point interpolation, and other ratios use the float NEON table-gather kernel | existing UI/scalar route; exact floor-0.75x uses the byte-exact fixed scalar reference |
+| [`gemm`](gemm-optimization.md) | Eligible FP32 NN/NT and packed B | NEON, plus SME for selected FP32 NN tiles on macOS | AVX2/FMA on eligible FP32 shapes |
+| `cvtColor` packed U8 | Channel reordering, adding or dropping alpha, gray conversions | NEON shuffles and gray expansion, UI for BGR/RGB to gray | AVX2 for eligible BGR to RGB or BGRA shuffles |
+| `cvtColor` YUV U8 | Interleaved, planar, semi-planar and packed formats with format-specific size requirements | NEON on selected YUV444, YUV420 and YUV422 conversions | AVX2 on eligible planar and semi-planar YUV420 decodes, UI on BGR to interleaved YUV |
+| `resize` | U8 C3 `INTER_LINEAR` | NEON averaging at 0.5×, fixed Q16/Q8 at floor(0.75×), float table lookup for other eligible sizes | Q11 at floor(0.75×), AVX2 for eligible windows and a scalar tail |
+| [Pipeline](pipeline-module-design.md) | Packed U8 to F32 model inputs | NEON on eligible Nearest and Linear chains | AVX2 on eligible Nearest and Linear chains |
 | `Sobel` / `Scharr` | 3x3 U8 C1/C3/C4 to S16/F32, first derivative in one axis, scale 1, delta 0, replicate/reflect101 border, workload `>=256` | shared direct NEON three-row interior; scalar border and overlapping NEON tail | existing UI/scalar route |
 | `spatialGradient` | U8C1, replicate/reflect101 border, pixels `>=256` | shared direct NEON three-row kernel emits dx/dy together | existing UI/scalar route |
 | `reduce` | 2D F32C1 to F32C1, axis 0/1, SUM/AVG/SUM2, at least 4 columns | axis 0 streams four source rows at a time into 256-row F32 blocks, then uses F64 merge and an F64 exceptional-value fallback; axis 1 uses direct F64 multi-accumulators | existing UI/scalar route |
@@ -126,23 +127,32 @@ or scalar implementation.
 | `meanStdDev` | unmasked F32C3, at least 4 pixels per row | two-pass deinterleaved NEON load with centered F64 variance accumulation | existing UI/scalar route |
 | `inRange` | U8C1/C3/C4 with scalar lower/upper bounds, at least 16 pixels per row | inclusive NEON compare; C3/C4 use deinterleaved loads and channel-mask reduction; scalar tail | existing UI/scalar route |
 
-`NeonOnly` may force eligible AArch64 kernels for correctness tests.
-`OpenCVUIOnly` and `ScalarOnly` never enter a direct NEON kernel. Benchmark
-rows record the actual route as
-`algorithm_path -> dispatch_path -> isa_observed -> kernel_route`; the current
-archived full product report observed 30 direct-NEON rows (10 GEMM, 10 color,
-2 resize, 6 Sobel, 1 Scharr, and 1 spatial-gradient row). The current
-`CORE_MAT_NEON` focused diagnostic adds 76 observed direct-NEON rows across
-reduce, norm, normalize, meanStdDev, and inRange; a new clean full
-product report remains the archival source of truth after these changes are
-committed.
+The [Resize tutorial](tutorial/how_to_speedup_resize/README.md) explains
+the ARM fixed-point algorithm. Both architectures use their own matching
+scalar reference. Keep the OpenCV tolerance and the byte-exact comparison
+between optimized and scalar outputs for each fixed-point path.
+
+See [P10](p10-performance.md) for the measured inputs. U8 C3 blending and
+the x86 rolling box mean use Universal Intrinsics. F32 affine translation
+can reduce work with a scalar scanline loop. The dispatch tag alone does
+not identify the algorithm.
+
+### Stability check
+
+In the August Core/Mat audit, 69 of 76 retained NEON cases met the
+three-run latency spread limit of 5%. Six odd-ROI `norm` cases and one
+odd-ROI L1 `normalize` case exceeded it. To close this check, repeat
+[`CORE_MAT_NEON_RETAINED`](../benchmark/opencv_compare/README.md) on an
+isolated ARM64 host. Run three single-thread Release sessions with
+`--profile stable --warmup 5 --iters 100 --repeats 5`, retaining all 76
+cases, checksums and observed routes in each run.
 
 ## 8. OpenCV Comparison Policy
 
 The optional OpenCV comparison defaults to product `Auto` dispatch so eligible
-specialized NEON/AVX2 kernels are measured before OpenCV UI and scalar
-fallbacks. Diagnostic `cvh_ui` runs force `OpenCVUIOnly` and reject `neon` or
-`avx2`; `cvh_scalar` runs reject every accelerated dispatch. All modes use the
+specialized SME, NEON and AVX2 kernels are measured before OpenCV UI and scalar
+fallbacks. Diagnostic `cvh_ui` runs force `OpenCVUIOnly` and exclude all direct ISA kernels.
+The `cvh_scalar` runs reject every accelerated dispatch. All modes use the
 same public target and report the actual per-case dispatch tag.
 
 ## 9. Source Ownership
@@ -156,6 +166,8 @@ same public target and report the actual per-case dispatch tag.
 | OpenCV UI facade | `include/cvh/core/simd/opencv_ui.h` |
 | Core reduction/statistics NEON | `include/cvh/core/detail/reduction_neon.hpp` |
 | Core packed inRange NEON | `include/cvh/core/detail/inrange_neon.hpp` |
+| U8 C3 fixed-point resize | [`resize_fixed_u8c3.hpp`](../include/cvh/imgproc/detail/resize_fixed_u8c3.hpp) |
+| Pipeline selection | [`planner.hpp`](../include/cvh/pipeline/detail/planner.hpp) |
 | CMake propagation | `CMakeLists.txt` |
 
 ## 10. Validation
