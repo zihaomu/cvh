@@ -12,7 +12,7 @@ fixed during measurement. Revalidate any change to those inputs.
 | P11.2 · Full comparison | Complete | Three single-thread Release Auto runs on M5 and EPYC, matching metadata, raw data, reports and README. |
 | P11.3 · Regression review | Blocked on performance | Check internal regressions, the 76 retained Core cases and PF1–PF6 in both cache modes. Keep failed gates visible. |
 | P11.4 · Distribution | Preflight passed | Verify platform CI, sanitizers, upstream comparisons and external consumers of the source archive. |
-| P11.5 · Release materials | In progress | Prepare CHANGELOG.md, CONTRIBUTING.md, SECURITY.md, release notes and a versioned archive with independent checksum verification. |
+| P11.5 · Release materials | Preflight passed | Prepare CHANGELOG.md, CONTRIBUTING.md, SECURITY.md, release notes and a versioned archive with independent checksum verification. |
 | P11.6 · Publication | On hold | Resolve release blockers, verify the final revision and obtain publication approval before tagging or publishing. |
 
 Use the [release checks](ci.md#7-release-checks) and the
@@ -103,3 +103,12 @@ Review the [changelog](../CHANGELOG.md), [release notes](release-notes-0.1.0.md)
 [contribution guide](../CONTRIBUTING.md) and
 [private reporting instructions](../SECURITY.md). All version references
 use `0.1.0`. Keep the release marked unreleased until the publication step.
+
+The unpublished source archive `cvh-0.1.0-da589402e258.tar.gz` came from
+[da58940](https://github.com/zihaomu/cvh/commit/da589402e2586f650b62ac1a853346f031913b0e).
+Its SHA-256 was
+`03f793b98905a52c4a9d6df7c59ea56cd6067760aa3ec2414dfe658db2362edc`.
+The Git archive commit, contents and executable bits matched all 865 files.
+The 578 frozen inputs matched the [comparison manifest](../benchmark/opencv_compare/results/2026-12-25-product-auto/compare-inputs.sha256).
+macOS `shasum`, a separate Python digest and Linux `sha256sum` agreed. A
+later source revision needs a new archive and a new checksum.
