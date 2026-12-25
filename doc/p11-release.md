@@ -37,3 +37,11 @@ and described PF1–PF6 using an earlier experiment. Replaying the August M5
 LUT-consumed sessions and the December M5 sessions produced byte-identical
 aggregate CSVs before and after the wording change. The timing thresholds
 and validation rules are unchanged.
+
+## P11.4 distribution checks
+
+Use the [source archive procedure](ci.md#verify-a-local-source-archive).
+Run the examples outside the source tree with an installed package, direct
+headers with optimization disabled and FetchContent pinned to a full Git
+revision. Check header origins and runtime library dependencies. Validate
+the final archive separately from the benchmark runs.
