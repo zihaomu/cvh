@@ -12,18 +12,12 @@ Core 和 Imgproc 按算子计时，Pipeline 另测整条模型输入链。
 - 只比较 header-only 产物，不依赖 OpenCV，不依赖需要编译的 `.cpp` 扩展层。
 - baseline 和 candidate 必须使用同一组 case、同一套输入生成规则、同一套编译参数和同一台机器。
 - baseline 可以来自旧 commit、上一版发布产物、或同一二进制内强制 scalar fallback 的诊断行。
-- baseline 和 candidate 都使用各自 commit 的 canonical
-  `cvh::headers` benchmark target。
+- 比较版本时，两边共用当前的基准源码和 CMake 配置，分别编译对应版本的 `cvh::headers`。
 - 结果用于本项目优化决策，可以作为 CI gate。
 
-推荐输出位置：
-
-```text
-benchmark/results/internal/<suite>/<profile>/baseline.csv
-benchmark/results/internal/<suite>/<profile>/current.csv
-benchmark/results/internal/<suite>/<profile>/report.md
-benchmark/results/internal/<suite>/<profile>/meta.json
-```
+每次运行在构建目录旁创建独立的结果目录。`meta.json` 记录版本、二进制摘要和
+配对顺序。每个模块保留每轮原始 CSV、汇总 JSON 和 Markdown。两套测试都执行完再
+返回最终状态，已有报告保留在原目录。
 
 推荐实现名：
 
@@ -133,12 +127,30 @@ F32 数学 case 包含 `EXP`、`LOG`、`POW(power=1.75)`、`POW(power=3)` 和
 `PATCH_NANS`。它们同样支持 `--dispatch scalar|auto`；通用幂与整数幂分开记录，避免
 `exp(log(x) * power)` 的成本掩盖整数 exponentiation-by-squaring fast-path。
 
-runner 已支持通过 `git worktree` 拉起旧版本，例如：
+### 配对验收
 
-```text
-benchmark/internal/run_header_regression.sh --baseline-ref <git-ref> --suite core_mat --profile quick
-benchmark/internal/run_header_regression.sh --baseline-ref <git-ref> --suite imgproc --profile quick
+先用同一可执行文件做 A/A 对照，再指定基线对比两个版本。以下命令在仓库根目录运行。
+
+```bash
+benchmark/internal/run_header_regression.sh --control --suite all --profile stable --pairs 3
+benchmark/internal/run_header_regression.sh --baseline-ref b909b5c --suite all --profile stable
 ```
+
+- `stable` 要求 Release 构建。默认单线程，预热 2 次，每批 20 次，采样 5 批，按 AB、BA 交替执行六对。
+  A 始终是基线。对可能在前几次迭代就退出的 `IS_CONTOUR_CONVEX`，每批至少
+  4,096 次调用，以 CSV 中的实际次数为准。旧批量的记录仍可单独重放。
+- 先核对冻结清单、输入尺寸、采样参数、校验和及各版本内部的路径一致性。
+  允许两个版本间有记录的路径变化。缺项、中位耗时为零或校验和变化都使证据无效。
+- 每轮用候选耗时中位数除以基线耗时中位数。对 CSV 的十进制数做精确比值比较，
+  等于 1.08 通过。只要一对超限就保留失败。至少三对且每对都超限时，报告会标记
+  `repeated`，优先复核。A/A 也超限时先查负载、计时和二进制布局。
+- `0` 表示逐对通过，`1` 表示存在超限，`2` 表示证据无效。先处理无效记录，
+  再分析有效记录里的超限分布。任何一次失败都不能被整套几何均值抵消。
+- 重放已有 CSV 时，向 `python3 benchmark/common/benchmark_report.py internal
+  --suite imgproc --stable` 逐对追加 `--baseline A.csv --current B.csv`，并指定
+  `--output-json` 和 `--output-md`。`--control` 只用于同一二进制的两组实测。
+  [P11 原始数据](opencv_compare/results/2026-12-25-p11-regressions/README.md)
+  也由 `python3 -B benchmark/common/test_benchmark_report.py` 在 CI 重放。
 
 ## Mode B: OpenCV Upstream Compare
 
@@ -308,10 +320,10 @@ Pipeline 的内部回归 target 是 `cvh_benchmark_pipeline_header`；与 OpenCV
 
 建议 gate：
 
-- 内部回归 quick：默认允许最多 `8%` slowdown。
-- 内部回归 stable：对已接受 fast path 应收紧到 `5%` 左右；噪声大的平台可 log-only。
-- OpenCV 对比：默认不 fail，只输出 `OpenCV/CVH` 和 unsupported cases。
-- 只有当某个 fast path 已经以 benchmark 证据进入支持表，才为它设置硬性性能门槛。
+- `quick` 用于本地预检，默认上限为 8%。
+- `stable` 按[配对验收](#配对验收)判定。ARM64 保留用例的三轮 5% 极差
+  是单独的[稳定性检查](../doc/cpu-optimization.md#stability-check)。
+- OpenCV 全量速度比用于报告，不能覆盖内部回退。
 
 ## Measurement Rules
 

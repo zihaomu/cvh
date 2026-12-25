@@ -88,7 +88,7 @@ Args parse_args(int argc, char** argv)
 std::string fmt(double value)
 {
     std::ostringstream oss;
-    oss << std::fixed << std::setprecision(6) << value;
+    oss << std::fixed << std::setprecision(9) << value;
     return oss.str();
 }
 
@@ -2137,7 +2137,7 @@ void append_v01_shape_rows(const Args& args,
     const std::size_t bytes = elements * sizeof(cvh::Point);
     cvh::Rect rectangle;
     double scalar = 0.0;
-    bool boolean = false;
+    volatile bool boolean = false;
     cvh::Moments moment_values;
     std::vector<cvh::Point> point_output;
 
@@ -2213,8 +2213,12 @@ void append_v01_shape_rows(const Args& args,
         [&]() { cvh::convexHull(points, point_output, false); },
         [&]() { return hash_v01_points(point_output); },
         rows);
+    // A concave input can return after the first few points. Amortize the
+    // clock resolution and record the actual batch size in this row.
+    Args convex_args = args;
+    convex_args.iters = std::max(args.iters, 4096);
     append_v01_operator_row(
-        args,
+        convex_args,
         "IS_CONTOUR_CONVEX",
         "S32_POINTS",
         "CV_32S",

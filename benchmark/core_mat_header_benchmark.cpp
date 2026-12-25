@@ -178,7 +178,7 @@ std::string shape_name(const ShapeCase& shape)
 std::string fmt(double value)
 {
     std::ostringstream oss;
-    oss << std::fixed << std::setprecision(6) << value;
+    oss << std::fixed << std::setprecision(9) << value;
     return oss.str();
 }
 
