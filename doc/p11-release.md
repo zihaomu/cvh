@@ -10,7 +10,7 @@ fixed during measurement. Revalidate any change to those inputs.
 | --- | --- | --- |
 | P11.1 · Scope | Complete | Consolidate docs, freeze API, pass the documentation checks. |
 | P11.2 · Full comparison | Complete | Three single-thread Release Auto runs on M5 and EPYC, matching metadata, raw data, reports and README. |
-| P11.3 · Regression review | Layout checks in progress · release blocked | Check internal regressions, the 76 retained Core cases and PF1–PF6 in both cache modes. Keep failed gates visible. |
+| P11.3 · Regression review | Layout review complete · release blocked | Check internal regressions, the 76 retained Core cases and PF1–PF6 in both cache modes. Keep failed gates visible. |
 | P11.4 · Distribution | Preflight passed | Verify platform CI, sanitizers, upstream comparisons and external consumers of the source archive. |
 | P11.5 · Release materials | Preflight passed | Prepare CHANGELOG.md, CONTRIBUTING.md, SECURITY.md, release notes and a versioned archive with independent checksum verification. |
 | P11.6 · Publication | On hold | Resolve release blockers, verify the final revision and obtain publication approval before tagging or publishing. |
@@ -35,8 +35,8 @@ The switch from Xeon to EPYC prevents a direct Linux regression comparison.
 | --- | --- | --- |
 | A · Measurement and replay | Mechanism verified · timing still blocked | Keep every 8% breach, reject invalid input, separate isolated and repeated misses and validate output checksums. |
 | B · Repeated regressions | Rechecked · no product change accepted | Use identical inputs and alternating pairs to recheck the EPYC color, threshold and pyramid cases. Test in-place RGB swaps, tails and ROI. Reject collateral regressions. |
-| C · GCC layout | Link identities verified · timing in progress | Relink identical objects, verify actual addresses and quantify timing changes without editing the kernels. Preserve the 8% gate. |
-| D · Independent retest | In progress | Recheck the two-pixel F32 swap and the standalone shorter pyramid loop over all layouts with the same cases, checksums and dispatch. |
+| C · GCC layout | Complete · no compiler flag change | Relink identical objects, verify actual addresses and quantify timing changes without editing the kernels. Compare pre-P10 with the current headers independently. Preserve the 8% gate. |
+| D · Independent retest | Complete · neither edit accepted | Recheck the two-pixel F32 swap and the standalone shorter pyramid loop over all layouts with the same cases, checksums and dispatch. |
 
 Keep the pre-P10 and frozen comparisons distinct. Use a same-binary control
 to characterize measurement scatter. Neither a noisy control nor a favorable
@@ -47,8 +47,17 @@ unchanged objects and checks the actual offsets of linked symbols.
 All six zero-padding binaries matched the digests from the earlier
 two-pixel and pyramid experiments. Each build covered four entry positions
 modulo 64. Keep individual failures even when a case changes direction.
-Test 64-byte function alignment separately with the same workloads.
-No linker or compiler setting changes for downstream users.
+[Forcing 64-byte alignment](../benchmark/opencv_compare/results/2026-12-25-p11-layout/README.md#candidate-retest)
+kept the target gains but introduced a 25.2% sparse connected-components
+slowdown in six of six F32 pairs. Keep the existing compiler and linker
+settings. Both candidates still have misses under the original gate.
+
+The [four-layout historical control](../benchmark/opencv_compare/results/2026-12-25-p11-layout/README.md#historical-control)
+recorded 370 misses in 4,896 internal comparisons. Five cases exceeded
+8% in all 24 pairs. At 640×480, F32 BGR-to-RGB and the three-level U8
+pyramid cost 79.8% and 13.6% more across the four layouts. The unchanged
+U8 C1 threshold missed six times on the original link and only once in
+18 pairs on the others. Investigate the color and pyramid paths first.
 
 The [paired runner](../benchmark/readme.md#配对验收) alternates order and
 compiles both revisions with the same harness. Stable comparisons require
@@ -89,13 +98,19 @@ positive medians for every new convexity measurement.
 [Five follow-up experiments](../benchmark/opencv_compare/results/2026-12-25-p11-gates/README.md#isolated-product-experiments)
 kept output checksums and passed targeted tests, but each had other cases
 over the limit in every pair on at least one host. All were rejected.
-The strongest lead for a future change is the shorter pyramid loop.
-It lowered 640×480 three-level pyramid latency by 16.6% in the EPYC full
-comparison and 23.2% internally while deleting a second packing path.
-The full comparison exceeded the limit on three unrelated Core cases.
-The same header edit shifted the unchanged threshold by 33.0% internally
-and only 0.3% in the full comparison. Compare independent builds on
-a quiet host before attributing those effects or revisiting the patch.
+The [layout retest](../benchmark/opencv_compare/results/2026-12-25-p11-layout/README.md#candidate-retest)
+confirmed gains on EPYC. At 640×480, two-pixel F32 BGR-to-RGB took
+40.1% less time internally and 37.3% less in the full driver. The
+shorter three-level pyramid loop saved 23.6% and 17.2% respectively.
+
+Keep both patches outside the headers. On the full odd-size copy,
+both edits missed 24/24. The [independent controls](../benchmark/opencv_compare/results/2026-12-25-p11-layout/README.md#odd-size-copy-and-decision)
+did not reproduce that pattern even on the original binaries.
+The pyramid target missed twice in the additional six original-link
+pairs. Recheck F32 first on a quiet host with the same-binary control,
+then pyramid separately. Require the unchanged gate and M5 checks.
+The layout tool merged in [PR #25](https://github.com/zihaomu/cvh/pull/25)
+after [all six jobs passed](https://github.com/zihaomu/cvh/actions/runs/51744501285).
 
 ## P11.3 report validation
 
@@ -113,8 +128,8 @@ returned 1 on both hosts. M5 had 574 misses in 5,518 valid comparisons
 and two invalid zero timings. EPYC had 297 misses in 5,520 comparisons.
 Both kept all internal checksums. The M5 retained Core check still had
 40 of 76 rows above the spread limit in a second run set. The highest
-priority EPYC regression is the F32 three-channel red/blue swap. Verify
-it separately from threshold and pyramid results that differed by harness.
+priority EPYC regression remains the F32 three-channel red/blue swap.
+The independent retest above separates it from the threshold findings.
 
 ### Rejected F32 reorder experiments
 
