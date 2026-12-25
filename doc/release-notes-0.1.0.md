@@ -35,6 +35,8 @@ in 127 and 114 cases respectively. Check the per-operation results for
 your inputs. The remaining BGR-to-NV12 comparison lacked a reference.
 
 The [Pipeline measurements](pipeline-performance-proof-plan.md) distinguish
-temporary storage from latency. Performance varies by recipe, CPU and cache
-mode. An application targeting an ARM Linux device should measure on that
+temporary storage from latency. On both hosts the fused runs used one
+execution group, zero full-frame intermediates and zero workspace bytes.
+None of the twelve recipe and cache mode combinations on either host met
+all speed, confidence and stability criteria. An application targeting an ARM Linux device should measure on that
 device before relying on a speedup.

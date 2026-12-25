@@ -188,7 +188,7 @@ cmake -S consumer -B installed -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$
 cmake -S consumer -B direct -DCMAKE_BUILD_TYPE=Release -DCVH_SOURCE="$work/$name" -DCVH_ENABLE_OPTIMIZATION=OFF
 for mode in installed direct; do
   cmake --build "$mode" --parallel 2
-  ctest --test-dir "$mode" --no-tests=error --output-on-failure
+  (cd "$mode" && ctest --no-tests=error --output-on-failure)
 done
 ```
 
