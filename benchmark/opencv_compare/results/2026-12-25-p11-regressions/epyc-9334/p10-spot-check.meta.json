@@ -1,0 +1,55 @@
+{
+  "baseline": "0802c8ca2cbae2308fdacaef2e8c7e22c35b415b",
+  "reference": "d48bf69f65444a13f8a34b8982b083c1b78fa0e8",
+  "options": "--profile full --impl cvh_auto --threads 1 --warmup 2 --iters 10 --repeats 5",
+  "build": "Release C++17 -O3 -DNDEBUG, default target with CVH_ENABLE_OPTIMIZATION=ON",
+  "hosts": {
+    "m5": "Apple M5, macOS arm64, Apple Clang 21.0.0, OS scheduler",
+    "x86": "AMD EPYC 9334, Linux x86-64, GCC 13.3, taskset -c 24, IPP off"
+  },
+  "order": [
+    "1A",
+    "1B",
+    "2B",
+    "2A",
+    "3A",
+    "3B"
+  ],
+  "roles": {
+    "A": "baseline",
+    "B": "candidate"
+  },
+  "reduction": "100 * (1 - median(B.cvh_ms / A.cvh_ms)) for each case over three pairs",
+  "results_per_invocation": {
+    "OK": 369,
+    "UNSUPPORTED": 1
+  },
+  "scope": "P11 diagnosis using an extended selection of rows from the December 24 P10 comparisons. Same endpoints as the archived P10 records. No acceptance thresholds changed.",
+  "runs": [
+    {
+      "batch": "P10.1",
+      "host": "x86",
+      "candidate_headers": "dad21d5",
+      "started_utc": "Thu Dec 24 07:52:36 UTC 2026",
+      "baseline_binary_sha256": "2e1bccc57a12fc2f89f06cd0c7228e70d12f7cd762f747528644f6fc5490bfd0",
+      "candidate_binary_sha256": "04c0fd3a754b7410f7c2732f168e895d7c13b3c8a524987517715f4a2e3b0887"
+    },
+    {
+      "batch": "P10.2",
+      "host": "x86",
+      "candidate_headers": "af9abdb",
+      "started_utc": "Thu Dec 24 08:00:13 UTC 2026",
+      "baseline_binary_sha256": "2e1bccc57a12fc2f89f06cd0c7228e70d12f7cd762f747528644f6fc5490bfd0",
+      "candidate_binary_sha256": "0d9b7bbcf53afcad6bbf462d2355fe095dea00067e4fa12018f186a3cdda6f95"
+    },
+    {
+      "batch": "P10.5",
+      "host": "x86",
+      "candidate_headers": "93c318e with the reviewed overlap fix in adaptive_threshold.h and box_filter_impl.hpp",
+      "started_utc": "Thu Dec 24 08:21:10 UTC 2026",
+      "baseline_binary_sha256": "2e1bccc57a12fc2f89f06cd0c7228e70d12f7cd762f747528644f6fc5490bfd0",
+      "candidate_binary_sha256": "f3d0e426d4603433528118c568d07d3753419972c3cbdc4bfe7a2b81338e162c"
+    }
+  ],
+  "csv_sha256": "2e25d4d5f2048510d9075a5460d2837e3d52b5ae2c2d521e6e7ae7f4de918e86"
+}

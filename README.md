@@ -8,44 +8,45 @@ OpenCV-style types and call patterns without linking the OpenCV libraries.
 Include the headers directly or link an interface CMake target—there is no
 required library build step.
 
-[Documentation](doc/README.md) · [Usage](#usage) · [API coverage](doc/opencv-core-imgproc-api-coverage.md) · [Tutorials](doc/tutorial/README.md)
+[Documentation](doc/README.md) · [0.1.0 release notes (unreleased)](doc/release-notes-0.1.0.md) · [Usage](#usage) · [API coverage](doc/opencv-core-imgproc-api-coverage.md) · [Tutorials](doc/tutorial/README.md)
 
 ## Performance vs OpenCV
 
-On a synthetic 1920 × 1080 grayscale image, `Canny` took **6.03 ms** with
-cvh and **29.55 ms** with OpenCV on Apple M5. On Intel Xeon the same
-case took **4.80 ms** and **39.78 ms**, respectively.
+On a synthetic 1920 × 1080 grayscale image, `Canny` took **5.48 ms** with
+cvh and **27.95 ms** with OpenCV on Apple M5. On AMD EPYC 9334 the same
+case took **4.69 ms** and **32.46 ms**, respectively.
 
 **OpenCV time ÷ cvh time** · Higher favors cvh. At **2×**, cvh takes half the time.
 
-| Selected operation and input | Cases | Apple M5 · macOS | Xeon 8573C · Linux |
+| Selected operation and input | Cases | Apple M5 · macOS | EPYC 9334 · Linux |
 | :--- | ---: | ---: | ---: |
-| `Canny` · grayscale, 3×3, L1 | 4 | 4.99× | 8.00× |
-| `filter2D` · 3×3 cross kernel | 10 | 2.20× | 1.54× |
-| `remap` · float and fixed-point maps | 8 | 1.84× | 1.27× |
-| `warpPerspective` · bilinear, U8 C3 | 4 | 1.35× | 1.07× |
-| `Sobel` · 3×3 horizontal derivative | 6 | 1.28× | 1.56× |
-| `transpose` · U8 and F32 | 16 | 1.18× | 1.06× |
-| `divide` · U8 and F32 | 16 | 1.06× | 1.00× |
-| `resize` · bilinear and nearest | 10 | 0.77× | 0.54× |
-| `cvtColor` · packed color and YUV | 17 | 0.75× | 0.37× |
-| **All comparable cases** | 369 | **1.001×** | **0.945×** |
+| `Canny` · grayscale, 3×3, L1 | 4 | 5.10× | 6.76× |
+| `warpAffine` · bilinear translation | 9 | 3.02× | 2.14× |
+| `filter2D` · 3×3 cross kernel | 10 | 2.20× | 1.13× |
+| `remap` · float and fixed-point maps | 8 | 1.94× | 1.00× |
+| `warpPerspective` · bilinear, U8 C3 | 4 | 1.32× | 0.99× |
+| `Sobel` · 3×3 horizontal derivative | 6 | 1.32× | 1.65× |
+| `transpose` · U8 and F32 | 16 | 1.16× | 1.20× |
+| `divide` · U8 and F32 | 16 | 1.06× | 0.54× |
+| `resize` · bilinear and nearest | 10 | 0.78× | 0.73× |
+| `cvtColor` · packed color and YUV | 17 | 0.78× | 0.41× |
+| **All comparable cases** | 369 | **1.020×** | **0.817×** |
 
-cvh was faster in **134 of 369** cases on Apple M5 and **160 of 369** on Linux.
-Each operator row includes all comparable variants. The total covers the full
-suite, including operations outside this selection.
+cvh was faster in **127 of 369** cases on Apple M5 and **114 of 369** on EPYC.
+Each row includes all comparable variants for the selected operator.
+The total includes the rest of the suite. Color conversion and division
+remain significant gaps on EPYC.
 
-**2026-12-23** · OpenCV 4.14.0-pre · Release · one thread · cvh Auto dispatch.
-Each cell is the geometric mean of per-case median ratios from three runs on
-the same host. The Linux measurements used a shared GitHub Actions runner.
+**2026-12-25** · cvh `5313fc2` · OpenCV 4.14.0-pre · Release · one thread · Auto.
+Each cell is the geometric mean of per-case median ratios from three runs.
+Compare each column against the OpenCV build on that host.
 
-**Latest performance report:** [Apple M5](benchmark/opencv_compare/results/2026-12-23-apple-m5-auto-opencv-upstream-performance.en.md) ·
-[Linux x86-64](benchmark/opencv_compare/results/2026-12-23-linux-x86-64-auto-opencv-upstream-performance.en.md) ·
+**Latest performance report:** [Apple M5](benchmark/opencv_compare/results/2026-12-25-apple-m5-auto-opencv-upstream-performance.en.md) ·
+[AMD EPYC 9334](benchmark/opencv_compare/results/2026-12-25-epyc-9334-auto-opencv-upstream-performance.en.md) ·
 [Method, build settings and raw data](benchmark/opencv_compare/results/README.md#current-snapshot)
 
-The [P10 results](doc/p10-performance.md) compare five later optimizations
-against earlier cvh builds on Apple M5 and AMD EPYC 9334. The table above
-uses the December 23 OpenCV comparison on M5 and Xeon.
+The [P10 results](doc/p10-performance.md) measure latency changes against
+earlier cvh builds on the same two hosts.
 
 ## Status
 
@@ -90,21 +91,50 @@ New optimized paths enter `cvh::headers` only after correctness and benchmark ac
 
 ## Usage
 
-The [optional ONNX classifier](doc/p9-model-input.md) reads a photo and
-writes model input directly into a CPU tensor allocated by ONNX Runtime.
+Use a C++17 compiler. The [examples](examples/) cover matrices, image I/O
+and model input. The [optional ONNX classifier](doc/p9-model-input.md) writes
+directly into a CPU tensor allocated by ONNX Runtime.
 
-For CMake users, `cvh::headers` propagates all required include roots. For non-CMake direct include usage, add both `include/` and `include/cvh/3rdparty/opencv_intrin/` to the compiler include path.
+### Install with CMake
+
+From the source directory, run the following with CMake 3.16 or newer.
+
+```bash
+cmake -S . -B build-package -DCMAKE_INSTALL_PREFIX="$PWD/build-package/prefix"
+cmake --install build-package
+```
+
+Configure your application with `CMAKE_PREFIX_PATH` pointing to that absolute
+prefix. After creating the `app` target, add these lines.
+
+```cmake
+find_package(cvh 0.1.0 EXACT CONFIG REQUIRED)
+target_link_libraries(app PRIVATE cvh::headers)
+```
+
+### Fetch a pinned revision
+
+This example pins the source revision used for the full comparison.
+
+```cmake
+include(FetchContent)
+FetchContent_Declare(cvh
+  GIT_REPOSITORY https://github.com/zihaomu/cvh.git
+  GIT_TAG 5313fc211f292899957a362a2f67ade99303a779)
+FetchContent_MakeAvailable(cvh)
+target_link_libraries(app PRIVATE cvh::headers)
+```
+
+### Include the headers directly
+
+Add both `include/` and `include/cvh/3rdparty/opencv_intrin/` to the
+compiler include path. The CMake target supplies both paths automatically.
 
 ```cpp
 #include <cvh/cvh.h>
 ```
 
-CMake integration:
-
-```cmake
-find_package(cvh CONFIG REQUIRED)
-target_link_libraries(app PRIVATE cvh::headers)
-```
+### CPU optimization and display
 
 Validated CPU optimizations are enabled by default. Project builds can select
 a fully scalar header configuration with `-DCVH_ENABLE_OPTIMIZATION=OFF`; the

@@ -162,6 +162,44 @@ Before publishing 0.1.0, verify the following on the release candidate.
 - Verify the source archive installs independently of the build tree.
   Publish the archive and checksum together and independently verify them.
 
+### Verify a local source archive
+
+Create the archive from the exact commit under review. Run these commands in
+Bash from a clean checkout with Git, gzip and shasum available. Keep the
+artifacts outside the checkout. Use a fresh destination for each revision.
+
+```bash
+set -euo pipefail
+rev=$(git rev-parse HEAD)
+version=$(cat VERSION.txt)
+name="cvh-$version-${rev:0:12}"
+work=$(mktemp -d)
+git archive --format=tar --prefix="$name/" "$rev" | gzip -n > "$work/$name.tar.gz"
+cd "$work"
+shasum -a 256 "$name.tar.gz" > "$name.tar.gz.sha256"
+shasum -a 256 -c "$name.tar.gz.sha256"
+test "$(gzip -cd "$name.tar.gz" | git get-tar-commit-id)" = "$rev"
+tar -xzf "$name.tar.gz"
+test "$(cat "$name/VERSION.txt")" = "$version"
+cmake -S "$name" -B package -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$work/prefix"
+cmake --install package
+cp -R "$name/examples" consumer
+cmake -S consumer -B installed -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$work/prefix"
+cmake -S consumer -B direct -DCMAKE_BUILD_TYPE=Release -DCVH_SOURCE="$work/$name" -DCVH_ENABLE_OPTIMIZATION=OFF
+for mode in installed direct; do
+  cmake --build "$mode" --parallel 2
+  (cd "$mode" && ctest --no-tests=error --output-on-failure)
+done
+```
+
+After the commit is available upstream, use the same external consumer with
+`-DCVH_REVISION="$rev"` in a separate build directory for FetchContent.
+The [CI workflow](../.github/workflows/ci.yml) uses the runner's Git checkout
+as a local mirror for this check. Confirm the fetched commit and inspect the
+include paths and dynamically linked libraries. Before publication, verify
+the archive digest independently on a second host and repeat the consumer
+checks there. A local archive alone does not establish a published release.
+
 ## 8. Maintenance Rules
 
 - Keep tests and benchmarks opt-in in the default product configure.

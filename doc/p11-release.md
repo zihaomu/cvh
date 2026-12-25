@@ -9,10 +9,10 @@ fixed during measurement. Revalidate any change to those inputs.
 | Step | Status | Exit criteria |
 | --- | --- | --- |
 | P11.1 · Scope | Complete | Consolidate docs, freeze API, pass the documentation checks. |
-| P11.2 · Full comparison | In progress | Three single-thread Release Auto runs on M5 and EPYC, matching metadata, raw data, reports and README. |
-| P11.3 · Regression review | Pending | Check internal regressions, the 76 retained Core cases and PF1–PF6 in both cache modes. Keep failed gates visible. |
-| P11.4 · Distribution | Pending | Verify platform CI, sanitizers, upstream comparisons and external consumers of the source archive. |
-| P11.5 · Release materials | Pending | Prepare CHANGELOG.md, CONTRIBUTING.md, SECURITY.md, release notes and a versioned archive with independent checksum verification. |
+| P11.2 · Full comparison | Complete | Three single-thread Release Auto runs on M5 and EPYC, matching metadata, raw data, reports and README. |
+| P11.3 · Regression review | Blocked on performance | Check internal regressions, the 76 retained Core cases and PF1–PF6 in both cache modes. Keep failed gates visible. |
+| P11.4 · Distribution | Preflight passed | Verify platform CI, sanitizers, upstream comparisons and external consumers of the source archive. |
+| P11.5 · Release materials | Preflight passed | Prepare CHANGELOG.md, CONTRIBUTING.md, SECURITY.md, release notes and a versioned archive with independent checksum verification. |
 | P11.6 · Publication | On hold | Resolve release blockers, verify the final revision and obtain publication approval before tagging or publishing. |
 
 Use the [release checks](ci.md#7-release-checks) and the
@@ -20,3 +20,135 @@ Use the [release checks](ci.md#7-release-checks) and the
 Performance thresholds and numerical tolerances stay fixed. Record the exact
 revision for each run and check for changes between that revision and any
 release artifact. A passing operator comparison alone cannot authorize release.
+
+## P11.2 measurements
+
+The [six full runs](../benchmark/opencv_compare/results/README.md#current-snapshot)
+used cvh `5313fc2` and OpenCV `d48bf69`. Each host recorded 369 valid cases and
+one unsupported BGR-to-NV12 reference. The geometric mean of OpenCV time
+divided by cvh time was 1.0201× on M5 and 0.8175× on EPYC 9334.
+The switch from Xeon to EPYC prevents a direct Linux regression comparison.
+
+## P11.3 report validation
+
+The Pipeline report now uses the supplied device label and reports timing
+decisions from the input rows. The previous template always named Apple M5
+and described PF1–PF6 using an earlier experiment. Replaying the August M5
+LUT-consumed sessions and the December M5 sessions produced byte-identical
+aggregate CSVs before and after the wording change. The timing thresholds
+and validation rules are unchanged.
+
+### Paired regressions
+
+The [six-pair replay](../benchmark/opencv_compare/results/2026-12-25-p11-regressions/README.md)
+returned 1 on both hosts. M5 had 574 misses in 5,518 valid comparisons
+and two invalid zero timings. EPYC had 297 misses in 5,520 comparisons.
+Both kept all internal checksums. The M5 retained Core check still had
+40 of 76 rows above the spread limit in a second run set. The highest
+priority EPYC regression is the F32 three-channel red/blue swap. Verify
+it separately from threshold and pyramid results that differed by harness.
+
+### Rejected F32 reorder experiments
+
+Two isolated edits to `reorder_three` kept the same API and reference.
+The [paired rows](../benchmark/opencv_compare/results/2026-12-25-p11-reorder.csv) and
+[metadata with both patches](../benchmark/opencv_compare/results/2026-12-25-p11-reorder.meta.json)
+record the full-profile sampling settings and binary digests. A is the
+P11 baseline and B is an experimental header. Each value below is the
+median of three paired B/A latency ratios for 640×480 F32 BGR-to-RGB.
+A value below 1 favors the edit.
+
+| Experiment | Apple M5 | EPYC 9334 | Decision |
+| --- | ---: | ---: | --- |
+| Constant red/blue offsets for three-channel output | 0.774×, repeat 0.776× | 0.935× | Reject. The EPYC slowdown against pre-P10 persisted and ten other cases exceeded 1.08 in all three pairs. |
+| Same offsets with a four-pixel F32 loop | 1.293× | 0.568× | Reject. M5 regressed in every pair. On EPYC both axis-1 extrema, checkRange and masked threshold regressed in every pair. Their median slowdowns were 22–25%. |
+
+The two additional M5 misses for the first edit, half-size resize and
+packed GEMM, did not repeat consistently in its second set. Both edits
+passed the local color dispatch tests and an in-place, strided F32 ROI
+round trip with optimization enabled and disabled. Neither edit entered
+the product. Check the compiler output and repeat the other affected
+cases before considering a replacement.
+
+### Pipeline results
+
+All 144 implementation rows on each host passed the scalar oracle.
+The 36 fused Auto runs per host satisfied the one-group and zero workspace,
+intermediate frame and allocation checks. The time ratios below divide
+OpenCV latency by fused Auto latency. The family and individual timing
+gates remain open. For example, PF3 hot measured 0.618× at the median
+on M5 and PF1 hot measured 0.444× on EPYC.
+
+| Host and raw sessions | Observed Auto ISA | Hot | Streaming | CV over 3% | Passing combinations |
+| --- | --- | ---: | ---: | ---: | ---: |
+| [Apple M5](../benchmark/results/opencv/pipeline/stable/2026-12-25-p11/apple-m5/proof.en.md) | NEON | 1.425× | 1.312× | 105/144 | 0/12 |
+| [AMD EPYC 9334](../benchmark/results/opencv/pipeline/stable/2026-12-25-p11/epyc-9334/proof.en.md) | AVX2 | 0.952× | 0.886× | 43/144 | 0/12 |
+
+Both hosts used the [same sources and platform settings](../benchmark/opencv_compare/results/README.md#builds-and-reproduction)
+as the full comparison. For each session number from 1 to 3, run
+`cvh_benchmark_pipeline_compare` with `--profile stable --cache-mode both
+--threads 1 --warmup 20 --iters 50 --repeats 15 --session N --ring-mib 64
+--output pipeline-N.csv`. Replay the three CSVs with
+[report_pipeline_proof.py](../scripts/report_pipeline_proof.py) in a fresh
+directory using `--label`, `--output-csv` and `--output-md`. Preserve the
+adjacent metadata. Both aggregate CSVs matched the original runs byte for byte.
+
+## P11.4 distribution checks
+
+Use the [source archive procedure](ci.md#verify-a-local-source-archive).
+Run the examples outside the source tree with an installed package, direct
+headers with optimization disabled and FetchContent pinned to a full Git
+revision. Check header origins and runtime library dependencies. Validate
+the final archive separately from the benchmark runs.
+
+The [frozen product CI](https://github.com/zihaomu/cvh/actions/runs/51562685679)
+passed all six jobs including upstream comparisons and sanitizers. Between
+`26df35c` and the local preflight package `da58940`, only documentation,
+benchmark results and the Pipeline reporting script changed.
+[PR #21](https://github.com/zihaomu/cvh/pull/21) passed the
+[six CI jobs](https://github.com/zihaomu/cvh/actions/runs/51704751029)
+and [ARM64 classifier check](https://github.com/zihaomu/cvh/actions/runs/51704750986)
+before merging as `1df1958`. Each later revision still requires its own CI.
+
+| External consumers of `da58940` | Installed | Scalar direct | Scalar FetchContent | Display |
+| --- | ---: | ---: | ---: | --- |
+| macOS arm64 · Apple Clang 21 · CMake 4.3.2 | 3/3 | 3/3 | 3/3 | Compiled |
+| Linux x86-64 · GCC 13.3 · CMake 4.4.2 | 3/3 | 3/3 | 3/3 | Compiled |
+
+The installed and direct builds used the unpacked archive. FetchContent
+used the same full commit via a local Git mirror on macOS and the public
+remote on Linux. All three configurations ran `mat`, `image` and
+`model_input`. The installed build also compiled `preview` without opening
+a window. The commands used the intended include paths and both `otool -L`
+and `ldd` found no cvh or OpenCV shared library dependency.
+
+## P11.5 release materials
+
+Review the [changelog](../CHANGELOG.md), [release notes](release-notes-0.1.0.md),
+[contribution guide](../CONTRIBUTING.md) and
+[private reporting instructions](../SECURITY.md). All version references
+use `0.1.0`. Keep the release marked unreleased until the publication step.
+
+The unpublished source archive `cvh-0.1.0-da589402e258.tar.gz` came from
+[da58940](https://github.com/zihaomu/cvh/commit/da589402e2586f650b62ac1a853346f031913b0e).
+Its SHA-256 was
+`03f793b98905a52c4a9d6df7c59ea56cd6067760aa3ec2414dfe658db2362edc`.
+The Git archive commit, contents and executable bits matched all 865 files.
+The 578 frozen inputs matched the [comparison manifest](../benchmark/opencv_compare/results/2026-12-25-product-auto/compare-inputs.sha256).
+macOS `shasum`, a separate Python digest and Linux `sha256sum` agreed. A
+later source revision needs a new archive and a new checksum.
+
+## P11.6 publication decision
+
+**Hold 0.1.0.** No tag or published artifact is part of this review.
+Distribution preflight passed, but the internal, retained Core and
+Pipeline checks above are still open.
+
+1. Resolve the repeated EPYC regressions and invalid zero timings. Recheck
+   Core on an isolated ARM64 host with per-case output checksums.
+2. Repeat the affected suites and PF1–PF6 against the frozen criteria.
+   Refresh the full comparison if any measured inputs change. Keep each
+   superseded measurement available for review.
+3. Verify CI on the final source revision, rebuild its archive and check
+   its consumers and digest on a second host. Update the unreleased notes
+   and obtain explicit publication approval before tagging `v0.1.0`.
