@@ -11,7 +11,7 @@ fixed during measurement. Revalidate any change to those inputs.
 | P11.1 · Scope | Complete | Consolidate docs, freeze API, pass the documentation checks. |
 | P11.2 · Full comparison | Complete | Three single-thread Release Auto runs on M5 and EPYC, matching metadata, raw data, reports and README. |
 | P11.3 · Regression review | Blocked on performance | Check internal regressions, the 76 retained Core cases and PF1–PF6 in both cache modes. Keep failed gates visible. |
-| P11.4 · Distribution | In progress | Verify platform CI, sanitizers, upstream comparisons and external consumers of the source archive. |
+| P11.4 · Distribution | Preflight passed | Verify platform CI, sanitizers, upstream comparisons and external consumers of the source archive. |
 | P11.5 · Release materials | In progress | Prepare CHANGELOG.md, CONTRIBUTING.md, SECURITY.md, release notes and a versioned archive with independent checksum verification. |
 | P11.6 · Publication | On hold | Resolve release blockers, verify the final revision and obtain publication approval before tagging or publishing. |
 
@@ -78,6 +78,24 @@ Run the examples outside the source tree with an installed package, direct
 headers with optimization disabled and FetchContent pinned to a full Git
 revision. Check header origins and runtime library dependencies. Validate
 the final archive separately from the benchmark runs.
+
+The [frozen product CI](https://github.com/zihaomu/cvh/actions/runs/51562685679)
+passed all six jobs including upstream comparisons and sanitizers. Between
+`26df35c` and the local preflight package `da58940`, only documentation,
+benchmark results and the Pipeline reporting script changed. Each PR and
+the eventual release revision still require their own CI.
+
+| External consumers of `da58940` | Installed | Scalar direct | Scalar FetchContent | Display |
+| --- | ---: | ---: | ---: | --- |
+| macOS arm64 · Apple Clang 21 · CMake 4.3.2 | 3/3 | 3/3 | 3/3 | Compiled |
+| Linux x86-64 · GCC 13.3 · CMake 4.4.2 | 3/3 | 3/3 | 3/3 | Compiled |
+
+The installed and direct builds used the unpacked archive. FetchContent
+used the same full commit via a local Git mirror on macOS and the public
+remote on Linux. All three configurations ran `mat`, `image` and
+`model_input`. The installed build also compiled `preview` without opening
+a window. The commands used the intended include paths and both `otool -L`
+and `ldd` found no cvh or OpenCV shared library dependency.
 
 ## P11.5 release materials
 
