@@ -292,25 +292,19 @@ def main() -> int:
     ]
 
     with args.output_md.open("w", encoding="utf-8") as output:
-        output.write(f"# cvh Pipeline Apple M5 {args.label}\n\n")
-        output.write(
-            "Status: device-bound evidence; no PF1-PF6 family or L4 claim is authorized.\n\n"
-        )
+        output.write(f"# cvh Pipeline · {args.label}\n\n")
         output.write("## Method\n\n")
-        output.write(
-            f"- Sessions: {', '.join(str(value) for value in sessions)}; "
-            "single-thread Release; warmup 20; 50 frames/sample; 15 samples.\n"
-        )
-        output.write("- Cache modes: hot and a 64 MiB input/output ring streaming mode.\n")
+        output.write(f"- Included sessions {', '.join(map(str, sessions))}.\n")
+        output.write("- See each input CSV for thread count, sampling and ring frame count.\n")
         output.write(
             "- Each CSV passed the independent scalar-oracle validation before timing.\n"
         )
         output.write(
-            f"- Stability gate: CV <= {args.cv_limit:.0%}; "
+            f"- The CV limit is {args.cv_limit:.0%}. "
             f"{len(unstable_rows)} of {len(predicate_keys) * len(sessions) * 4} "
             "implementation rows exceeded it.\n"
         )
-        output.write("- Inputs:\n")
+        output.write("- Input files\n")
         for path in args.inputs:
             output.write(f"  - `{path}`\n")
 
@@ -362,9 +356,9 @@ def main() -> int:
 
         output.write("\n## Structural evidence\n\n")
         output.write(
-            f"- L1 fused structure gate: {'pass' if structure_ok else 'fail'}; "
-            "all fused rows report one execution group, zero full-frame "
-            "intermediates, zero workspace bytes, and zero planned allocations/run.\n"
+            f"- L1 fused structure gate {'passed' if structure_ok else 'failed'}. "
+            "Requires one group, zero full-frame intermediates, zero workspace "
+            "bytes and zero planned allocations per fused run.\n"
         )
         output.write(
             "- OpenCV explicit temporary storage range: "
@@ -372,14 +366,11 @@ def main() -> int:
             "caller-owned output.\n"
         )
 
-        output.write("\n## Decision\n\n")
+        output.write("\n## Interpretation\n\n")
         output.write(
-            "- L1 is supported on this build. L2 remains supported for fusion over "
-            "the cvh staged chain, subject to each row's stability marker.\n"
-        )
-        output.write(
-            "- The PF1-PF6 family does not meet the OpenCV gate. PF1-PF4 Linear "
-            "predicates are materially slower than the optimized OpenCV chain.\n"
+            "- The timing gates apply only to the measured inputs and cache modes. "
+            "Check the device, actual dispatch, structure and sampling before "
+            "making a performance claim.\n"
         )
         passing_predicates = [
             row
@@ -394,18 +385,14 @@ def main() -> int:
                 for row in passing_predicates
             )
             output.write(
-                "- Exact device-bound predicates passing all frozen gates: "
-                f"{labels}. This does not authorize a family or edge-device claim.\n"
+                "- The following cases passed the timing gates. "
+                f"{labels}. Edge-device claims require separate target measurements.\n"
             )
         else:
             output.write(
                 "- No exact predicate passes every frozen speed, confidence, and "
                 "stability gate.\n"
             )
-        output.write(
-            "- PF6 is near parity in hot mode and slower in streaming mode. "
-            "No edge-device claim is permitted without two ARM Linux devices.\n"
-        )
 
     return 0
 

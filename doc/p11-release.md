@@ -11,8 +11,8 @@ fixed during measurement. Revalidate any change to those inputs.
 | P11.1 · Scope | Complete | Consolidate docs, freeze API, pass the documentation checks. |
 | P11.2 · Full comparison | Complete | Three single-thread Release Auto runs on M5 and EPYC, matching metadata, raw data, reports and README. |
 | P11.3 · Regression review | In progress | Check internal regressions, the 76 retained Core cases and PF1–PF6 in both cache modes. Keep failed gates visible. |
-| P11.4 · Distribution | Pending | Verify platform CI, sanitizers, upstream comparisons and external consumers of the source archive. |
-| P11.5 · Release materials | Pending | Prepare CHANGELOG.md, CONTRIBUTING.md, SECURITY.md, release notes and a versioned archive with independent checksum verification. |
+| P11.4 · Distribution | In progress | Verify platform CI, sanitizers, upstream comparisons and external consumers of the source archive. |
+| P11.5 · Release materials | In progress | Prepare CHANGELOG.md, CONTRIBUTING.md, SECURITY.md, release notes and a versioned archive with independent checksum verification. |
 | P11.6 · Publication | On hold | Resolve release blockers, verify the final revision and obtain publication approval before tagging or publishing. |
 
 Use the [release checks](ci.md#7-release-checks) and the
@@ -28,3 +28,12 @@ used cvh `5313fc2` and OpenCV `d48bf69`. Each host recorded 369 valid cases and
 one unsupported BGR-to-NV12 reference. The geometric mean of OpenCV time
 divided by cvh time was 1.0201× on M5 and 0.8175× on EPYC 9334.
 The switch from Xeon to EPYC prevents a direct Linux regression comparison.
+
+## P11.3 report validation
+
+The Pipeline report now uses the supplied device label and reports timing
+decisions from the input rows. The previous template always named Apple M5
+and described PF1–PF6 using an earlier experiment. Replaying the August M5
+LUT-consumed sessions and the December M5 sessions produced byte-identical
+aggregate CSVs before and after the wording change. The timing thresholds
+and validation rules are unchanged.
