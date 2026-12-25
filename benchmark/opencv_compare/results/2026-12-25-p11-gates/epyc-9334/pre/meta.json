@@ -1,0 +1,111 @@
+{
+  "suite": "imgproc",
+  "harness": "996b8078b75dbcd3fb3e157e87dc2f56db3ff7df",
+  "binary_sha256": {
+    "pre": "e43a6f1249670974faf6e3e1d4c9f64063a8802495e32fd12d2797fe1f859029",
+    "baseline": "42c6915aca57e0417a9a00fef4069e401e494bcec6f74a09e819be925125db9a",
+    "candidate": "88e6d677a6a7405674def74907cce2f1cc7a7adc0a047b59467a97bdad4bd95b"
+  },
+  "sampling": "--profile stable --warmup 2 --iters 20 --repeats 5",
+  "session_order": [
+    "pre baseline candidate",
+    "candidate baseline pre",
+    "baseline candidate pre",
+    "pre candidate baseline",
+    "candidate pre baseline",
+    "baseline pre candidate"
+  ],
+  "csv_sha256": {
+    "imgproc_s1_pre.csv": "4cd6f898280102eecb33f1e39f51419d54f2be29387e443fe446dad3a6e21448",
+    "imgproc_s1_baseline.csv": "362c54b4dd3bdf7222a8d44a1c2f153a501b6bcd22578fc7a0b371deeacbafb8",
+    "imgproc_s1_candidate.csv": "e485772c97d27cec0c06e959bfb263848f13802e6a226240d831af19d4d56a9f",
+    "imgproc_s2_pre.csv": "18605ead7bb0a640331dad5ec06a1c838d4198832c7d6e39eeb5bed8c63eb58d",
+    "imgproc_s2_baseline.csv": "28a691598eac01a2aa29c0b52f23f0c13fe20a0edf6a6f72e64d0bfb0d4a3da8",
+    "imgproc_s2_candidate.csv": "d1a9ac7b5f144ac9fe6cf39bf80cedbce50693d04b04ab3fc416048e256852b8",
+    "imgproc_s3_pre.csv": "d628eb68feb2caccf59a0ad47c69441bac1ac37edb0839f2eeb1afba318488ed",
+    "imgproc_s3_baseline.csv": "8899ba4886f4b59788e7cacc92ca03e3d7cf6d1a01b568e3804349f8cf498675",
+    "imgproc_s3_candidate.csv": "f1eba9cbd700790cab7d2802893d4690f8107a71caed76578b9e1c6d51056c28",
+    "imgproc_s4_pre.csv": "ed67dbbd948f1099fdaaeff6d0f17482a634fe9c013d0249c44bc3f2d6920fb6",
+    "imgproc_s4_baseline.csv": "8a92a5b3a53277b057399b436ee807e6ebde0c180382ffcb5c38c8a4f41e23bb",
+    "imgproc_s4_candidate.csv": "8930438065e3e3685be91d09050f5786884dbe6f27c1a04a5c298bccad4b0e29",
+    "imgproc_s5_pre.csv": "c4cd2e6dace7f24e7252d442e1e78d5af654813bf151441a7fe10e568d3b9bb8",
+    "imgproc_s5_baseline.csv": "22392cdac431f830d96cda7219172dcc6bb3654c1d9aee166a8dde9dd6d1ccb4",
+    "imgproc_s5_candidate.csv": "262dcabcd316f8f59416f24c3726dd86b12a9eca0484fd59f1ee0e51cbe1c908",
+    "imgproc_s6_pre.csv": "32facc40f7d4ece9526f2cee26b3b52a1db7ed94d769a68313ae9ec1dde3802a",
+    "imgproc_s6_baseline.csv": "4b203962fab9a2ed3b277ffb156af44a7e83ca4427163f1a9f6321d2dfde9bb1",
+    "imgproc_s6_candidate.csv": "04f7258bbe4433d5b7704c79be1b491288bb8c608d1fcebb0055ed43aef89b2e"
+  },
+  "checks": {
+    "pre_to_baseline": {
+      "exit_code": 1,
+      "compared": 1224,
+      "failures": 137,
+      "repeated": 7,
+      "failures_by_pair": [
+        13,
+        17,
+        13,
+        19,
+        29,
+        46
+      ],
+      "cases_over_limit": 67,
+      "dispatch_changes": 30,
+      "all_pairs_over_limit": [
+        "suite=imgproc, op=CVTCOLOR, variant=BGR2RGB_F32, depth=CV_32F, channels=3, layout=continuous, shape=640x480, allocation_mode=reuse",
+        "suite=imgproc, op=THRESHOLD, variant=BINARY_U8, depth=CV_8U, channels=1, layout=continuous, shape=640x480, allocation_mode=reuse",
+        "suite=imgproc, op=THRESHOLD, variant=BINARY_U8, depth=CV_8U, channels=1, layout=continuous, shape=1920x1080, allocation_mode=reuse",
+        "suite=imgproc, op=PYR_DOWN, variant=GAUSSIAN5_U8C1, depth=CV_8U, channels=1, layout=continuous, shape=640x480, allocation_mode=reuse",
+        "suite=imgproc, op=PYR_DOWN, variant=KERNEL_PRECOMPUTED_GAUSSIAN5_U8C1, depth=CV_8U, channels=1, layout=continuous, shape=640x480, allocation_mode=precomputed_workspace",
+        "suite=imgproc, op=PYR_DOWN, variant=PUBLIC_RECREATE_GAUSSIAN5_U8C1, depth=CV_8U, channels=1, layout=continuous, shape=640x480, allocation_mode=recreate",
+        "suite=imgproc, op=BUILD_PYRAMID, variant=LEVELS3_GAUSSIAN5_U8C1, depth=CV_8U, channels=1, layout=continuous, shape=640x480, allocation_mode=reuse"
+      ]
+    },
+    "pre_to_candidate": {
+      "exit_code": 1,
+      "compared": 1224,
+      "failures": 116,
+      "repeated": 8,
+      "failures_by_pair": [
+        18,
+        22,
+        16,
+        14,
+        23,
+        23
+      ],
+      "cases_over_limit": 47,
+      "dispatch_changes": 30,
+      "all_pairs_over_limit": [
+        "suite=imgproc, op=THRESHOLD, variant=BINARY_U8, depth=CV_8U, channels=1, layout=continuous, shape=640x480, allocation_mode=reuse",
+        "suite=imgproc, op=THRESHOLD, variant=BINARY_U8, depth=CV_8U, channels=1, layout=continuous, shape=1920x1080, allocation_mode=reuse",
+        "suite=imgproc, op=BUILD_PYRAMID, variant=LEVELS3_GAUSSIAN5_U8C1, depth=CV_8U, channels=1, layout=continuous, shape=640x480, allocation_mode=reuse",
+        "suite=imgproc, op=PYR_DOWN, variant=KERNEL_PRECOMPUTED_GAUSSIAN5_U8C1, depth=CV_8U, channels=1, layout=continuous, shape=640x480, allocation_mode=precomputed_workspace",
+        "suite=imgproc, op=PYR_DOWN, variant=GAUSSIAN5_U8C1, depth=CV_8U, channels=1, layout=continuous, shape=640x480, allocation_mode=reuse",
+        "suite=imgproc, op=PYR_DOWN, variant=PUBLIC_RECREATE_GAUSSIAN5_U8C1, depth=CV_8U, channels=1, layout=continuous, shape=640x480, allocation_mode=recreate",
+        "suite=imgproc, op=RESIZE, variant=INTER_NEAREST_0.75_U8C1, depth=CV_8U, channels=1, layout=continuous, shape=640x480, allocation_mode=reuse",
+        "suite=imgproc, op=RESIZE, variant=INTER_NEAREST_EXACT_0.75_U8C1, depth=CV_8U, channels=1, layout=continuous, shape=640x480, allocation_mode=reuse"
+      ]
+    },
+    "baseline_to_candidate": {
+      "exit_code": 1,
+      "compared": 1224,
+      "failures": 50,
+      "repeated": 2,
+      "failures_by_pair": [
+        6,
+        9,
+        8,
+        5,
+        13,
+        9
+      ],
+      "cases_over_limit": 36,
+      "dispatch_changes": 0,
+      "all_pairs_over_limit": [
+        "suite=imgproc, op=RESIZE, variant=INTER_NEAREST_EXACT_0.75_U8C1, depth=CV_8U, channels=1, layout=continuous, shape=640x480, allocation_mode=reuse",
+        "suite=imgproc, op=RESIZE, variant=INTER_NEAREST_0.75_U8C1, depth=CV_8U, channels=1, layout=continuous, shape=640x480, allocation_mode=reuse"
+      ]
+    }
+  }
+}

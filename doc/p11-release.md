@@ -63,8 +63,10 @@ entire parent buffer in scalar and Auto modes. With the frozen product
 headers, all 69 color tests and all 236 Imgproc tests passed on M5.
 The first follow-up grouped four pixels on GCC x86-64. Both nearest-neighbor
 resize modes exceeded 8% in every EPYC pair, so this edit stays out of the
-product. The next checks cover two-pixel grouping and the U8 threshold
-and pyramid loops.
+product. The [three-version EPYC recheck](../benchmark/opencv_compare/results/2026-12-25-p11-gates/README.md#epyc-recheck-against-pre-p10)
+confirmed both resize misses. The current product still trailed pre-P10 on
+all 12 original cases in at least five of six pairs. The next checks cover
+two-pixel grouping and the U8 threshold and pyramid loops.
 
 ## P11.3 report validation
 
