@@ -1,8 +1,9 @@
-# P9 on-device inference
+# Model input with ONNX Runtime
 
-Start at `e82ffe2` with one image classifier from the
-[P9 application candidates](https://github.com/zihaomu/cvh/blob/0dabec7271e8bc3a67b7b851251ec4e7eb4bc71c/doc/cvh-v0.1-p8-correctness-and-release-plan.md#6-p9-候选方向).
-Keep inference optional and outside the installed cvh headers.
+The optional SqueezeNet example writes image or NV12/NV21 data directly
+into a CPU tensor. Only the example links ONNX Runtime. See the
+[Pipeline contract](pipeline-module-design.md) for supported input formats,
+layouts and buffer lifetimes.
 
 | Stage | Status | Acceptance |
 | --- | --- | --- |
@@ -12,7 +13,7 @@ Keep inference optional and outside the installed cvh headers.
 
 Use the first two stages to select any further optimization work. Hosted ARM64
 checks cover compatibility. Device performance and dataset accuracy require
-separate measurements. The P8 release gates remain open.
+separate measurements.
 
 ## Run SqueezeNet on one image
 
@@ -102,11 +103,10 @@ The predicted class was 289 in both ranges, with raw top scores of 16.2654
 for limited and 15.9017 for full. These are consistency checks on a single
 frame. They do not establish the correct capture range or model accuracy.
 
-### P9.2 Boundary checks
+### Boundary checks
 
-Review found a chroma read past the plane when a float rounded the last
-sample index 16,777,219 up to 16,777,220. The sampler now clamps exact
-quarter-sample coordinates before converting the fractional part to float.
-The staged resize uses pointer-sized channel offsets for wide BGR rows.
-`PipelineYuvTest` checks the extreme coordinates without allocating a giant
-frame, alongside the existing independent color and stride tests.
+The chroma sampler clamps quarter-sample coordinates before converting the
+fractional part to float. This protects the final sample when a large index
+rounds up in FP32. The staged resize uses pointer-sized offsets for wide BGR
+rows. `PipelineYuvTest` covers those boundaries and independent color and
+stride checks.

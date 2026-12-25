@@ -1,7 +1,5 @@
 # GEMM Implementation And Optimization
 
-Updated: 2026-08-03
-
 ## 1. Public API
 
 GEMM is exposed through `cvh/core/mat.h`:
@@ -49,19 +47,22 @@ public gemm overloads
 
 Specialized kernels live in:
 
-- `gemm_neon.hpp` for AArch64 NEON;
-- `gemm_avx2.hpp` for x86 AVX2/FMA.
+- `gemm_neon.hpp` for AArch64 NEON
+- `gemm_avx2.hpp` for x86 AVX2/FMA
+- [`gemm_sme.hpp`](../include/cvh/core/detail/gemm_sme.hpp) for Apple SME.
 
 All layers are inline header implementations.
 
 ## 4. Dispatch
 
-`Auto` considers a specialized ISA only when:
+For 2D FP32 NN, Auto first checks the Apple SME kernel when compiled.
+It requires continuous A and either continuous B or compatible packed
+16-column B panels. M and N must be multiples of 32. K must be at least
+32 and a multiple of 16. Runtime checks require SME and 16 FP32 lanes per
+streaming vector. Forced modes skip this path.
 
-- `M`, `N`, and `K` are positive;
-- `M >= 2`, `N >= 8`, and `K >= 8`;
-- `M * N * K >= 32768`;
-- the kernel compiled and runtime CPU capability is available.
+NEON and AVX2 require compile-time and runtime support, `M >= 2`,
+`N >= 8`, `K >= 8` and `M * N * K >= 32768`.
 
 AVX2 additionally requires `N >= 16`. FP16 weights do not currently use the
 AVX2 path. INT8 weights remain on the scalar scaled-dot path.

@@ -1,7 +1,5 @@
 # OpenCV Universal Intrinsics Kernel Checklist
 
-Updated: 2026-08-03
-
 ## 1. Purpose
 
 This checklist governs new or modified OpenCV Universal Intrinsics (UI)
@@ -14,7 +12,7 @@ Current accepted scope:
 
 - AArch64 NEON through OpenCV UI;
 - x86 SSE/AVX-family support through OpenCV UI;
-- direct NEON or AVX2 intrinsics only for operator-specific kernels that have
+- direct NEON, AVX2 or SME intrinsics only for operator-specific kernels that have
   correctness and benchmark evidence.
 
 Deferred scope:
@@ -72,16 +70,14 @@ Do not include long vendored OpenCV header paths from operator code.
 
 ## 6. Specialized ISA Boundary
 
-A direct NEON or AVX2 kernel is a separate implementation candidate, not an
-OpenCV UI alias. It must:
+Review each direct NEON, AVX2 or SME kernel separately. Apply these checks.
 
-- use internal compile and runtime capability checks;
-- have a workload gate that avoids small-input regressions;
-- remain reachable only through the normal `cvh::headers` product target;
-- preserve UI and scalar fallbacks;
-- report `neon` or `avx2`, never `opencv_ui`;
-- stay excluded from forced UI diagnostics while remaining visible in the
-  default product-auto OpenCV comparison.
+- Check compile-time and runtime capabilities.
+- Exclude workloads too small to benefit.
+- Use the normal `cvh::headers` product target.
+- Preserve UI and scalar fallbacks.
+- Record the actual dispatch tag (`neon`, `avx2` or `sme`).
+- Verify forced UI excludes the kernel and Auto selects it on eligible inputs.
 
 ## 7. Correctness Gate
 

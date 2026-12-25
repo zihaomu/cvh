@@ -1,20 +1,16 @@
 # Continuous Integration
 
-Updated 2026-12-23
+## 1. Workflow map
 
-## 1. Scope
-
-CI has three separate responsibilities:
-
-| Workflow | Role | Required for normal changes |
+| Workflow | What it runs | When |
 | --- | --- | --- |
-| `CI` | Complete optimized header-only correctness gate | Yes |
-| `x86 correctness` | x86-64-v3, AVX2/FMA, and sanitizer coverage | Scheduled/manual |
-| `CI Compare On Demand` | Product-auto cvh versus upstream OpenCV performance visibility | No |
+| [CI](../.github/workflows/ci.yml) | Header-only contracts, platform tests, x86 runtime and sanitizers, upstream differential tests | Pull requests, pushes to `main` and manual runs |
+| [x86 correctness](../.github/workflows/ci-x86-correctness.yml) | Standalone x86-64-v3 and sanitizer checks | Scheduled or manual |
+| [ONNX ARM64](../.github/workflows/onnx-arm64.yml) | SqueezeNet classifier and NV12/NV21 replay on hosted Linux ARM64 | Changes matching the workflow paths or manual runs |
+| [CI Compare On Demand](../.github/workflows/ci-compare-on-demand.yml) | cvh Auto versus OpenCV performance reports | On demand |
 
-The required correctness gate and the optional OpenCV comparison are not the
-same policy. Both use the complete accepted optimization configuration; the
-comparison additionally records per-case algorithm, dispatch and observed ISA.
+Hosted ARM64 checks validate [example compatibility](p9-model-input.md).
+Measuring latency and peak memory on a named edge device remains open.
 
 ## 2. Required Header-Only Gate
 
@@ -68,12 +64,10 @@ The workflow uploads them even when tests fail.
 
 The main `CI` workflow runs this gate on each change it checks. The separate
 `.github/workflows/ci-x86-correctness.yml` also defines weekly and manual
-triggers. GitHub had disabled the scheduled workflow for inactivity at the
-P8 review, so P8 uses the main workflow as evidence.
-It invokes `scripts/ci_x86_correctness.sh` and contains two builds:
+triggers. Both invoke [the x86 script](../scripts/ci_x86_correctness.sh) for two builds.
 
-- x86-64-v3 Release correctness;
-- sanitizer-focused correctness.
+- x86-64-v3 Release correctness
+- sanitizer-focused correctness
 
 This gate owns real x86 AVX2/FMA runtime evidence. A successful compile on a
 non-x86 machine is not reported as runtime coverage.
@@ -148,7 +142,27 @@ The same workflow runs the existing x86-64-v3 sanitizer script and builds
 the pinned upstream core and imgproc for separate optimized and scalar
 differential runs. Only the comparison targets link those libraries.
 
-## 7. Maintenance Rules
+## 7. Release checks
+
+The [P8 release review](https://github.com/zihaomu/cvh/blob/0dabec7271e8bc3a67b7b851251ec4e7eb4bc71c/doc/cvh-v0.1-p8-correctness-and-release-plan.md)
+left the [G47 performance gates](https://github.com/zihaomu/cvh/blob/0dabec7271e8bc3a67b7b851251ec4e7eb4bc71c/doc/cvh-p8-g47.md)
+open. The [P10 results](p10-performance.md) cover selected cases only.
+Before publishing 0.1.0, verify the following on the release candidate.
+
+- Match the version, package, tag, changelog and release notes. Check the
+  support table against tests and examples, using portable paths. Include
+  contribution guidelines and a private reporting channel in the release docs.
+- Run the platform, header, ODR, sanitizer and upstream checks. Exercise
+  direct inclusion, FetchContent and installed consumers outside the checkout.
+- Check forced scalar, UI, NEON and AVX2 paths where available. Review
+  unexplained regressions, the [Core stability check](cpu-optimization.md#stability-check)
+  and [Pipeline measurements](pipeline-performance-proof-plan.md).
+- Link an English Auto report for the release revision from the README.
+  Retain CSV, metadata, observed routes and regression decisions.
+- Verify the source archive installs independently of the build tree.
+  Publish the archive and checksum together and independently verify them.
+
+## 8. Maintenance Rules
 
 - Keep tests and benchmarks opt-in in the default product configure.
 - Do not introduce alternative public build modes for scalar, UI, or ISA paths.

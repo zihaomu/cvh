@@ -1,9 +1,5 @@
 # OpenCV Core / Imgproc API Coverage
 
-Last updated: 2026-08-06
-
-cvh baseline: `cbd5076`
-
 ## 1. Purpose
 
 This document tracks the CPU C++ API gap between OpenCV upstream and `cvh`.
@@ -19,8 +15,8 @@ It answers three separate questions:
 runtime dispatch never create a second API surface and therefore do not count
 as additional coverage.
 
-The three-phase operator support scope is tracked in
-[opencv-core-imgproc-three-phase-support-plan.md](opencv-core-imgproc-three-phase-support-plan.md).
+See the [Core](../include/cvh/core/readme.md) and
+[Imgproc](../include/cvh/imgproc/readme.md) module guides for parameter limits.
 
 ## 2. Upstream Snapshot And Counting Rules
 
@@ -446,9 +442,11 @@ general OpenCV `core` and `imgproc` surface:
   corners/features, drawing, Hough transforms, segmentation, and class-based
   algorithms.
 
-The next implementation order is owned by
-[opencv-core-imgproc-three-phase-support-plan.md](opencv-core-imgproc-three-phase-support-plan.md).
-This coverage document records facts and must not duplicate an execution plan.
+Treat missing families as candidates for specific application needs. Before
+adding a family, identify the required types and operations, shared dependencies
+and cost of testing and maintenance. Numerical solvers, segmentation and
+object-based APIs also require explicit convergence or lifecycle contracts.
+The inventory total is a reference for counting, not a release target.
 
 ## 8. Maintenance Rules
 
