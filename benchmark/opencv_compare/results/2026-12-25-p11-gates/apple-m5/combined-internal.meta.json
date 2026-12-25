@@ -1,0 +1,58 @@
+{
+  "suite": "imgproc",
+  "harness": "996b8078b75dbcd3fb3e157e87dc2f56db3ff7df",
+  "binary_sha256": {
+    "baseline": "6865e3f087089aece6b722d230831179212b09b3aa3b69a2fcbab6a71076f776",
+    "current": "e6f2a4e1fe199566837d3978c9421eb22d2353b49727d33c7ca398a0d89d264a"
+  },
+  "sampling": "--profile stable --warmup 2 --iters 20 --repeats 5",
+  "session_order": [
+    "baseline current",
+    "current baseline",
+    "baseline current",
+    "current baseline",
+    "baseline current",
+    "current baseline"
+  ],
+  "checks": {
+    "baseline_to_current": {
+      "exit_code": 1,
+      "compared": 1224,
+      "failures": 85,
+      "repeated": 0,
+      "failures_by_pair": [
+        18,
+        16,
+        7,
+        29,
+        10,
+        5
+      ],
+      "cases_over_limit": 72,
+      "dispatch_changes": 0,
+      "all_pairs_over_limit": []
+    }
+  },
+  "host": "apple-m5",
+  "variant": "combined",
+  "harness_kind": "internal",
+  "affinity": "system scheduler",
+  "source_csv_sha256": {
+    "imgproc_s1_baseline.csv": "7827deabb3af4e7e946821f4c5f261a4b5e09851b8214dd324a5309e2cb92f8c",
+    "imgproc_s1_current.csv": "db1be1c5d94bfdd246f2e131a27f99d4d57b33cda8340b10710aa33c4e7fbd74",
+    "imgproc_s2_baseline.csv": "a219e335f6aa175b6e82acbe9fcffee8deaf121ed843d4048f8478b1fd865fae",
+    "imgproc_s2_current.csv": "ded6a47c0d371eed9686c5acfb9060575bc53ab3c1ffc290057a7bce643d4f03",
+    "imgproc_s3_baseline.csv": "71087825316d9d66f52d2cecbe5b8fc8e18df607ced0f7ef8cc9dd51d189559a",
+    "imgproc_s3_current.csv": "880cc30ddcbe0280e6cfcc0fcd4779a30087b6804e2e6a5307673a8a91721a60",
+    "imgproc_s4_baseline.csv": "7ea54d08875746e8f255858096185d06712ec15ffef871a8da7000c7ac293d06",
+    "imgproc_s4_current.csv": "087ec537354080ea726397859ede1b6812435fcb99c667396661a78888d775e0",
+    "imgproc_s5_baseline.csv": "b4fee9b996f6324cad8906899652df038bc1e0e04db54ce43c7698adb9fcb5ba",
+    "imgproc_s5_current.csv": "e0f983fa9e18e545a6ea0d5130e8559dd67c6e8409adbd07f0e94b215eab09f0",
+    "imgproc_s6_baseline.csv": "82b300d95f759c9926dffeb202cc34d0cca2a15fb3c4e1e045fd2f84059049d5",
+    "imgproc_s6_current.csv": "5a68ae19e01791b60b98b634205febeeaf3606bebd16eefdbf53d3b7d3fe5a16"
+  },
+  "f32_ratio": 0.7628294793926811,
+  "csv_sha256": {
+    "combined-internal.csv": "10ab86ecb965e8386a6796949e126373ebff133103c7464d1f76621790cd963a"
+  }
+}

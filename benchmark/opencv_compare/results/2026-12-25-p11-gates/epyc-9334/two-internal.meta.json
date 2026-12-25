@@ -1,0 +1,61 @@
+{
+  "suite": "imgproc",
+  "harness": "996b8078b75dbcd3fb3e157e87dc2f56db3ff7df",
+  "binary_sha256": {
+    "baseline": "42c6915aca57e0417a9a00fef4069e401e494bcec6f74a09e819be925125db9a",
+    "current": "4d15402682ab6071dada762538841954b84487c1da1ad5c24be872d0bf5e26ee"
+  },
+  "sampling": "--profile stable --warmup 2 --iters 20 --repeats 5",
+  "session_order": [
+    "baseline current",
+    "current baseline",
+    "baseline current",
+    "current baseline",
+    "baseline current",
+    "current baseline"
+  ],
+  "checks": {
+    "baseline_to_current": {
+      "exit_code": 1,
+      "compared": 1224,
+      "failures": 80,
+      "repeated": 2,
+      "failures_by_pair": [
+        24,
+        14,
+        15,
+        9,
+        9,
+        9
+      ],
+      "cases_over_limit": 58,
+      "dispatch_changes": 0,
+      "all_pairs_over_limit": [
+        "suite=imgproc, op=RESIZE, variant=INTER_NEAREST_EXACT_0.75_F32C1, depth=CV_32F, channels=1, layout=continuous, shape=640x480, allocation_mode=reuse",
+        "suite=imgproc, op=RESIZE, variant=INTER_NEAREST_0.75_F32C1, depth=CV_32F, channels=1, layout=continuous, shape=640x480, allocation_mode=reuse"
+      ]
+    }
+  },
+  "host": "epyc-9334",
+  "variant": "two",
+  "harness_kind": "internal",
+  "affinity": "CPU 24",
+  "source_csv_sha256": {
+    "imgproc_s1_baseline.csv": "982982a0c38d155f4ff93bb1b4a8bae8bc84d5fc1461e7768f7fde8b11eda68b",
+    "imgproc_s1_current.csv": "e168ad0b077991b5e13b367564e2345a08db7c568211d673546cbbd55c2c5980",
+    "imgproc_s2_baseline.csv": "0e5896da9dd4b5494bb1c336f6ba5e255891c0b8eb0ef1b41fa42117314c35d0",
+    "imgproc_s2_current.csv": "c55e4a7d8c6e24a70e5c88a7427bd2cd0a57318f982f5cced68d409dfde2fe3b",
+    "imgproc_s3_baseline.csv": "98eb6b6b11a498ea01672334d95538e879114728c57fe0d43b760ff4c6c396dc",
+    "imgproc_s3_current.csv": "6b21a868ddc2ad9445b9061b559f803be21891c6294eb61ccf2500b267017e4e",
+    "imgproc_s4_baseline.csv": "2ff0778be278acce9bd6b2f323ad9d5d5ba01a642fab0d4bc24e282314d7bf26",
+    "imgproc_s4_current.csv": "5b83fce379fdb43c5a279d09e9db9e3a6e3f9b8a5dec8ef57f031b33235d5bd8",
+    "imgproc_s5_baseline.csv": "a57c37dbb8ba925568061a661f30c63fcce786c1c0301b3625bb9c0d2d496102",
+    "imgproc_s5_current.csv": "7a378f9a8661980cb1e0dedc1d7df9a27ad23ac48e9034ae42d310ef8f52dc4c",
+    "imgproc_s6_baseline.csv": "d1c19239c96e69b074acfe35fcda39434988b0a0c50b7e3beb7f20f33dd82bc6",
+    "imgproc_s6_current.csv": "87b458bf0ac1659dfba9caf914a9a5105d69d0d3d211a0d2cf97b7225e52472a"
+  },
+  "f32_ratio": 0.5633366941389436,
+  "csv_sha256": {
+    "two-internal.csv": "0bb307add76532721e8cdaf1bc899caf427e5f10c1ec97a1136c370474fad827"
+  }
+}

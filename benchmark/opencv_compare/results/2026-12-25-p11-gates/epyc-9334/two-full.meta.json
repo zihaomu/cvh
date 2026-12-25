@@ -1,0 +1,50 @@
+{
+  "harness": "996b8078b75dbcd3fb3e157e87dc2f56db3ff7df",
+  "reference": "d48bf69f65444a13f8a34b8982b083c1b78fa0e8",
+  "sampling": "--profile full --impl cvh_auto --threads 1 --warmup 2 --iters 10 --repeats 5",
+  "order": [
+    "1a",
+    "1b",
+    "2b",
+    "2a",
+    "3a",
+    "3b"
+  ],
+  "started_utc": "Fri Dec 25 04:18:02 UTC 2026",
+  "binary_sha256": {
+    "a": "5553b5142429af8ed000018cfb5efe11be6e4471c9ee35892426d19ebe04404f",
+    "b": "747f5d6ed2f6fa67ee27ec4540ae117d382e7be6ba887db4e943df6ddd09e3de"
+  },
+  "f32_ratio": 0.5462731707709447,
+  "valid": 369,
+  "over_8_percent_by_pair": [
+    44,
+    16,
+    29
+  ],
+  "all_pairs_over_8_percent": [
+    "TRANSPOSE continuous CV_32F 3 continuous 720x1280",
+    "TRANSPOSE continuous CV_8U 3 continuous 1080x1920",
+    "ADD mat_mat_continuous CV_8U 3 continuous 479x641",
+    "THRESHOLD binary_u8 CV_8U 1 continuous 480x640",
+    "THRESHOLD binary_u8 CV_8U 1 continuous 720x1280",
+    "THRESHOLD binary_u8 CV_8U 1 continuous 1080x1920",
+    "THRESHOLD binary_u8 CV_8U 1 continuous 479x641",
+    "APPROX_POLY_DP EPS_1_CLOSED CV_32S 2 vector 16384 points"
+  ],
+  "host": "epyc-9334",
+  "variant": "two",
+  "harness_kind": "full",
+  "affinity": "CPU 24",
+  "source_csv_sha256": {
+    "1a.csv": "935854b694a8c0b75e4599ce7f4ce3f220b9aca44a8d997422166cde1b6de881",
+    "1b.csv": "2410a27d59779c82a3c97211a1967167977254ab04a45404a54ae45437ccfa9e",
+    "2a.csv": "8b25d6dde80974631c9c41a68db50e27378414d0d2cd480b0361c9813d425e95",
+    "2b.csv": "2b2b06b6821cfcfd5b48292345ae44cb66b86b6f04e0b45f1e19d333bf3965c5",
+    "3a.csv": "ebe17f1e1c8ca1de538b425e2bfe7907514f34a3494fa15f64648fa02af8e998",
+    "3b.csv": "d41ddcd47d449ba3a01f7d190c9510ee5e7865e4c09c4d3667526c7b09157f5f"
+  },
+  "csv_sha256": {
+    "two-full.csv": "17bd565f8b8dab3eb37b5f5604947960a45ccf760e168a90c6d3c56b0abb6a33"
+  }
+}

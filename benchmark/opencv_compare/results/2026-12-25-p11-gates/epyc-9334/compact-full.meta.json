@@ -1,0 +1,47 @@
+{
+  "harness": "996b8078b75dbcd3fb3e157e87dc2f56db3ff7df",
+  "reference": "d48bf69f65444a13f8a34b8982b083c1b78fa0e8",
+  "sampling": "--profile full --impl cvh_auto --threads 1 --warmup 2 --iters 10 --repeats 5",
+  "order": [
+    "1a",
+    "1b",
+    "2b",
+    "2a",
+    "3a",
+    "3b"
+  ],
+  "started_utc": "Fri Dec 25 04:14:52 UTC 2026",
+  "binary_sha256": {
+    "a": "5553b5142429af8ed000018cfb5efe11be6e4471c9ee35892426d19ebe04404f",
+    "b": "266aedc7421d32314148251175971d45f56d2e8d86a9887b21d5592b2dd83f83"
+  },
+  "f32_ratio": 0.5891455327148353,
+  "valid": 369,
+  "over_8_percent_by_pair": [
+    26,
+    17,
+    28
+  ],
+  "all_pairs_over_8_percent": [
+    "CHECK_RANGE quiet_f32c1 CV_32F 1 continuous 480x640",
+    "REDUCE axis1_max_f32c1 CV_32F 1 continuous 480x640",
+    "ADAPTIVE_THRESHOLD mean11_u8c1 CV_8U 1 continuous 480x640",
+    "DEMOSAICING bayer_bg_to_bgr CV_8U 1 continuous 480x640",
+    "FIND_CONTOURS RETR_LIST_SIMPLE CV_8U 1 continuous 320x240"
+  ],
+  "host": "epyc-9334",
+  "variant": "compact",
+  "harness_kind": "full",
+  "affinity": "CPU 40",
+  "source_csv_sha256": {
+    "1a.csv": "7704f605af72864c06e6295f300e07fdf7817003e5de99b4c4949038d5f94434",
+    "1b.csv": "73b0c1c54370d46ce3130837bd04b26ba48e42db772df571ec11df70a53b240d",
+    "2a.csv": "b22c7303564f037c11dd3ef8138030d6bdedad63e39a13f46dcf95a6cd655817",
+    "2b.csv": "063ce257c91fd8201667cec59085f469ae761eef8f7fc0c8ca1231eb534b755a",
+    "3a.csv": "20f26a0e988ae21d352dab21edc6fbbf6c30335c3f0fd74473ed66727dcbdfab",
+    "3b.csv": "9fb41ced2a690c4a478481d186c1c0154c1d43da07ab2ddcfc1c9be4af8eb459"
+  },
+  "csv_sha256": {
+    "compact-full.csv": "dbb4c0b383555e3dab2c6cc8afc210a3674890fe66b4deb4e90e3bae538eaf13"
+  }
+}

@@ -1,0 +1,64 @@
+{
+  "suite": "imgproc",
+  "harness": "996b8078b75dbcd3fb3e157e87dc2f56db3ff7df",
+  "binary_sha256": {
+    "baseline": "42c6915aca57e0417a9a00fef4069e401e494bcec6f74a09e819be925125db9a",
+    "current": "3fabf1a2c84d8643207d8e7c045c7851cbd25547873d00b6b4f46f0c55cc3e1f"
+  },
+  "sampling": "--profile stable --warmup 2 --iters 20 --repeats 5",
+  "session_order": [
+    "baseline current",
+    "current baseline",
+    "baseline current",
+    "current baseline",
+    "baseline current",
+    "current baseline"
+  ],
+  "checks": {
+    "baseline_to_current": {
+      "exit_code": 1,
+      "compared": 1224,
+      "failures": 88,
+      "repeated": 5,
+      "failures_by_pair": [
+        12,
+        11,
+        10,
+        27,
+        21,
+        7
+      ],
+      "cases_over_limit": 59,
+      "dispatch_changes": 0,
+      "all_pairs_over_limit": [
+        "suite=imgproc, op=RESIZE, variant=INTER_NEAREST_EXACT_0.75_F32C1, depth=CV_32F, channels=1, layout=continuous, shape=640x480, allocation_mode=reuse",
+        "suite=imgproc, op=RESIZE, variant=INTER_NEAREST_0.75_F32C1, depth=CV_32F, channels=1, layout=continuous, shape=640x480, allocation_mode=reuse",
+        "suite=imgproc, op=GAUSSIANBLUR, variant=3x3_F32C4, depth=CV_32F, channels=4, layout=continuous, shape=640x480, allocation_mode=reuse",
+        "suite=imgproc, op=GAUSSIANBLUR, variant=3x3_F32C3, depth=CV_32F, channels=3, layout=continuous, shape=640x480, allocation_mode=reuse",
+        "suite=imgproc, op=GAUSSIANBLUR, variant=3x3_F32C1, depth=CV_32F, channels=1, layout=continuous, shape=640x480, allocation_mode=reuse"
+      ]
+    }
+  },
+  "host": "epyc-9334",
+  "variant": "compact",
+  "harness_kind": "internal",
+  "affinity": "CPU 40",
+  "source_csv_sha256": {
+    "imgproc_s1_baseline.csv": "fece9e3fc504bd7684d463a45968ab4ef9b9a4387df00de8503af92a6ed7ac67",
+    "imgproc_s1_current.csv": "bb8580a76ee5eccdf9885d6456dd478bf39c0bb4d2996cff4045ac6a684413ca",
+    "imgproc_s2_baseline.csv": "c516e7d411a8102d4ef0e6f4cab6f8d708a59deaffd9c51c6b7e7c595dd1f58a",
+    "imgproc_s2_current.csv": "38d56172caa349d136bbc708d0a9e9531a535ee6259df07f45e3a989c87caddd",
+    "imgproc_s3_baseline.csv": "843cd99901672ae370208bf125c7935d05412fee87dfeb2ec4a0bfbdfb689ea4",
+    "imgproc_s3_current.csv": "651f60f591acb4af0e25fd5f537c54c3990e0f5552ae7858acdfc62a9b50ef52",
+    "imgproc_s4_baseline.csv": "f450db069327f72b196ec14d464771b7bed9214783700d972a3f88c3c9bdce75",
+    "imgproc_s4_current.csv": "ee31ce928cdba6a9047e3cacc7766a63e7e68cec4e44c54a49bbca3fb388e453",
+    "imgproc_s5_baseline.csv": "b15ccb1d3a18695e503f5fc8b93221ed6244ced9dd283faa26a3453433134e04",
+    "imgproc_s5_current.csv": "adf50508a9794f89cdb48e40d478b1a715823e639d7bcaa98e905835dbdefa59",
+    "imgproc_s6_baseline.csv": "53907f44678a25aeededcdcf43f3e7afd9b943d634d165587bb5650b9626b693",
+    "imgproc_s6_current.csv": "c7be40f4c60e21bf0268e702a40b735982b4e7655748f1c29a84a3022e29a205"
+  },
+  "f32_ratio": 0.5690701014888216,
+  "csv_sha256": {
+    "compact-internal.csv": "2b4f5302d9b8e4cfc6b7791c7c13bf88eae9d9943812608dc310ca7bb0409af7"
+  }
+}

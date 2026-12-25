@@ -1,0 +1,45 @@
+{
+  "harness": "996b8078b75dbcd3fb3e157e87dc2f56db3ff7df",
+  "reference": "d48bf69f65444a13f8a34b8982b083c1b78fa0e8",
+  "sampling": "--profile full --impl cvh_auto --threads 1 --warmup 2 --iters 10 --repeats 5",
+  "order": [
+    "1a",
+    "1b",
+    "2b",
+    "2a",
+    "3a",
+    "3b"
+  ],
+  "started_utc": "Fri Dec 25 04:22:19 UTC 2026",
+  "binary_sha256": {
+    "a": "816506a8b5fb9a95e89b7884a34293cce088e4235bdc659a4a09ce920588f6d8",
+    "b": "782e26281620d1648296ea621c96dac793eb94883fe2ae52a8331cfb3a4263c3"
+  },
+  "f32_ratio": 1.039719597683633,
+  "valid": 369,
+  "over_8_percent_by_pair": [
+    18,
+    22,
+    31
+  ],
+  "all_pairs_over_8_percent": [
+    "FILTER2D 3x3_replicate_f32c3 CV_32F 3 continuous 480x640",
+    "REDUCE axis1_max_f32c1 CV_32F 1 continuous 480x640",
+    "ACCUMULATE_SQUARE u8c1_to_f32 CV_8U 1 continuous 480x640"
+  ],
+  "host": "apple-m5",
+  "variant": "pyramid",
+  "harness_kind": "full",
+  "affinity": "system scheduler",
+  "source_csv_sha256": {
+    "1a.csv": "21bec638d83aab927fc3f89617f1750cc865c58dd0ab5e7a220ed4e01926ee90",
+    "1b.csv": "d94c9944838e5ea91bc0fc5ecc58dbb53db513860d907cd83e67f1ff0a8b8532",
+    "2a.csv": "26c7e6aa592bebd808fdc888e1218307626e2539cb94fe13bd942864a2fba4e3",
+    "2b.csv": "417956ca8c602500b03c6926259611efed7c1d871045c53a43f7a79c99e03c0b",
+    "3a.csv": "5a24e9506e33043875258685cafcd93e1c3e4704bf32bd3a8fb24b97bae85025",
+    "3b.csv": "4e53e590fa37927f0983d9b0e31314b8f6b4dee1f8c6ecdb8ab43fa0ef4190ec"
+  },
+  "csv_sha256": {
+    "pyramid-full.csv": "ac27be20358eb4a4b31fec93df3c78456b7c9eb11f7712d8ca1b3e3c17c4341d"
+  }
+}
