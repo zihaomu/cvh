@@ -1,0 +1,45 @@
+{
+  "harness": "996b8078b75dbcd3fb3e157e87dc2f56db3ff7df",
+  "reference": "d48bf69f65444a13f8a34b8982b083c1b78fa0e8",
+  "sampling": "--profile full --impl cvh_auto --threads 1 --warmup 2 --iters 10 --repeats 5",
+  "order": [
+    "1a",
+    "1b",
+    "2b",
+    "2a",
+    "3a",
+    "3b"
+  ],
+  "started_utc": "Fri Dec 25 04:29:43 UTC 2026",
+  "binary_sha256": {
+    "a": "5553b5142429af8ed000018cfb5efe11be6e4471c9ee35892426d19ebe04404f",
+    "b": "5752801bde9d7a14512c281b07d09130464996aba4cc8d38b6267d6f4edb3f39"
+  },
+  "f32_ratio": 1.0024081115335868,
+  "valid": 369,
+  "over_8_percent_by_pair": [
+    14,
+    15,
+    14
+  ],
+  "all_pairs_over_8_percent": [
+    "CHECK_RANGE quiet_f32c1 CV_32F 1 continuous 480x640",
+    "PATCH_NANS one_nan_f32c1 CV_32F 1 continuous 480x640",
+    "REDUCE_ARG_MAX axis0_f32c1 CV_32F 1 continuous 480x640"
+  ],
+  "host": "epyc-9334",
+  "variant": "pyramid",
+  "harness_kind": "full",
+  "affinity": "CPU 40",
+  "source_csv_sha256": {
+    "1a.csv": "661ec88de72b71fc1c52b9730f0ed4afc1cd90c44318474e1500b337d6d37111",
+    "1b.csv": "bc7eefbbf192dfd517eb0abd310aa9decded323ccfd10b970e6bb7b79e140a4c",
+    "2a.csv": "cb11eed936a65ef9f16e986942adc11c53c457168f01e834fe14c95f3e86fc14",
+    "2b.csv": "275e39656977ab921f1222a6c1ca494ad1ecc55e82a989cab33d7fad063133d4",
+    "3a.csv": "4acfd6e2e513e2fba715e3e87355fa0ecdfc58b65a8494b88785c7c9598f50fa",
+    "3b.csv": "c2d6b1975a5e1c8bedfa231d819554ba8c8a824557746e355ab407ce586c7233"
+  },
+  "csv_sha256": {
+    "pyramid-full.csv": "e7d2455c4528f0133270d24a8338a4f1b276eaf7fca3217876ccbbb4afcd89b0"
+  }
+}

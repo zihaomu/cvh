@@ -1,0 +1,61 @@
+{
+  "suite": "imgproc",
+  "harness": "996b8078b75dbcd3fb3e157e87dc2f56db3ff7df",
+  "binary_sha256": {
+    "baseline": "6865e3f087089aece6b722d230831179212b09b3aa3b69a2fcbab6a71076f776",
+    "current": "46647a8c3559e5dfc38e633255ec6063b9d920a782fff474586a65ede573a8b0"
+  },
+  "sampling": "--profile stable --warmup 2 --iters 20 --repeats 5",
+  "session_order": [
+    "baseline current",
+    "current baseline",
+    "baseline current",
+    "current baseline",
+    "baseline current",
+    "current baseline"
+  ],
+  "checks": {
+    "baseline_to_current": {
+      "exit_code": 1,
+      "compared": 1224,
+      "failures": 116,
+      "repeated": 2,
+      "failures_by_pair": [
+        15,
+        15,
+        38,
+        7,
+        19,
+        22
+      ],
+      "cases_over_limit": 88,
+      "dispatch_changes": 0,
+      "all_pairs_over_limit": [
+        "suite=imgproc, op=ACCUMULATE_WEIGHTED, variant=ALPHA_0.125_U8C1_TO_F32, depth=CV_32F, channels=1, layout=continuous, shape=1280x720, allocation_mode=reuse",
+        "suite=imgproc, op=ACCUMULATE_WEIGHTED, variant=ALPHA_0.125_U8C1_TO_F32, depth=CV_32F, channels=1, layout=continuous, shape=640x480, allocation_mode=reuse"
+      ]
+    }
+  },
+  "host": "apple-m5",
+  "variant": "pyramid",
+  "harness_kind": "internal",
+  "affinity": "system scheduler",
+  "source_csv_sha256": {
+    "imgproc_s1_baseline.csv": "6a765c8156651438adc0f533ad5402c89ef72cd5873c3311085fe74192c50c1e",
+    "imgproc_s1_current.csv": "6d5f07b9055682b70daab288d18663180fb358dcb3377106767fc811d6e5c6c8",
+    "imgproc_s2_baseline.csv": "f5ac52dcb7ba527322f73153a0e194e8ff38d82a865912f6894796dd7095bdec",
+    "imgproc_s2_current.csv": "c9225438f07fe565de4eba1add705253fbd8ee73560941a89e0e3196f264558a",
+    "imgproc_s3_baseline.csv": "a1c574b1a284835cd89ac9e1af7eb30be0b1dfbcf3bc82075d280fa63e668567",
+    "imgproc_s3_current.csv": "2d5b19e7539cbd64b89b6c111305c06f5980d2f58e2f7f122cf5dffeefca1861",
+    "imgproc_s4_baseline.csv": "dc001723ca6bd4061e4307df00c760fd045293aaa6ece6b5dc0ea6a3eee49735",
+    "imgproc_s4_current.csv": "0a8863dfce68f1b39f41513787ef04d5403e035c568304424c30d862675ab0f8",
+    "imgproc_s5_baseline.csv": "dd6b1f75f881a939476fdaaa63b783c284791e2af2836ec73d82b919dd6b7a80",
+    "imgproc_s5_current.csv": "9fdee57891ffb3e1f57d9544135d8edf91a0c9aa982e51004abe7cc1ada37708",
+    "imgproc_s6_baseline.csv": "ae9c7ec9f0a994329242da11bd22890f6a4526def57ee7f4f6c32ecb3c530d08",
+    "imgproc_s6_current.csv": "794094908dd6cb0e1b265d94eecf468b2b2af999d5dca7ecb75830885647d43a"
+  },
+  "f32_ratio": 0.9752508198469105,
+  "csv_sha256": {
+    "pyramid-internal.csv": "910d7f4e04e17bc7e49b143a2fac13a1265036f9790b716c56ce99264482f509"
+  }
+}

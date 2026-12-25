@@ -1,0 +1,58 @@
+{
+  "suite": "imgproc",
+  "harness": "996b8078b75dbcd3fb3e157e87dc2f56db3ff7df",
+  "binary_sha256": {
+    "baseline": "42c6915aca57e0417a9a00fef4069e401e494bcec6f74a09e819be925125db9a",
+    "current": "73818186eebfd47e08bb889f80e6488118415d139f7aa56a62cc83aeb1471607"
+  },
+  "sampling": "--profile stable --warmup 2 --iters 20 --repeats 5",
+  "session_order": [
+    "baseline current",
+    "current baseline",
+    "baseline current",
+    "current baseline",
+    "baseline current",
+    "current baseline"
+  ],
+  "checks": {
+    "baseline_to_current": {
+      "exit_code": 1,
+      "compared": 1224,
+      "failures": 23,
+      "repeated": 0,
+      "failures_by_pair": [
+        3,
+        5,
+        5,
+        4,
+        6,
+        0
+      ],
+      "cases_over_limit": 15,
+      "dispatch_changes": 0,
+      "all_pairs_over_limit": []
+    }
+  },
+  "host": "epyc-9334",
+  "variant": "pyramid",
+  "harness_kind": "internal",
+  "affinity": "CPU 40",
+  "source_csv_sha256": {
+    "imgproc_s1_baseline.csv": "e7e76b605d7377d1a589398de65d3b559c52a05b2d249af6682ff05009bbce1b",
+    "imgproc_s1_current.csv": "17830d756257126f54e5f143a30cd6c752cc17729431e8f1b037fa3d83b7e9a1",
+    "imgproc_s2_baseline.csv": "12ab7adf894961891be46eb05f69a57eaaf675b1f2441aa9454564e0657c63c5",
+    "imgproc_s2_current.csv": "88d815b707cf2cc4bce86e36964366e6e0a82d8ddd31ed0f59c246d13589f017",
+    "imgproc_s3_baseline.csv": "081d1492317ed65b2927cbea6bf2c19289cf068212a0ff25e58d790401087620",
+    "imgproc_s3_current.csv": "14c31f0374846f8d780324b4bd1fe948b53f15025f835994fdd967167a997afa",
+    "imgproc_s4_baseline.csv": "dd0f510306e64eab35afffe4f0b7ebb32d23589ca099256faeacd48ed69b931f",
+    "imgproc_s4_current.csv": "43d8d40e2ba2ccccea43d955117ba0cfdfe243d63df332a1e1862d469f10d39c",
+    "imgproc_s5_baseline.csv": "c48308fd48819dee1afd45908f668f267b12760a906ffe0f5472d5d4577d2416",
+    "imgproc_s5_current.csv": "c8e0a3522736c18623b344f76eed07601b29c8296beeace314206303f1128a97",
+    "imgproc_s6_baseline.csv": "b47c85eee5f6be03449b56faee394c0703a0ed3ba6d1f19bcf0b5bd611beb59f",
+    "imgproc_s6_current.csv": "4c92d9e17b4aabb2b403f2fc4e785015437b7dce4fff9b1a61e51da0c9111722"
+  },
+  "f32_ratio": 1.0147068160100872,
+  "csv_sha256": {
+    "pyramid-internal.csv": "c36f40c356f937415079978a57beb1a3f1976409c76981810fc3483b59c3c25b"
+  }
+}

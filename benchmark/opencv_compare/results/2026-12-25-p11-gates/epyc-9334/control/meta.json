@@ -1,0 +1,40 @@
+{
+  "suite": "core_mat",
+  "harness": "5313fc211f292899957a362a2f67ade99303a779",
+  "binary_sha256": {
+    "baseline": "c442262d4f601f7f5fa7e94c0daeee9ac0c6a6883ed2b731cccf5e82a8c9c001",
+    "current": "c442262d4f601f7f5fa7e94c0daeee9ac0c6a6883ed2b731cccf5e82a8c9c001"
+  },
+  "sampling": "--profile stable --warmup 2 --iters 20 --repeats 5",
+  "session_order": [
+    "baseline current",
+    "current baseline",
+    "baseline current"
+  ],
+  "csv_sha256": {
+    "core_mat_s1_baseline.csv": "0345e88e9f02fa60b4da34642c521a5ae78044df1476857e1b196a4eed38a12a",
+    "core_mat_s1_current.csv": "eaf28509de15254882352b63bfc73e2766ad051ed7553301609c2b019266318d",
+    "core_mat_s2_baseline.csv": "0ed01bb6e2f2f92b71e9b0a433e6c36e5c5d99a068d458608ec020305cb24778",
+    "core_mat_s2_current.csv": "e4dbf4edecd59110c56c0b44017b9f2cd6d6c30c76ca71ff1145ab0fe23f89b5",
+    "core_mat_s3_baseline.csv": "3b12f60e93921ff3397edb12d080082d7fa93433129dd97a1f25c3c5d8ab7cf7",
+    "core_mat_s3_current.csv": "d4f8161dc3e619f31f7e3c432a7a5022b4a09edee5e3da040b22c441e472f7b8"
+  },
+  "checks": {
+    "baseline_to_current": {
+      "exit_code": 1,
+      "compared": 2148,
+      "failures": 61,
+      "repeated": 1,
+      "failures_by_pair": [
+        30,
+        19,
+        12
+      ],
+      "cases_over_limit": 50,
+      "dispatch_changes": 0,
+      "all_pairs_over_limit": [
+        "suite=core_mat, op=GEMM, variant=fp32_nn_kernel_only_wide_m256_k32_n256, depth=CV_32F, channels=1, layout=continuous, shape=256x256C1, allocation_mode=precomputed_workspace"
+      ]
+    }
+  }
+}

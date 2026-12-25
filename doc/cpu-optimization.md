@@ -149,7 +149,9 @@ cases, checksums and observed routes in each run.
 
 In the [P11 follow-up](../benchmark/opencv_compare/results/2026-12-25-p11-regressions/README.md#apple-m5-retained-core-cases),
 70 cases exceeded 5% on the first pass and 40 on a separate three-run set
-after a cooldown. Both sets used the same shared M5. The check remains open.
+after a cooldown. The [per-case checksum rerun](../benchmark/opencv_compare/results/2026-12-25-p11-gates/README.md#retained-core)
+matched the checksums and paths for every case, with 66 above the spread
+limit. All three sets used the same shared M5. The check remains open.
 
 ## 8. OpenCV Comparison Policy
 

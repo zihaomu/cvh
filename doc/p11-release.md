@@ -10,7 +10,7 @@ fixed during measurement. Revalidate any change to those inputs.
 | --- | --- | --- |
 | P11.1 · Scope | Complete | Consolidate docs, freeze API, pass the documentation checks. |
 | P11.2 · Full comparison | Complete | Three single-thread Release Auto runs on M5 and EPYC, matching metadata, raw data, reports and README. |
-| P11.3 · Regression review | Follow-up in progress · release blocked | Check internal regressions, the 76 retained Core cases and PF1–PF6 in both cache modes. Keep failed gates visible. |
+| P11.3 · Regression review | Rechecked · release blocked | Check internal regressions, the 76 retained Core cases and PF1–PF6 in both cache modes. Keep failed gates visible. |
 | P11.4 · Distribution | Preflight passed | Verify platform CI, sanitizers, upstream comparisons and external consumers of the source archive. |
 | P11.5 · Release materials | Preflight passed | Prepare CHANGELOG.md, CONTRIBUTING.md, SECURITY.md, release notes and a versioned archive with independent checksum verification. |
 | P11.6 · Publication | On hold | Resolve release blockers, verify the final revision and obtain publication approval before tagging or publishing. |
@@ -33,8 +33,8 @@ The switch from Xeon to EPYC prevents a direct Linux regression comparison.
 
 | Work | State | Decision criteria |
 | --- | --- | --- |
-| A · Measurement and replay | Replay verified, live checks running | Keep every 8% breach, reject invalid input, separate isolated and repeated misses and validate output checksums. |
-| B · Repeated regressions | In progress | Use identical inputs and alternating pairs to recheck the EPYC color, threshold and pyramid cases. Test in-place RGB swaps, tails and ROI. Reject collateral regressions. |
+| A · Measurement and replay | Mechanism verified · timing still blocked | Keep every 8% breach, reject invalid input, separate isolated and repeated misses and validate output checksums. |
+| B · Repeated regressions | Rechecked · no product change accepted | Use identical inputs and alternating pairs to recheck the EPYC color, threshold and pyramid cases. Test in-place RGB swaps, tails and ROI. Reject collateral regressions. |
 
 Keep the pre-P10 and frozen comparisons distinct. Use a same-binary control
 to characterize measurement scatter. Neither a noisy control nor a favorable
@@ -48,6 +48,44 @@ within one revision or changed checksum invalidates the evidence. The
 output checksums and observed NEON paths across three runs. The historical
 replay below preserves every valid breach and both invalid M5 medians.
 The full Auto CSV and metadata replay byte for byte on both hosts.
+
+[PR #23](https://github.com/zihaomu/cvh/pull/23) introduced these checks.
+It merged as `1ef94ba` after [all six jobs](https://github.com/zihaomu/cvh/actions/runs/51719779633)
+passed, including a retry after macOS runner capacity was exhausted.
+A live quick run against `b909b5c` reported Core misses and still finished
+all 67 Imgproc comparisons before returning 1. The [same-binary controls](../benchmark/opencv_compare/results/2026-12-25-p11-gates/README.md)
+flagged 384/2,148 M5 Core, 61/2,148 EPYC Core and 71/612 M5 Imgproc
+comparisons. The M5 [retained runs](../benchmark/opencv_compare/results/2026-12-25-p11-gates/apple-m5/retained/stability.en.md)
+matched all 76 per-case checksums and NEON paths. Sixty-six cases exceeded
+5% spread on the shared host. The isolated ARM64 check remains open.
+
+The new F32 red/blue [regression test](../test/imgproc/internal/cvtcolor_dispatch_test.cpp)
+checks both directions in place on an offset 37-pixel ROI. It compares the
+entire parent buffer in scalar and Auto modes. With the frozen product
+headers, all 69 color tests and all 236 Imgproc tests passed on M5.
+The [first Linux inventory check](https://github.com/zihaomu/cvh/actions/runs/51726115917/job/159904040952)
+ran 236 with zero failures and skips but still expected 235. The ARM64 and
+x86-64 inventories now require the additional test.
+The first follow-up grouped four pixels on GCC x86-64. Both nearest-neighbor
+resize modes exceeded 8% in every EPYC pair, so this edit stays out of the
+product. The [three-version EPYC recheck](../benchmark/opencv_compare/results/2026-12-25-p11-gates/README.md#epyc-recheck-against-pre-p10)
+confirmed both resize misses. The current product still trailed pre-P10 on
+all 12 original cases in at least five of six pairs. Both the original and new builds placed F32
+BGR-to-RGB first by slowdown ratio. The new median was 1.8003 times
+pre-P10 latency. U8 threshold ratios ranged from 1.4503 to 1.4951 and
+U8 C1 pyramid ratios from 1.1456 to 1.1622. The updated timer recorded
+positive medians for every new convexity measurement.
+
+[Five follow-up experiments](../benchmark/opencv_compare/results/2026-12-25-p11-gates/README.md#isolated-product-experiments)
+kept output checksums and passed targeted tests, but each had other cases
+over the limit in every pair on at least one host. All were rejected.
+The strongest lead for a future change is the shorter pyramid loop.
+It lowered 640×480 three-level pyramid latency by 16.6% in the EPYC full
+comparison and 23.2% internally while deleting a second packing path.
+The full comparison exceeded the limit on three unrelated Core cases.
+The same header edit shifted the unchanged threshold by 33.0% internally
+and only 0.3% in the full comparison. Compare independent builds on
+a quiet host before attributing those effects or revisiting the patch.
 
 ## P11.3 report validation
 
@@ -164,8 +202,9 @@ later source revision needs a new archive and a new checksum.
 Distribution preflight passed, but the internal, retained Core and
 Pipeline checks above are still open.
 
-1. Resolve the repeated EPYC regressions and invalid zero timings. Recheck
-   Core on an isolated ARM64 host with per-case output checksums.
+1. Resolve the repeated EPYC regressions. Keep the updated convexity
+   sampling and recheck Core on an isolated ARM64 host with per-case
+   output checksums.
 2. Repeat the affected suites and PF1–PF6 against the frozen criteria.
    Refresh the full comparison if any measured inputs change. Keep each
    superseded measurement available for review.

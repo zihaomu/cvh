@@ -1,0 +1,58 @@
+{
+  "suite": "imgproc",
+  "harness": "996b8078b75dbcd3fb3e157e87dc2f56db3ff7df",
+  "binary_sha256": {
+    "baseline": "6865e3f087089aece6b722d230831179212b09b3aa3b69a2fcbab6a71076f776",
+    "current": "52f3858421527296a32c3fd1834d4ffac849c4e8db9ebce694b70d74485cbb3f"
+  },
+  "sampling": "--profile stable --warmup 2 --iters 20 --repeats 5",
+  "session_order": [
+    "baseline current",
+    "current baseline",
+    "baseline current",
+    "current baseline",
+    "baseline current",
+    "current baseline"
+  ],
+  "checks": {
+    "baseline_to_current": {
+      "exit_code": 1,
+      "compared": 1224,
+      "failures": 134,
+      "repeated": 0,
+      "failures_by_pair": [
+        8,
+        29,
+        35,
+        31,
+        14,
+        17
+      ],
+      "cases_over_limit": 103,
+      "dispatch_changes": 0,
+      "all_pairs_over_limit": []
+    }
+  },
+  "host": "apple-m5",
+  "variant": "compact",
+  "harness_kind": "internal",
+  "affinity": "system scheduler",
+  "source_csv_sha256": {
+    "imgproc_s1_baseline.csv": "782d8b92406f51e06bd95ef2cabd5679720b33e1e55e14f763913de77566e499",
+    "imgproc_s1_current.csv": "d3e50235a307ef22873b4b338a36cd876921a1b5cd4a55e5bbb3ad5c49b8f410",
+    "imgproc_s2_baseline.csv": "3fd46a83d84fa5f36e520406e0dd0aa12c3e399d13d71b4da61fb8bb17cdd7e8",
+    "imgproc_s2_current.csv": "65347e0b4bae6334ac67f638e7404697ca14279f4e4806d3ea8c0919e8c8c09e",
+    "imgproc_s3_baseline.csv": "066f44891e139416bb32fc394f4334dbbdfc2616d8b6488dc61f1a77ac8e920c",
+    "imgproc_s3_current.csv": "02d681d6613befb4ec57d66d04096cf1928082b71ed73c528e10beb5e27341a9",
+    "imgproc_s4_baseline.csv": "7542bebeeaa01d9e4a4e3cc897fd4455b077ecc612a34fefcc388eb63c1b06ed",
+    "imgproc_s4_current.csv": "1d248c50b21b5957380367dc599bf3115e2a8fbd0134cb875e8d930deb8e24f5",
+    "imgproc_s5_baseline.csv": "64de1e709224394fe1713486a781dc8cc17b643c9929589aadad0972fc81dc9c",
+    "imgproc_s5_current.csv": "d0d1cc6802277a9004119ecd3650a24770c3d9a2684d045b79682984749efade",
+    "imgproc_s6_baseline.csv": "a238e1b97d75d570cef43fd6a93c8b5aea69b17e5ab0da671f980cff02c83906",
+    "imgproc_s6_current.csv": "12a99d12ed4fb7145c770dd3a53fbe8156e52785610d8a54cc6d7f0c0b68f69e"
+  },
+  "f32_ratio": 0.7744489095598106,
+  "csv_sha256": {
+    "compact-internal.csv": "01af336923f2865ecab9ee34d0c1976a11176adf50de2ffd4e74a787557bf5ff"
+  }
+}

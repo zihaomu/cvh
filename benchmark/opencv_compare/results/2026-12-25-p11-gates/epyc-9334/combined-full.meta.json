@@ -1,0 +1,49 @@
+{
+  "harness": "996b8078b75dbcd3fb3e157e87dc2f56db3ff7df",
+  "reference": "d48bf69f65444a13f8a34b8982b083c1b78fa0e8",
+  "sampling": "--profile full --impl cvh_auto --threads 1 --warmup 2 --iters 10 --repeats 5",
+  "order": [
+    "1a",
+    "1b",
+    "2b",
+    "2a",
+    "3a",
+    "3b"
+  ],
+  "started_utc": "Fri Dec 25 04:03:03 UTC 2026",
+  "binary_sha256": {
+    "a": "5553b5142429af8ed000018cfb5efe11be6e4471c9ee35892426d19ebe04404f",
+    "b": "f47202efba8c5ce1e5fea1f69817757b24ae935676d8670873f72d0a839fe64b"
+  },
+  "f32_ratio": 0.5768182071114574,
+  "valid": 369,
+  "over_8_percent_by_pair": [
+    18,
+    25,
+    13
+  ],
+  "all_pairs_over_8_percent": [
+    "GET_RECT_SUB_PIX full_frame_u8c3 CV_8U 3 continuous 479x641",
+    "CHECK_RANGE quiet_f32c1 CV_32F 1 continuous 480x640",
+    "PATCH_NANS one_nan_f32c1 CV_32F 1 continuous 480x640",
+    "REDUCE_ARG_MAX axis0_f32c1 CV_32F 1 continuous 480x640",
+    "COPY_TO masked_u8c3 CV_8U 3 continuous 480x640",
+    "GET_ROTATION_MATRIX_2D point_angle_scale CV_32F 1 continuous micro_batch",
+    "APPROX_POLY_DP EPS_1_CLOSED CV_32S 2 vector 16384 points"
+  ],
+  "host": "epyc-9334",
+  "variant": "combined",
+  "harness_kind": "full",
+  "affinity": "CPU 40",
+  "source_csv_sha256": {
+    "1a.csv": "88ef1e8c51a1177f9043d4faa75af185768deff099d0ac49046696a72ea26d3d",
+    "1b.csv": "e9605e8a459cb776a717492df551657c0bf958deb5475f9bea354c3abd560bb3",
+    "2a.csv": "d2fda14a9923dff20007aac85fb75f1c34461dfa8a490a36ab5f5728d12f2a2f",
+    "2b.csv": "21b9fb0f3b1b251fefc748518d4936515b923f140b1fa76989a5ad9e513fa511",
+    "3a.csv": "be7cb68559f0f6f5b45624beab9fd238188935f45a83c63b413e1d3cb0a7c0c3",
+    "3b.csv": "d7e5d6061e6a89cd18dadadff134744284e0b474dd12f0a1638e86e9515a0475"
+  },
+  "csv_sha256": {
+    "combined-full.csv": "a45c1949de6e37b4769ff1205b76ffed1c839887d9b248b47039154f6f22a66d"
+  }
+}
