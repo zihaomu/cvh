@@ -10,7 +10,7 @@ fixed during measurement. Revalidate any change to those inputs.
 | --- | --- | --- |
 | P11.1 · Scope | Complete | Consolidate docs, freeze API, pass the documentation checks. |
 | P11.2 · Full comparison | Complete | Three single-thread Release Auto runs on M5 and EPYC, matching metadata, raw data, reports and README. |
-| P11.3 · Regression review | Blocked on performance | Check internal regressions, the 76 retained Core cases and PF1–PF6 in both cache modes. Keep failed gates visible. |
+| P11.3 · Regression review | Follow-up in progress · release blocked | Check internal regressions, the 76 retained Core cases and PF1–PF6 in both cache modes. Keep failed gates visible. |
 | P11.4 · Distribution | Preflight passed | Verify platform CI, sanitizers, upstream comparisons and external consumers of the source archive. |
 | P11.5 · Release materials | Preflight passed | Prepare CHANGELOG.md, CONTRIBUTING.md, SECURITY.md, release notes and a versioned archive with independent checksum verification. |
 | P11.6 · Publication | On hold | Resolve release blockers, verify the final revision and obtain publication approval before tagging or publishing. |
@@ -28,6 +28,26 @@ used cvh `5313fc2` and OpenCV `d48bf69`. Each host recorded 369 valid cases and
 one unsupported BGR-to-NV12 reference. The geometric mean of OpenCV time
 divided by cvh time was 1.0201× on M5 and 0.8175× on EPYC 9334.
 The switch from Xeon to EPYC prevents a direct Linux regression comparison.
+
+## P11.3 follow-up
+
+| Work | State | Decision criteria |
+| --- | --- | --- |
+| A · Measurement and replay | Replay verified, live checks running | Keep every 8% breach, reject invalid input, separate isolated and repeated misses and validate output checksums. |
+| B · Repeated regressions | In progress | Use identical inputs and alternating pairs to recheck the EPYC color, threshold and pyramid cases. Test in-place RGB swaps, tails and ROI. Reject collateral regressions. |
+
+Keep the pre-P10 and frozen comparisons distinct. Use a same-binary control
+to characterize measurement scatter. Neither a noisy control nor a favorable
+median overrides the per-pair limit.
+
+The [paired runner](../benchmark/readme.md#配对验收) alternates order and
+compiles both revisions with the same harness. Stable comparisons require
+the frozen inventory. A zero median, reused sample, inconsistent route
+within one revision or changed checksum invalidates the evidence. The
+[retained check](../benchmark/opencv_compare/README.md) compares post-timing
+output checksums and observed NEON paths across three runs. The historical
+replay below preserves every valid breach and both invalid M5 medians.
+The full Auto CSV and metadata replay byte for byte on both hosts.
 
 ## P11.3 report validation
 

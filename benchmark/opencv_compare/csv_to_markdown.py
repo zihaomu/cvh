@@ -3,9 +3,12 @@
 import argparse
 import csv
 import datetime as dt
+import hashlib
 import json
 import math
 import statistics
+import sys
+from decimal import Decimal
 from pathlib import Path
 from typing import Optional
 
@@ -15,6 +18,7 @@ def parse_args() -> argparse.Namespace:
     source = p.add_mutually_exclusive_group(required=True)
     source.add_argument("--input", help="Input CSV path")
     source.add_argument("--runs", type=Path, help="Directory with three full run-N.csv and run-N.meta.json pairs")
+    source.add_argument("--retained-runs", type=Path, help="Check three retained Core runs against the 5% spread limit")
     p.add_argument("--output", required=True, help="Output Markdown path")
     p.add_argument("--meta", default="", help="Optional metadata JSON path")
     p.add_argument("--title", default="cvh vs OpenCV Benchmark Report", help="Markdown title")
@@ -32,21 +36,28 @@ def read_rows(path: Path):
     rows = []
     with path.open("r", encoding="utf-8", newline="") as f:
         reader = csv.DictReader(f)
+        fields = reader.fieldnames or []
+        if len(set(fields)) != len(fields):
+            raise ValueError(f"Duplicate column in {path}")
         for row in reader:
+            if None in row or None in row.values():
+                raise ValueError(f"Malformed record in {path} at line {reader.line_num}")
             rows.append(row)
     return rows
 
 
-def combine_runs(directory: Path, output: Path):
+def combine_runs(directory: Path, output: Path, retained=False):
     """Keep the complete timing pair from the middle OpenCV/cvh ratio per case."""
     if not output.name.endswith(".en.md"):
-        raise SystemExit("Use a new .en.md output path for a snapshot")
+        raise ValueError("Use a new .en.md output path for a snapshot")
     base = output.name[:-len(".en.md")]
     csv_path = output.with_name(base + ".csv")
     meta_path = output.with_name(base + ".meta.json")
     if any(p.exists() for p in (output, csv_path, meta_path)):
-        raise SystemExit("Refusing to replace an existing snapshot")
+        raise ValueError("Refusing to replace an existing snapshot")
 
+    profile = "stable" if retained else "full"
+    ops = ["CORE_MAT_NEON_RETAINED"] if retained else []
     config = None
     runs = []
     timestamps = []
@@ -57,28 +68,48 @@ def combine_runs(directory: Path, output: Path):
         meta.pop("output_md", None)
         if config is None:
             config = meta
-        if meta != config or meta["profile"] != "full" or meta["ops"] or meta["impls"] != ["cvh_auto"]:
-            raise SystemExit(f"Expected matching full product-auto configurations at run {i}")
+        if meta != config or meta["profile"] != profile or (meta["ops"] or []) != ops or meta["impls"] != ["cvh_auto"]:
+            raise ValueError(f"Expected matching {profile} product-auto configurations at run {i}")
         rows = read_rows(directory / f"run-{i}.csv")
         if not rows or (runs and len(rows) != len(runs[0])):
-            raise SystemExit(f"Missing cases in run {i}")
+            raise ValueError(f"Missing cases in run {i}")
         if timestamps[-1] in timestamps[:-1] or rows in runs:
-            raise SystemExit(f"Repeated timestamp or identical measurements in run {i}")
+            raise ValueError(f"Repeated timestamp or identical measurements in run {i}")
         runs.append(rows)
 
+    if retained:
+        required = dict(build_type="Release", threads=1, warmup=5, iters=100, repeats=5)
+        if any(config.get(k) != v for k, v in required.items()):
+            raise ValueError("Expected single-thread retained Release sampling")
+        keys = sorted(tuple(r[k] for k in ("op", "variant", "depth", "channels", "layout", "shape"))
+                      for r in runs[0])
+        digest = hashlib.sha256(json.dumps(keys, separators=(",", ":")).encode()).hexdigest()
+        if digest != "8e616ba1640ef503a73d26b9f1663ce11870b223dbc39ec51d6c6798eb2c003a":
+            raise ValueError("Retained Core case inventory changed")
     timings = {"cvh_ms", "opencv_ms", "speedup"}
     selected = []
     for number, group in enumerate(zip(*runs), 2):
         row = group[0]
         identity = row.keys() - timings
         if any(r.keys() != row.keys() or any(r[k] != row[k] for k in identity) for r in group[1:]):
-            raise SystemExit(f"Case, status or route mismatch at CSV line {number}")
-        if row["impl"] != "cvh_auto" or row["profile"] != "full" or row["status"] not in ("OK", "UNSUPPORTED"):
-            raise SystemExit(f"Unexpected mode or status at CSV line {number}")
+            raise ValueError(f"Case, status, route or checksum mismatch at CSV line {number}")
+        if row["impl"] != "cvh_auto" or row["profile"] != profile or row["status"] not in ("OK", "UNSUPPORTED"):
+            raise ValueError(f"Unexpected mode or status at CSV line {number}")
         if row["status"] == "OK" and not all(0 < float(r[k]) < math.inf for r in group for k in timings):
-            raise SystemExit(f"Invalid timing at CSV line {number}")
+            raise ValueError(f"Invalid timing at CSV line {number}")
         index = sorted(range(3), key=lambda j: float(group[j]["speedup"]))[1]
-        selected.append(dict(group[index], source_run=index + 1))
+        result = dict(group[index], source_run=index + 1)
+        if retained:
+            checksum = row["note"].partition(";checksum=")[2]
+            if (row["status"] != "OK" or row["suite"] != "core_mat" or not checksum.isdecimal()
+                    or row["dispatch_path"] != "neon" or row["isa_observed"] != "neon"
+                    or not row.get("algorithm_path", "").strip() or not row.get("kernel_route", "").strip()):
+                raise ValueError(f"Invalid retained route or checksum at CSV line {number}")
+            times = [Decimal(r["cvh_ms"]) for r in group]
+            result.update(min_cvh_ms=min(times), max_cvh_ms=max(times),
+                          spread=f"{max(times) / min(times) - 1:.8f}",
+                          gate="pass" if 100 * max(times) <= 105 * min(times) else "fail")
+        selected.append(result)
 
     output.parent.mkdir(parents=True, exist_ok=True)
     with csv_path.open("x", newline="", encoding="utf-8") as f:
@@ -91,6 +122,8 @@ def combine_runs(directory: Path, output: Path):
         run_timestamps_utc=timestamps,
         aggregation="median of three OpenCV/cvh ratios per case",
     )
+    if retained:
+        config.update(spread_limit=0.05, failures=sum(r["gate"] == "fail" for r in selected))
     meta_path.write_text(json.dumps(config, sort_keys=True, indent=2) + "\n", encoding="utf-8")
     return csv_path, meta_path
 
@@ -575,25 +608,38 @@ def render_report(rows, title: str, input_path: Path, meta_path: Optional[Path] 
 def main() -> int:
     args = parse_args()
     out_path = Path(args.output)
-    if args.runs:
+    if args.runs or args.retained_runs:
         if args.meta:
-            raise SystemExit("--runs reads metadata from the run directory")
-        in_path, meta_path = combine_runs(args.runs, out_path)
+            raise ValueError("--runs reads metadata from the run directory")
+        in_path, meta_path = combine_runs(args.runs or args.retained_runs, out_path, bool(args.retained_runs))
     else:
         in_path = Path(args.input)
         meta_path = Path(args.meta) if args.meta else None
 
     if not in_path.exists():
-        raise SystemExit(f"input CSV not found: {in_path}")
+        raise ValueError(f"input CSV not found: {in_path}")
 
     rows = read_rows(in_path)
-    report = render_report(rows, args.title, in_path, meta_path)
+    if args.retained_runs:
+        failures = sum(r["gate"] == "fail" for r in rows)
+        report = (f"# Retained Core · three runs\n\n{failures} of {len(rows)} cases exceeded 5% "
+                  "spread (maximum minus minimum, divided by minimum).\n\n"
+                  f"[CSV]({in_path.name}) · [Metadata]({meta_path.name})\n\n")
+        report += md_table(["Op", "Variant", "Depth", "Channels", "Layout", "Shape", "Spread", "Gate"],
+                           [[r["op"], r["variant"], r["depth"], r["channels"], r["layout"], r["shape"],
+                             f"{float(r['spread']):.2%}", r["gate"]] for r in rows]) + "\n"
+    else:
+        report = render_report(rows, args.title, in_path, meta_path)
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(report, encoding="utf-8")
     print(f"markdown_report_written: {out_path}")
-    return 0
+    return 1 if args.retained_runs and failures else 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    try:
+        raise SystemExit(main())
+    except (ValueError, OSError, csv.Error, KeyError, TypeError) as error:
+        print(f"Invalid comparison: {error}", file=sys.stderr)
+        raise SystemExit(2)

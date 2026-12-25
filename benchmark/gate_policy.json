@@ -8,7 +8,15 @@
         "purpose": "Compare old header-only cvh against current header-only cvh during optimization.",
         "opencv_required": false,
         "compiled_extension_required": false,
-        "default_gate": "quick"
+        "default_gate": "quick",
+        "stable": {
+          "max_slowdown": "0.08",
+          "sampling": {"threads": "1", "warmup": "2", "iters": "20", "repeats": "5"},
+          "inventory_sha256": {
+            "core_mat": "ef2c3ffdf5a3c2afd395bbbe73a4cf5f197d3e6022f353ee39a79b456599f635",
+            "imgproc": "95bad9d9b9dbb657b7e519daafa77b6aba6ddad92d53a737a0b5d35bd56a72c4"
+          }
+        }
       },
       "opencv_compare": {
         "purpose": "Compare current header-only cvh against official OpenCV core/imgproc.",

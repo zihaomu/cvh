@@ -366,20 +366,25 @@ double safe_speedup(double cvh_ms, double opencv_ms)
 }
 
 template <typename RunFn, typename ProbeFn>
-double measure_cvh_ms(RunFn&& run, ProbeFn&& probe, const Args& args)
+double measure_cvh_ms(RunFn&& run, ProbeFn&& probe, const Args& args,
+                      std::uint64_t* output_checksum = nullptr)
 {
     const auto timing = cvh_bench::common::measure_repeated_ms(run, args.warmup, args.iters, args.repeats);
-    g_sink ^= static_cast<std::uint64_t>(probe());
+    const std::uint64_t checksum = static_cast<std::uint64_t>(probe());
+    g_sink ^= checksum;
+    if (output_checksum)
+        *output_checksum = checksum;
     return timing.min_ms;
 }
 
 template <typename RunFn>
-double measure_cvh_mat_ms(RunFn&& run, cvh::Mat& dst, const Args& args)
+double measure_cvh_mat_ms(RunFn&& run, cvh::Mat& dst, const Args& args,
+                          std::uint64_t* output_checksum = nullptr)
 {
     return measure_cvh_ms(
         std::forward<RunFn>(run),
         [&]() { return cvh_bench::common::checksum_mat_bytes(dst); },
-        args);
+        args, output_checksum);
 }
 
 void append_row(std::vector<CompareRow>& rows,
@@ -918,6 +923,7 @@ void append_core_mat_neon_cases_for_shape(const Args& args,
     constexpr std::uint32_t seed_b = 0xC402u;
     const std::string layout = roi ? "roi" : "continuous";
     const std::string shape_name = shape_string(shape);
+    std::uint64_t output_checksum = 0;
     const std::string note =
         "focused=core_mat_neon;correctness=opencv_contract;layout=" + layout;
 
@@ -957,7 +963,7 @@ void append_core_mat_neon_cases_for_shape(const Args& args,
                     CV_32F);
             },
             dst,
-            args);
+            args, &output_checksum);
         const double opencv_ms = bench_opencv_core_mat_neon(
             reduce_case.id,
             shape.rows,
@@ -972,7 +978,7 @@ void append_core_mat_neon_cases_for_shape(const Args& args,
         append_observed_row(
             rows, args, "core_mat", "REDUCE", reduce_case.variant,
             "reduction_axis", "CV_32F", 1, shape_name,
-            cvh_ms, opencv_ms, note);
+            cvh_ms, opencv_ms, note + ";checksum=" + std::to_string(output_checksum));
         rows.back().layout = layout;
     }
 
@@ -1001,8 +1007,11 @@ void append_core_mat_neon_cases_for_shape(const Args& args,
                     ? cvh::norm(f32, f32_peer, norm_case.norm_type)
                     : cvh::norm(f32, norm_case.norm_type);
             },
-            [&]() { return value; },
-            args);
+            [&]() {
+                return cvh_bench::common::checksum_bytes(
+                    reinterpret_cast<const uchar*>(&value), sizeof(value));
+            },
+            args, &output_checksum);
         const double opencv_ms = bench_opencv_core_mat_neon(
             norm_case.id,
             shape.rows,
@@ -1017,7 +1026,7 @@ void append_core_mat_neon_cases_for_shape(const Args& args,
         append_observed_row(
             rows, args, "core_mat", "NORM", norm_case.variant,
             "reduction_norm", "CV_32F", 1, shape_name,
-            cvh_ms, opencv_ms, note);
+            cvh_ms, opencv_ms, note + ";checksum=" + std::to_string(output_checksum));
         rows.back().layout = layout;
     }
 
@@ -1047,7 +1056,7 @@ void append_core_mat_neon_cases_for_shape(const Args& args,
                     CV_32F);
             },
             dst,
-            args);
+            args, &output_checksum);
         const double opencv_ms = bench_opencv_core_mat_neon(
             normalize_case.id,
             shape.rows,
@@ -1062,7 +1071,7 @@ void append_core_mat_neon_cases_for_shape(const Args& args,
         append_observed_row(
             rows, args, "core_mat", "NORMALIZE", normalize_case.variant,
             "normalize", "CV_32F", 1, shape_name,
-            cvh_ms, opencv_ms, note);
+            cvh_ms, opencv_ms, note + ";checksum=" + std::to_string(output_checksum));
         rows.back().layout = layout;
     }
 
@@ -1083,14 +1092,16 @@ void append_core_mat_neon_cases_for_shape(const Args& args,
         const double cvh_ms = measure_cvh_ms(
             [&]() { cvh::meanStdDev(src, mean, stddev); },
             [&]() {
-                double checksum = 0.0;
+                double values[8];
                 for (int channel = 0; channel < channels; ++channel)
                 {
-                    checksum += mean[channel] + stddev[channel];
+                    values[2 * channel] = mean[channel];
+                    values[2 * channel + 1] = stddev[channel];
                 }
-                return checksum;
+                return cvh_bench::common::checksum_bytes(
+                    reinterpret_cast<const uchar*>(values), 2 * channels * sizeof(double));
             },
-            args);
+            args, &output_checksum);
         const double opencv_ms = bench_opencv_core_mat_neon(
             CoreMatNeonOpId::MeanStdDev,
             shape.rows,
@@ -1106,7 +1117,7 @@ void append_core_mat_neon_cases_for_shape(const Args& args,
             rows, args, "core_mat", "MEAN_STDDEV",
             "f32c" + std::to_string(channels),
             "stable_statistics", "CV_32F", channels, shape_name,
-            cvh_ms, opencv_ms, note);
+            cvh_ms, opencv_ms, note + ";checksum=" + std::to_string(output_checksum));
         rows.back().layout = layout;
     }
 
@@ -1140,7 +1151,7 @@ void append_core_mat_neon_cases_for_shape(const Args& args,
             const double cvh_ms = measure_cvh_mat_ms(
                 [&]() { cvh::rotate(src, dst, rotate_case.code); },
                 dst,
-                args);
+                args, &output_checksum);
             const double opencv_ms = bench_opencv_core_mat_neon(
                 rotate_case.id,
                 shape.rows,
@@ -1157,7 +1168,7 @@ void append_core_mat_neon_cases_for_shape(const Args& args,
                 std::string(rotate_case.variant) + "_u8c" +
                     std::to_string(channels),
                 "rotate90", "CV_8U", channels, shape_name,
-                cvh_ms, opencv_ms, note);
+                cvh_ms, opencv_ms, note + ";checksum=" + std::to_string(output_checksum));
             rows.back().layout = layout;
         }
 
@@ -1172,7 +1183,7 @@ void append_core_mat_neon_cases_for_shape(const Args& args,
                     dst);
             },
             dst,
-            args);
+            args, &output_checksum);
         const double opencv_ms = bench_opencv_core_mat_neon(
             CoreMatNeonOpId::InRangeScalar,
             shape.rows,
@@ -1188,7 +1199,7 @@ void append_core_mat_neon_cases_for_shape(const Args& args,
             rows, args, "core_mat", "IN_RANGE",
             "scalar_bounds_u8c" + std::to_string(channels),
             "inrange_scalar", "CV_8U", channels, shape_name,
-            cvh_ms, opencv_ms, note);
+            cvh_ms, opencv_ms, note + ";checksum=" + std::to_string(output_checksum));
         rows.back().layout = layout;
     }
 }

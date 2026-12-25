@@ -142,6 +142,12 @@ The same workflow runs the existing x86-64-v3 sanitizer script and builds
 the pinned upstream core and imgproc for separate optimized and scalar
 differential runs. Only the comparison targets link those libraries.
 
+The header job also runs `python3 -B benchmark/common/test_benchmark_report.py`.
+It replays the [P11 internal comparisons](../benchmark/opencv_compare/results/2026-12-25-p11-regressions/README.md)
+and checks the distinction between a measured slowdown and invalid data.
+A green replay confirms the expected verdicts, including historical failures.
+Dedicated hosts measure [new timings](../benchmark/readme.md#配对验收).
+
 ## 7. Release checks
 
 The [P8 release review](https://github.com/zihaomu/cvh/blob/0dabec7271e8bc3a67b7b851251ec4e7eb4bc71c/doc/cvh-v0.1-p8-correctness-and-release-plan.md)

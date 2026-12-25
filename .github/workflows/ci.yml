@@ -23,6 +23,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
 
+      - name: Replay benchmark acceptance tests
+        run: python3 -B benchmark/common/test_benchmark_report.py
+
       - name: Run header-only UI gate
         env:
           CVH_CI_PARALLEL: "2"

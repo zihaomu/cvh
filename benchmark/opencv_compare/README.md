@@ -281,6 +281,23 @@ checksum, dispatch telemetry, and OpenCV backend, but limits each implementation
 to the 76 retained reduce/norm/normalize/meanStdDev F32C3/inRange cases. The
 143-row `CORE_MAT_NEON` matrix remains the canonical candidate and fallback
 diagnostic set.
+
+Run three independent single-thread Release sessions using `--profile stable
+--impls auto --ops CORE_MAT_NEON_RETAINED --threads 1 --warmup 5 --iters 100
+--repeats 5`. For each `i` in 1, 2, 3, pass both `--output "$runs/run-$i.csv"`
+and `--output-meta "$runs/run-$i.meta.json"` to `run_compare.sh`. Each row includes a post-timing output
+checksum in `note`. Verify the frozen inventory, NEON observation, checksum,
+route and the 5% spread limit with the following command.
+
+```bash
+python3 benchmark/opencv_compare/csv_to_markdown.py \
+  --retained-runs "$runs" --output "$runs/stability.en.md"
+```
+
+A valid run writes CSV, metadata and a Markdown report even if the spread
+limit fails. Exit codes are 0 for pass, 1 for a spread failure and 2 for
+invalid evidence or a report error. Earlier CSVs without per-case checksums remain historical data.
+
 On macOS, the canonical compare process explicitly uses user-initiated QoS so
 command-line runs do not inherit a background host's scheduling class. CVH and
 OpenCV measurements remain in the same process and use the same QoS. A fixed
