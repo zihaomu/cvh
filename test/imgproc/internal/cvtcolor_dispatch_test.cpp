@@ -6,6 +6,7 @@
 #include <cstring>
 #include <string>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -133,6 +134,34 @@ TEST(CvtColorDispatchInternalTest,
                                       reference.total() * reference.elemSize()), 0);
             }
         }
+}
+
+TEST(CvtColorDispatchInternalTest, f32_swap_in_place_preserves_roi_boundaries)
+{
+    const cvh::test::DispatchModeGuard guard;
+    Mat source({3, 40}, CV_32FC3);
+    for (int y = 0; y < source.size[0]; ++y)
+        for (int x = 0; x < source.size[1]; ++x)
+            for (int c = 0; c < 3; ++c)
+                source.at<float>(y, x, c) = static_cast<float>(y * 200 + x * 3 + c) - 0.5f;
+
+    Mat expected = source.clone();
+    for (int y = 0; y < expected.size[0]; ++y)
+        for (int x = 1; x < 38; ++x)
+            std::swap(expected.at<float>(y, x, 0), expected.at<float>(y, x, 2));
+
+    const auto bytes = source.total() * source.elemSize();
+    for (auto mode : {cpu::DispatchMode::ScalarOnly, cpu::DispatchMode::Auto})
+    {
+        cpu::set_dispatch_mode(mode);
+        Mat parent = source.clone();
+        Mat roi = parent.colRange(1, 38);
+        ASSERT_FALSE(roi.isContinuous());
+        cvtColor(roi, roi, COLOR_BGR2RGB);
+        EXPECT_EQ(std::memcmp(parent.data, expected.data, bytes), 0);
+        cvtColor(roi, roi, COLOR_RGB2BGR);
+        EXPECT_EQ(std::memcmp(parent.data, source.data, bytes), 0);
+    }
 }
 
 TEST(CvtColorDispatchInternalTest,

@@ -34,7 +34,7 @@ The switch from Xeon to EPYC prevents a direct Linux regression comparison.
 | Work | State | Decision criteria |
 | --- | --- | --- |
 | A · Measurement and replay | Mechanism verified · timing still blocked | Keep every 8% breach, reject invalid input, separate isolated and repeated misses and validate output checksums. |
-| B · Repeated regressions | In progress | Use identical inputs and alternating pairs to recheck the EPYC color, threshold and pyramid cases. Test in-place RGB swaps, tails and ROI. Reject collateral regressions. |
+| B · Repeated regressions | Four-pixel edit rejected · rechecks in progress | Use identical inputs and alternating pairs to recheck the EPYC color, threshold and pyramid cases. Test in-place RGB swaps, tails and ROI. Reject collateral regressions. |
 
 Keep the pre-P10 and frozen comparisons distinct. Use a same-binary control
 to characterize measurement scatter. Neither a noisy control nor a favorable
@@ -56,6 +56,15 @@ flagged 384/2,148 M5 Core, 61/2,148 EPYC Core and 71/612 M5 Imgproc
 comparisons. The M5 [retained runs](../benchmark/opencv_compare/results/2026-12-25-p11-gates/apple-m5/retained/stability.en.md)
 matched all 76 per-case checksums and NEON paths. Sixty-six cases exceeded
 5% spread on the shared host. The isolated ARM64 check remains open.
+
+The new F32 red/blue [regression test](../test/imgproc/internal/cvtcolor_dispatch_test.cpp)
+checks both directions in place on an offset 37-pixel ROI. It compares the
+entire parent buffer in scalar and Auto modes. With the frozen product
+headers, all 69 color tests and all 236 Imgproc tests passed on M5.
+The first follow-up grouped four pixels on GCC x86-64. Both nearest-neighbor
+resize modes exceeded 8% in every EPYC pair, so this edit stays out of the
+product. The next checks cover two-pixel grouping and the U8 threshold
+and pyramid loops.
 
 ## P11.3 report validation
 
