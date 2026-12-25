@@ -61,7 +61,7 @@ A value below 1 favors the edit.
 | Experiment | Apple M5 | EPYC 9334 | Decision |
 | --- | ---: | ---: | --- |
 | Constant red/blue offsets for three-channel output | 0.774×, repeat 0.776× | 0.935× | Reject. The EPYC slowdown against pre-P10 persisted and ten other cases exceeded 1.08 in all three pairs. |
-| Same offsets with a four-pixel F32 loop | 1.293× | 0.568× | Reject. M5 regressed in every pair. On EPYC both axis-1 extrema, checkRange and masked threshold regressed by 22–25% in all three pairs. |
+| Same offsets with a four-pixel F32 loop | 1.293× | 0.568× | Reject. M5 regressed in every pair. On EPYC both axis-1 extrema, checkRange and masked threshold regressed in every pair. Their median slowdowns were 22–25%. |
 
 The two additional M5 misses for the first edit, half-size resize and
 packed GEMM, did not repeat consistently in its second set. Both edits
@@ -104,8 +104,11 @@ the final archive separately from the benchmark runs.
 The [frozen product CI](https://github.com/zihaomu/cvh/actions/runs/51562685679)
 passed all six jobs including upstream comparisons and sanitizers. Between
 `26df35c` and the local preflight package `da58940`, only documentation,
-benchmark results and the Pipeline reporting script changed. Each PR and
-the eventual release revision still require their own CI.
+benchmark results and the Pipeline reporting script changed.
+[PR #21](https://github.com/zihaomu/cvh/pull/21) passed the
+[six CI jobs](https://github.com/zihaomu/cvh/actions/runs/51704751029)
+and [ARM64 classifier check](https://github.com/zihaomu/cvh/actions/runs/51704750986)
+before merging as `1df1958`. Each later revision still requires its own CI.
 
 | External consumers of `da58940` | Installed | Scalar direct | Scalar FetchContent | Display |
 | --- | ---: | ---: | ---: | --- |
