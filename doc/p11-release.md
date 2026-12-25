@@ -63,6 +63,9 @@ The new F32 red/blue [regression test](../test/imgproc/internal/cvtcolor_dispatc
 checks both directions in place on an offset 37-pixel ROI. It compares the
 entire parent buffer in scalar and Auto modes. With the frozen product
 headers, all 69 color tests and all 236 Imgproc tests passed on M5.
+The [first Linux inventory check](https://github.com/zihaomu/cvh/actions/runs/51726115917/job/159904040952)
+ran 236 with zero failures and skips but still expected 235. The ARM64 and
+x86-64 inventories now require the additional test.
 The first follow-up grouped four pixels on GCC x86-64. Both nearest-neighbor
 resize modes exceeded 8% in every EPYC pair, so this edit stays out of the
 product. The [three-version EPYC recheck](../benchmark/opencv_compare/results/2026-12-25-p11-gates/README.md#epyc-recheck-against-pre-p10)
