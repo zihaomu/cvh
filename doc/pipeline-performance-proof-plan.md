@@ -8,6 +8,7 @@
 
 | 范围 | 已有结果与限制 |
 | --- | --- |
+| [P11 双平台报告](p11-release.md#pipeline-results) | 2026-12-25 的 M5 与 EPYC 9334 各有 144 行通过数值验证，融合结构通过。两机各 12 个用例与缓存模式组合均未通过完整计时门槛。 |
 | [内部测量](../benchmark/results/internal/pipeline/README.md) | 对照 cvh 分阶段执行和融合执行，含内存审计、量化与 YUV 结果。 |
 | [M5 基线](../benchmark/results/opencv/pipeline/stable/2026-08-18-apple-m5-report-v2.md)与[归一化查表结果](../benchmark/results/opencv/pipeline/stable/2026-08-18-apple-m5-report-lut-consumed-v2.md) | 2026-08-18 的最终候选仅 PF5 hot 通过单项门槛。1280×720 BGR8 到 640×640 RGB F32 NCHW、Nearest、实测 NEON，三轮对 OpenCV 的几何平均为 2.693×，95% 置信区间下界 2.678×。 |
 | [后续双平台复测](https://github.com/zihaomu/cvh/blob/0dabec7271e8bc3a67b7b851251ec4e7eb4bc71c/doc/cvh-p8-g47.md) | G47 记录了 M5 和 EPYC 上的实际路径和波动，整组门槛仍未通过。[PR #12](https://github.com/zihaomu/cvh/pull/12) 记录后续实现和复测。 |

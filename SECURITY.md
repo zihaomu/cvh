@@ -1,8 +1,9 @@
 # Reporting a vulnerability
 
 Send a private report to the email address listed under “How to reach me”
-in the [maintainer’s public profile README](https://github.com/zihaomu/zihaomu#readme). Keep sensitive details out of public issues, pull
-requests, benchmark data and CI logs.
+in the [maintainer’s public profile README](https://github.com/zihaomu/zihaomu#readme).
+Keep sensitive details out of public issues, pull requests, benchmark data
+and CI logs.
 
 Include the affected commit or version, compiler and platform, a description
 of the impact and the smallest example that demonstrates the problem. Remove

@@ -17,7 +17,7 @@
 | How does cvh compare with OpenCV? | [Full-suite summary](../README.md#performance-vs-opencv) · [Reports and raw data](../benchmark/opencv_compare/results/README.md#current-snapshot) · [Reproduction steps](../benchmark/opencv_compare/README.md#reproduce-a-full-snapshot) |
 | What changed in the five P10 batches? | [Paired cvh timings on Apple M5 and AMD EPYC](p10-performance.md) |
 | How do I test a regression? | [Benchmark suites](../benchmark/readme.md) · [Operator comparison runner](../benchmark/opencv_compare/README.md) |
-| What does Pipeline fusion achieve? | [Internal measurements](../benchmark/results/internal/pipeline/README.md) · [End-to-end OpenCV comparison and open gates](pipeline-performance-proof-plan.md) |
+| What does Pipeline fusion achieve? | [P11 results](p11-release.md#pipeline-results) · [Internal measurements](../benchmark/results/internal/pipeline/README.md) · [Timing criteria](pipeline-performance-proof-plan.md) |
 
 ## Develop and validate cvh
 

@@ -10,7 +10,7 @@ fixed during measurement. Revalidate any change to those inputs.
 | --- | --- | --- |
 | P11.1 · Scope | Complete | Consolidate docs, freeze API, pass the documentation checks. |
 | P11.2 · Full comparison | Complete | Three single-thread Release Auto runs on M5 and EPYC, matching metadata, raw data, reports and README. |
-| P11.3 · Regression review | In progress | Check internal regressions, the 76 retained Core cases and PF1–PF6 in both cache modes. Keep failed gates visible. |
+| P11.3 · Regression review | Blocked on performance | Check internal regressions, the 76 retained Core cases and PF1–PF6 in both cache modes. Keep failed gates visible. |
 | P11.4 · Distribution | In progress | Verify platform CI, sanitizers, upstream comparisons and external consumers of the source archive. |
 | P11.5 · Release materials | In progress | Prepare CHANGELOG.md, CONTRIBUTING.md, SECURITY.md, release notes and a versioned archive with independent checksum verification. |
 | P11.6 · Publication | On hold | Resolve release blockers, verify the final revision and obtain publication approval before tagging or publishing. |
@@ -37,6 +37,29 @@ and described PF1–PF6 using an earlier experiment. Replaying the August M5
 LUT-consumed sessions and the December M5 sessions produced byte-identical
 aggregate CSVs before and after the wording change. The timing thresholds
 and validation rules are unchanged.
+
+### Pipeline results
+
+All 144 implementation rows on each host passed the scalar oracle.
+The 36 fused Auto runs per host satisfied the one-group and zero workspace,
+intermediate frame and allocation checks. The time ratios below divide
+OpenCV latency by fused Auto latency. The family and individual timing
+gates remain open. For example, PF3 hot measured 0.618× at the median
+on M5 and PF1 hot measured 0.444× on EPYC.
+
+| Host and raw sessions | Observed Auto ISA | Hot | Streaming | CV over 3% | Passing combinations |
+| --- | --- | ---: | ---: | ---: | ---: |
+| [Apple M5](../benchmark/results/opencv/pipeline/stable/2026-12-25-p11/apple-m5/proof.en.md) | NEON | 1.425× | 1.312× | 105/144 | 0/12 |
+| [AMD EPYC 9334](../benchmark/results/opencv/pipeline/stable/2026-12-25-p11/epyc-9334/proof.en.md) | AVX2 | 0.952× | 0.886× | 43/144 | 0/12 |
+
+Both hosts used the [same sources and platform settings](../benchmark/opencv_compare/results/README.md#builds-and-reproduction)
+as the full comparison. For each session number from 1 to 3, run
+`cvh_benchmark_pipeline_compare` with `--profile stable --cache-mode both
+--threads 1 --warmup 20 --iters 50 --repeats 15 --session N --ring-mib 64
+--output pipeline-N.csv`. Replay the three CSVs with
+[report_pipeline_proof.py](../scripts/report_pipeline_proof.py) in a fresh
+directory using `--label`, `--output-csv` and `--output-md`. Preserve the
+adjacent metadata. Both aggregate CSVs matched the original runs byte for byte.
 
 ## P11.4 distribution checks
 
