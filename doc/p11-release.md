@@ -35,8 +35,8 @@ The switch from Xeon to EPYC prevents a direct Linux regression comparison.
 | --- | --- | --- |
 | A · Measurement and replay | Mechanism verified · timing still blocked | Keep every 8% breach, reject invalid input, separate isolated and repeated misses and validate output checksums. |
 | B · Repeated regressions | Rechecked · no product change accepted | Use identical inputs and alternating pairs to recheck the EPYC color, threshold and pyramid cases. Test in-place RGB swaps, tails and ROI. Reject collateral regressions. |
-| C · GCC layout | Historical control complete · alignment checks in progress | Relink identical objects, verify actual addresses and quantify timing changes without editing the kernels. Compare pre-P10 with the current headers independently. Preserve the 8% gate. |
-| D · Independent retest | In progress | Recheck the two-pixel F32 swap and the standalone shorter pyramid loop over all layouts with the same cases, checksums and dispatch. |
+| C · GCC layout | Complete · no compiler flag change | Relink identical objects, verify actual addresses and quantify timing changes without editing the kernels. Compare pre-P10 with the current headers independently. Preserve the 8% gate. |
+| D · Independent retest | Target cases complete · odd-size copy under review | Recheck the two-pixel F32 swap and the standalone shorter pyramid loop over all layouts with the same cases, checksums and dispatch. |
 
 Keep the pre-P10 and frozen comparisons distinct. Use a same-binary control
 to characterize measurement scatter. Neither a noisy control nor a favorable
@@ -47,8 +47,10 @@ unchanged objects and checks the actual offsets of linked symbols.
 All six zero-padding binaries matched the digests from the earlier
 two-pixel and pyramid experiments. Each build covered four entry positions
 modulo 64. Keep individual failures even when a case changes direction.
-Test 64-byte function alignment separately with the same workloads.
-No linker or compiler setting changes for downstream users.
+[Forcing 64-byte alignment](../benchmark/opencv_compare/results/2026-12-25-p11-layout/README.md#candidate-retest)
+kept the target gains but introduced a 25.2% sparse connected-components
+slowdown in six of six F32 pairs. Keep the existing compiler and linker
+settings. Both candidates still have misses under the original gate.
 
 The [four-layout historical control](../benchmark/opencv_compare/results/2026-12-25-p11-layout/README.md#historical-control)
 recorded 370 misses in 4,896 internal comparisons. Five cases exceeded
