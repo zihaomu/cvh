@@ -29,6 +29,8 @@ and [five follow-ups](2026-12-25-p11-gates/README.md#isolated-product-experiment
 were rejected. Their results are separate from product measurements.
 The [GCC layout study](2026-12-25-p11-layout/README.md) checks which EPYC
 regressions persist when identical objects move to different addresses.
+The [independent controls](2026-12-25-p11-layout/README.md#odd-size-copy-and-decision)
+leave both product changes on hold.
 
 #### How to read the results
 

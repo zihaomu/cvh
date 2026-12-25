@@ -4,6 +4,8 @@
 same object files was enough to reverse a large U8 threshold gap. Two
 other problems survived all four positions. F32 BGR-to-RGB and the
 640×480 three-level U8 pyramid were slower than pre-P10 in 24 of 24 pairs.
+The [candidate retest](#candidate-retest) confirmed both target gains.
+[Neither candidate passed the full gate](#odd-size-copy-and-decision).
 
 ## Historical control
 
@@ -196,3 +198,63 @@ For aligned inputs use the six-pair procedure above on `aligned/*/L0`.
 Compare each `twins` or `pyramid` CSV with the same-numbered `baseline`
 CSV. The internal checker uses `median_ms` and full uses `cvh_ms`.
 The aligned CSVs retain both times for all six pairs.
+
+## Odd-size copy and decision
+
+**Keep both candidates out of the product.** The target gains survive
+substantial layout changes. Other cases still fail the paired gate.
+The four-link study alone cannot attribute a slowdown to an algorithm,
+even when it repeats in every pair.
+
+[Matched positions](matched/matched.csv) · [Metadata](matched/matched.meta.json) · [72 sessions](matched/sessions.zip)
+
+[Path control](paths/paths.csv) · [Metadata](paths/paths.meta.json) · [18 sessions](paths/sessions.zip)
+
+The full driver requests an integer-origin patch at the source size.
+For 641×479 U8 C3 the [copy path](../../../../include/cvh/imgproc/rect_sub_pix.h)
+copies 1,923 bytes per row. The U8-to-U8 helper had 463 normalized
+instructions in each original executable. The outer wrapper was 4,636
+bytes for baseline and pyramid and 4,720 for F32. We therefore matched
+both entry offsets, without assuming identical wrapper code.
+
+For each of the three observed address pairs, we relinked each version
+so that `nm -S` reported the exact same linker addresses. This leaves
+runtime load addresses and data placement uncontrolled. P3 repeats the
+original binaries with no relinking. All 72 runs used the same argument
+zero, `cvh_benchmark_opencv_compare`, and `--output timing.csv` in separate
+working directories. The `pad` column of this session log is a position
+index. Actual byte counts are in `links.json`.
+
+| Position | Wrapper / helper address in hex | Link pads in bytes¹ | F32 ratio · misses | Pyramid ratio · misses |
+| --- | --- | --- | ---: | ---: |
+| P0 | 195f00 / 1772f0 | 3632 / 2960 / 3568 | 0.9888 · 0/6 | 0.9970 · 1/6 |
+| P1 | 1961a0 / 177590 | 4304 / 3632 / 4240 | 1.0086 · 0/6 | 1.0043 · 0/6 |
+| P2 | 195f40 / 177330 | 3696 / 3024 / 3632 | 0.9954 · 0/6 | 0.9938 · 0/6 |
+| P3 | Each original pair | 0 / 0 / 0 | 0.9860 · 0/6 | 0.9886 · 0/6 |
+
+¹ Baseline / F32 / pyramid. Each ratio is the median of six paired
+latency ratios on CPU 40. Both P3 comparisons previously missed 6/6 on
+the original link. Neither repeated here. The absence of the slowdown
+in P3 prevents attributing its disappearance to the matched addresses.
+
+To isolate the output argument we then used **one unmodified baseline
+binary** under all three original output path patterns on CPU 40.
+The role labels identify filenames only. We rotated all six orders.
+The odd-size ratios were 1.0227 and 1.0153 with one and zero misses.
+The path alone did not reproduce the effect. Leave its cause open.
+
+The matched-position study retained 393/8,856 full-suite misses for F32
+and 228/8,856 for pyramid. None failed all 24 pairs. F32 BGR-to-RGB
+itself had zero misses. The three-level pyramid had two on P3, in rounds
+2 and 4, at 0.096119 vs 0.084000 ms and 0.098559 vs 0.084333 ms.
+The controls used the same full driver, sampling, CPU and validation as
+the first pass. To recompute either table, group the archived `cvh_ms`
+by case, position where applicable, and session. Divide each value by
+its same-session baseline and count ratios above 1.08 before rounding.
+
+Prioritize the isolated F32 change for the next quiet-host test. Keep
+the shorter pyramid loop as a separate candidate. Review the two
+pyramid misses, the aligned connected-components result and the
+[earlier M5 failures](../2026-12-25-p11-gates/README.md#isolated-product-experiments)
+before either change enters the headers. This study covers one Linux
+GCC host. It makes no new performance claim for macOS.
