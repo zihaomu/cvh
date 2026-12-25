@@ -152,6 +152,41 @@ benchmark/internal/run_header_regression.sh --baseline-ref b909b5c --suite all -
   [P11 原始数据](opencv_compare/results/2026-12-25-p11-regressions/README.md)
   也由 `python3 -B benchmark/common/test_benchmark_report.py` 在 CI 重放。
 
+### GCC 链接布局对照
+
+只有在单个改动使无关算子反复变慢时才追加此诊断。默认验收仍使用上面的
+`run_header_regression.sh`。在 Linux x86-64 上用同一 GCC、Unix Makefiles、
+标准 Release 参数和同一版测试程序准备两到三个已构建的可信 CMake 目录。
+第一项是基线，后面每项只改待验证的头文件。使用同一份 OpenCV 构建运行
+`full`。指定的 CPU 应在进程允许的亲和性范围内。
+
+```bash
+python3 -B benchmark/internal/gcc_layout.py --driver internal --cpu 24 \
+  --builds build-perf-baseline build-perf-candidate \
+  --work build-perf-paired/imgproc-layout --output build-perf-paired/imgproc-report
+python3 -B benchmark/internal/gcc_layout.py --driver internal \
+  --replay build-perf-paired/imgproc-layout/raw --output build-perf-paired/imgproc-replay
+```
+
+`internal` 对应 `cvh_benchmark_imgproc_header` 的 204 个有效用例，`full` 对应
+`cvh_benchmark_opencv_compare` 的 369 个有效用例。两者各保留一项不支持的用例。
+使用新目录以保留旧证据。脚本读取各目标的 `link.txt`，先逐字节复现原可执行文件，
+再把填充放在同一批目标文件前。用 `nm` 检查指定符号的入口地址对 64 取余后
+覆盖 0、16、32、48，且符号长度不变。若无法覆盖则停止。链接地址只记录位置，
+执行路径和 ISA 取自基准程序的实际观测。
+
+每种布局取六对样本。两版交替 AB、BA，三版轮换所有六种顺序。每轮改变布局顺序。
+`layout.csv` 保留每个布局的原始超限数和各版本的耗时中位数。`layout.meta.json`
+记录输入摘要和总计。`misses_by_layout` 的顺序与元数据中的 `pads` 一致，首项为原始链接。
+对同一个用例，先在每个布局内取六轮中位数，再计算以下指标。
+
+- `balanced_ratio` 是候选四个中位数的中位数除以基线四个中位数的中位数。
+- `low`、`high` 为 16 种布局组合下候选与基线耗时比的最小值、最大值。
+  `crosses_limit` 表示该范围跨过 1.08。布局和运行时噪声都可能造成这种现象。
+- `persistent_loss` 要求 24 对全部超限且 `low > 1.08`。`consistent_gain`
+  要求 24 对无超限且 `high < 0.92`。单次超限仍返回 1。无效或缺失的证据返回 2。
+  全量对比中的 8% 检查仅用于诊断，诊断结果不能覆盖默认验收的失败。
+
 ## Mode B: OpenCV Upstream Compare
 
 ### 单算子对比

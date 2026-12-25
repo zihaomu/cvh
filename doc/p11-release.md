@@ -10,7 +10,7 @@ fixed during measurement. Revalidate any change to those inputs.
 | --- | --- | --- |
 | P11.1 · Scope | Complete | Consolidate docs, freeze API, pass the documentation checks. |
 | P11.2 · Full comparison | Complete | Three single-thread Release Auto runs on M5 and EPYC, matching metadata, raw data, reports and README. |
-| P11.3 · Regression review | Rechecked · release blocked | Check internal regressions, the 76 retained Core cases and PF1–PF6 in both cache modes. Keep failed gates visible. |
+| P11.3 · Regression review | Layout checks in progress · release blocked | Check internal regressions, the 76 retained Core cases and PF1–PF6 in both cache modes. Keep failed gates visible. |
 | P11.4 · Distribution | Preflight passed | Verify platform CI, sanitizers, upstream comparisons and external consumers of the source archive. |
 | P11.5 · Release materials | Preflight passed | Prepare CHANGELOG.md, CONTRIBUTING.md, SECURITY.md, release notes and a versioned archive with independent checksum verification. |
 | P11.6 · Publication | On hold | Resolve release blockers, verify the final revision and obtain publication approval before tagging or publishing. |
@@ -35,10 +35,20 @@ The switch from Xeon to EPYC prevents a direct Linux regression comparison.
 | --- | --- | --- |
 | A · Measurement and replay | Mechanism verified · timing still blocked | Keep every 8% breach, reject invalid input, separate isolated and repeated misses and validate output checksums. |
 | B · Repeated regressions | Rechecked · no product change accepted | Use identical inputs and alternating pairs to recheck the EPYC color, threshold and pyramid cases. Test in-place RGB swaps, tails and ROI. Reject collateral regressions. |
+| C · GCC layout | Link identities verified · timing in progress | Relink identical objects, verify actual addresses and quantify timing changes without editing the kernels. Preserve the 8% gate. |
+| D · Independent retest | In progress | Recheck the two-pixel F32 swap and the standalone shorter pyramid loop over all layouts with the same cases, checksums and dispatch. |
 
 Keep the pre-P10 and frozen comparisons distinct. Use a same-binary control
 to characterize measurement scatter. Neither a noisy control nor a favorable
 median overrides the per-pair limit.
+
+The [GCC layout control](../benchmark/readme.md#gcc-链接布局对照) reuses
+unchanged objects and checks the actual offsets of linked symbols.
+All six zero-padding binaries matched the digests from the earlier
+two-pixel and pyramid experiments. Each build covered four entry positions
+modulo 64. Keep individual failures even when a case changes direction.
+Test 64-byte function alignment separately with the same workloads.
+No linker or compiler setting changes for downstream users.
 
 The [paired runner](../benchmark/readme.md#配对验收) alternates order and
 compiles both revisions with the same harness. Stable comparisons require
