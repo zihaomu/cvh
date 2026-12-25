@@ -2,22 +2,22 @@
 
 ## Current Snapshot
 
-### 2026-12-23 · cvh vs OpenCV 4.14.0-pre
+### 2026-12-25 · cvh vs OpenCV 4.14.0-pre
 
-Both hosts compared [cvh `b878b85`](https://github.com/zihaomu/cvh/commit/b878b853ba47081d1abfd102d9656732e3ee32df)
+Both hosts compared [cvh `5313fc2`](https://github.com/zihaomu/cvh/commit/5313fc211f292899957a362a2f67ade99303a779)
 with [OpenCV `d48bf69`](https://github.com/opencv/opencv/commit/d48bf69f65444a13f8a34b8982b083c1b78fa0e8).
 The [README](../../../README.md#performance-vs-opencv) highlights selected
 operations. These totals include every valid case. Ratios above 1 favor cvh.
 
 | Full report | Geometric mean | Median | Core · 183 | Imgproc · 186 | cvh faster |
 | :--- | ---: | ---: | ---: | ---: | ---: |
-| [Apple M5 · macOS](2026-12-23-apple-m5-auto-opencv-upstream-performance.en.md) | 1.0013× | 0.8922× | 0.9365× | 1.0695× | 134/369 |
-| [Xeon 8573C · Linux](2026-12-23-linux-x86-64-auto-opencv-upstream-performance.en.md) | 0.9452× | 0.9873× | 0.9900× | 0.9031× | 160/369 |
+| [Apple M5 · macOS](2026-12-25-apple-m5-auto-opencv-upstream-performance.en.md) | 1.0201× | 0.8904× | 0.9384× | 1.1074× | 127/369 |
+| [EPYC 9334 · Linux](2026-12-25-epyc-9334-auto-opencv-upstream-performance.en.md) | 0.8175× | 0.8410× | 0.7581× | 0.8805× | 114/369 |
 
 | Source runs | Geometric means for runs 1 · 2 · 3 | Paired summary |
 | :--- | :--- | :--- |
-| [Apple M5 · macOS](2026-12-23-product-auto/apple-m5/) | 1.0064× · 1.0020× · 1.0045× | [CSV](2026-12-23-apple-m5-auto-opencv-upstream-performance.csv) · [Metadata](2026-12-23-apple-m5-auto-opencv-upstream-performance.meta.json) |
-| [Xeon 8573C · Linux](2026-12-23-product-auto/linux-x86-64/) | 0.9427× · 0.9480× · 0.9465× | [CSV](2026-12-23-linux-x86-64-auto-opencv-upstream-performance.csv) · [Metadata](2026-12-23-linux-x86-64-auto-opencv-upstream-performance.meta.json) |
+| [Apple M5 · macOS](2026-12-25-product-auto/apple-m5/) | 1.0203× · 1.0222× · 1.0101× | [CSV](2026-12-25-apple-m5-auto-opencv-upstream-performance.csv) · [Metadata](2026-12-25-apple-m5-auto-opencv-upstream-performance.meta.json) |
+| [EPYC 9334 · Linux](2026-12-25-product-auto/epyc-9334/) | 0.8170× · 0.8177× · 0.8200× | [CSV](2026-12-25-epyc-9334-auto-opencv-upstream-performance.csv) · [Metadata](2026-12-25-epyc-9334-auto-opencv-upstream-performance.meta.json) |
 
 #### How to read the results
 
@@ -46,12 +46,13 @@ operations. These totals include every valid case. Ratios above 1 favor cvh.
 - Apple M5 used Apple Clang 21 and upstream OpenCV with Accelerate/LAPACK,
   Carotene and KleidiCV. Its OpenCV dirty flag reflects only a local
   `.gitignore` change. The compiled library reports revision `d48bf69f65`.
-- The [Linux run](https://github.com/zihaomu/cvh/actions/runs/51281792720)
-  used GCC 15.2 on a shared Intel Xeon Platinum 8573C runner and the pinned
-  static OpenCV core and imgproc build with LAPACK disabled. Both hosts
-  disabled IPP and OpenCL. Read each column against its own OpenCV build.
-  The per-case algorithm,
-  dispatch and observed ISA are recorded separately in the CSVs.
+- Linux used AMD EPYC 9334, CPU 24, GCC 13.3 and static OpenCV core and
+  imgproc without LAPACK. IPP and OpenCL were off on both hosts. The Linux
+  sources were exports. Git returned `unknown` for both revisions. The
+  metadata records the pinned OpenCV export and the cvh revision verified
+  against [578 input hashes](2026-12-25-product-auto/compare-inputs.sha256)
+  before and after collection. The Linux dirty flags are runner defaults
+  for exports. The December 23 Xeon figures use a different host and build.
 - [Reproduce or re-render the comparison](../README.md#reproduce-a-full-snapshot)
   using one source directory per host. The archive normalizes hostnames,
   local paths and line endings and omits unused Markdown output paths.
@@ -66,10 +67,32 @@ against cvh `0802c8c` on Apple M5 and AMD EPYC 9334. The
 [metadata](2026-12-24-p10/paired.meta.json) cover the 15 targeted host/case
 combinations. The [P10.5 retest](2026-12-24-p10/overlap.csv) and
 [metadata](2026-12-24-p10/overlap.meta.json) supersede the two filter
-rows after the overlapping-ROI fix. These are latency reductions relative to cvh. The current
-full-suite snapshot above uses a different Linux host.
+rows after the overlapping-ROI fix. These are latency reductions relative to cvh. The December 25 full suite above compares the same two hosts with OpenCV.
 
 ## Historical Snapshots
+
+### 2026-12-23 · cvh vs OpenCV 4.14.0-pre
+
+Both hosts compared [cvh `b878b85`](https://github.com/zihaomu/cvh/commit/b878b853ba47081d1abfd102d9656732e3ee32df)
+with [OpenCV `d48bf69`](https://github.com/opencv/opencv/commit/d48bf69f65444a13f8a34b8982b083c1b78fa0e8).
+These totals include every valid case. Ratios above 1 favor cvh.
+
+| Full report | Geometric mean | Median | Core · 183 | Imgproc · 186 | cvh faster |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| [Apple M5 · macOS](2026-12-23-apple-m5-auto-opencv-upstream-performance.en.md) | 1.0013× | 0.8922× | 0.9365× | 1.0695× | 134/369 |
+| [Xeon 8573C · Linux](2026-12-23-linux-x86-64-auto-opencv-upstream-performance.en.md) | 0.9452× | 0.9873× | 0.9900× | 0.9031× | 160/369 |
+
+| Source runs | Geometric means for runs 1 · 2 · 3 | Paired summary |
+| :--- | :--- | :--- |
+| [Apple M5 · macOS](2026-12-23-product-auto/apple-m5/) | 1.0064× · 1.0020× · 1.0045× | [CSV](2026-12-23-apple-m5-auto-opencv-upstream-performance.csv) · [Metadata](2026-12-23-apple-m5-auto-opencv-upstream-performance.meta.json) |
+| [Xeon 8573C · Linux](2026-12-23-product-auto/linux-x86-64/) | 0.9427× · 0.9480× · 0.9465× | [CSV](2026-12-23-linux-x86-64-auto-opencv-upstream-performance.csv) · [Metadata](2026-12-23-linux-x86-64-auto-opencv-upstream-performance.meta.json) |
+
+- The [Linux run](https://github.com/zihaomu/cvh/actions/runs/51281792720)
+  used GCC 15.2 on a shared Intel Xeon Platinum 8573C runner and the pinned
+  static OpenCV core and imgproc build with LAPACK disabled. Both hosts
+  disabled IPP and OpenCL. Read each column against its own OpenCV build.
+  The per-case algorithm,
+  dispatch and observed ISA are recorded separately in the CSVs.
 
 ### 2026-08-06 · v0.1 NEON hot kernels
 

@@ -173,6 +173,9 @@ visible and carry no weight. The three output files must have new names.
 
 ## Dated Snapshots
 
+- 2026-12-25 full Auto comparison on [Apple M5](results/2026-12-25-apple-m5-auto-opencv-upstream-performance.en.md)
+  and [EPYC 9334](results/2026-12-25-epyc-9334-auto-opencv-upstream-performance.en.md). The
+  [result index](results/README.md#current-snapshot) links all six runs.
 - 2026-12-23 full product-auto comparison on
   [Apple M5](results/2026-12-23-apple-m5-auto-opencv-upstream-performance.en.md) and
   [Linux x86-64](results/2026-12-23-linux-x86-64-auto-opencv-upstream-performance.en.md).

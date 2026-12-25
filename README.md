@@ -12,40 +12,41 @@ required library build step.
 
 ## Performance vs OpenCV
 
-On a synthetic 1920 × 1080 grayscale image, `Canny` took **6.03 ms** with
-cvh and **29.55 ms** with OpenCV on Apple M5. On Intel Xeon the same
-case took **4.80 ms** and **39.78 ms**, respectively.
+On a synthetic 1920 × 1080 grayscale image, `Canny` took **5.48 ms** with
+cvh and **27.95 ms** with OpenCV on Apple M5. On AMD EPYC 9334 the same
+case took **4.69 ms** and **32.46 ms**, respectively.
 
 **OpenCV time ÷ cvh time** · Higher favors cvh. At **2×**, cvh takes half the time.
 
-| Selected operation and input | Cases | Apple M5 · macOS | Xeon 8573C · Linux |
+| Selected operation and input | Cases | Apple M5 · macOS | EPYC 9334 · Linux |
 | :--- | ---: | ---: | ---: |
-| `Canny` · grayscale, 3×3, L1 | 4 | 4.99× | 8.00× |
-| `filter2D` · 3×3 cross kernel | 10 | 2.20× | 1.54× |
-| `remap` · float and fixed-point maps | 8 | 1.84× | 1.27× |
-| `warpPerspective` · bilinear, U8 C3 | 4 | 1.35× | 1.07× |
-| `Sobel` · 3×3 horizontal derivative | 6 | 1.28× | 1.56× |
-| `transpose` · U8 and F32 | 16 | 1.18× | 1.06× |
-| `divide` · U8 and F32 | 16 | 1.06× | 1.00× |
-| `resize` · bilinear and nearest | 10 | 0.77× | 0.54× |
-| `cvtColor` · packed color and YUV | 17 | 0.75× | 0.37× |
-| **All comparable cases** | 369 | **1.001×** | **0.945×** |
+| `Canny` · grayscale, 3×3, L1 | 4 | 5.10× | 6.76× |
+| `warpAffine` · bilinear translation | 9 | 3.02× | 2.14× |
+| `filter2D` · 3×3 cross kernel | 10 | 2.20× | 1.13× |
+| `remap` · float and fixed-point maps | 8 | 1.94× | 1.00× |
+| `warpPerspective` · bilinear, U8 C3 | 4 | 1.32× | 0.99× |
+| `Sobel` · 3×3 horizontal derivative | 6 | 1.32× | 1.65× |
+| `transpose` · U8 and F32 | 16 | 1.16× | 1.20× |
+| `divide` · U8 and F32 | 16 | 1.06× | 0.54× |
+| `resize` · bilinear and nearest | 10 | 0.78× | 0.73× |
+| `cvtColor` · packed color and YUV | 17 | 0.78× | 0.41× |
+| **All comparable cases** | 369 | **1.020×** | **0.817×** |
 
-cvh was faster in **134 of 369** cases on Apple M5 and **160 of 369** on Linux.
-Each operator row includes all comparable variants. The total covers the full
-suite, including operations outside this selection.
+cvh was faster in **127 of 369** cases on Apple M5 and **114 of 369** on EPYC.
+Each row includes all comparable variants for the selected operator.
+The total includes the rest of the suite. Color conversion and division
+remain significant gaps on EPYC.
 
-**2026-12-23** · OpenCV 4.14.0-pre · Release · one thread · cvh Auto dispatch.
-Each cell is the geometric mean of per-case median ratios from three runs on
-the same host. The Linux measurements used a shared GitHub Actions runner.
+**2026-12-25** · cvh `5313fc2` · OpenCV 4.14.0-pre · Release · one thread · Auto.
+Each cell is the geometric mean of per-case median ratios from three runs.
+Compare each column against the OpenCV build on that host.
 
-**Latest performance report:** [Apple M5](benchmark/opencv_compare/results/2026-12-23-apple-m5-auto-opencv-upstream-performance.en.md) ·
-[Linux x86-64](benchmark/opencv_compare/results/2026-12-23-linux-x86-64-auto-opencv-upstream-performance.en.md) ·
+**Latest performance report:** [Apple M5](benchmark/opencv_compare/results/2026-12-25-apple-m5-auto-opencv-upstream-performance.en.md) ·
+[AMD EPYC 9334](benchmark/opencv_compare/results/2026-12-25-epyc-9334-auto-opencv-upstream-performance.en.md) ·
 [Method, build settings and raw data](benchmark/opencv_compare/results/README.md#current-snapshot)
 
-The [P10 results](doc/p10-performance.md) compare five later optimizations
-against earlier cvh builds on Apple M5 and AMD EPYC 9334. The table above
-uses the December 23 OpenCV comparison on M5 and Xeon.
+The [P10 results](doc/p10-performance.md) measure latency changes against
+earlier cvh builds on the same two hosts.
 
 ## Status
 
