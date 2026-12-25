@@ -1,0 +1,41 @@
+{
+  "suite": "core_mat",
+  "harness": "5313fc211f292899957a362a2f67ade99303a779",
+  "binary_sha256": {
+    "baseline": "4673a0e2415a6fd72109e85a08d36e17c6483d4ce86910d57d9339da4b9a1e4f",
+    "current": "4673a0e2415a6fd72109e85a08d36e17c6483d4ce86910d57d9339da4b9a1e4f"
+  },
+  "sampling": "--profile stable --warmup 2 --iters 20 --repeats 5",
+  "session_order": [
+    "baseline current",
+    "current baseline",
+    "baseline current"
+  ],
+  "csv_sha256": {
+    "core_mat_s1_baseline.csv": "1748fcf9b01ab794ca40ad6059baea24b503133e5ffd10854129bdb8c8da83ae",
+    "core_mat_s1_current.csv": "c129d87e8276753c382adaec4c8a02fb580834dcf6025068a23db440e9efd4f0",
+    "core_mat_s2_baseline.csv": "140c2818ce7bcb8f027609ef865ddc30f38f5dc5150bda1b6eae720e8f6416da",
+    "core_mat_s2_current.csv": "3058366164a939fe86fcb9959d34ff57396e1991238bf20421a35bc04fec61aa",
+    "core_mat_s3_baseline.csv": "4646eef31485a18d47c29d8baca64ac0caac2e50f77df567eabca97096f22f67",
+    "core_mat_s3_current.csv": "81390e70195c8e246c074d51ebb0ca92ba409106fb6ef13054de4a11cb285432"
+  },
+  "checks": {
+    "baseline_to_current": {
+      "exit_code": 1,
+      "compared": 2148,
+      "failures": 384,
+      "repeated": 2,
+      "failures_by_pair": [
+        30,
+        79,
+        275
+      ],
+      "cases_over_limit": 337,
+      "dispatch_changes": 0,
+      "all_pairs_over_limit": [
+        "suite=core_mat, op=HAS_NON_ZERO, variant=first_nonzero, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=none",
+        "suite=core_mat, op=REDUCE, variant=axis_0_sum_f64_project_default, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse"
+      ]
+    }
+  }
+}

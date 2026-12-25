@@ -1,0 +1,43 @@
+{
+  "mode": "internal_regression",
+  "baseline_ref": "HEAD",
+  "baseline_commit": "996b8078b75dbcd3fb3e157e87dc2f56db3ff7df",
+  "current_commit": "996b8078b75dbcd3fb3e157e87dc2f56db3ff7df",
+  "current_dirty": false,
+  "profile": "stable",
+  "build_type": "Release",
+  "max_slowdown": "0.08",
+  "pairs": 3,
+  "control": true,
+  "suite": "imgproc",
+  "target_profile": "headers",
+  "benchmark_schema_version": 2,
+  "order": [
+    "AB",
+    "BA",
+    "AB"
+  ],
+  "binaries": {
+    "imgproc": [
+      "dad6ce5ae3540a8bbdd2923eb7f317d684ade856c41c0fc295f02004a23dfb3c",
+      "dad6ce5ae3540a8bbdd2923eb7f317d684ade856c41c0fc295f02004a23dfb3c"
+    ]
+  },
+  "csv_sha256": {
+    "imgproc_s1_current.csv": "33c42b162c4cd846fcb2261da1e7c278799d7b0dc087bfc6b88e3a34cad284bf",
+    "imgproc_s1_baseline.csv": "f1506163172f1df34592880978eaedc7d3456b88900bd033e4ee4a4c45f748de",
+    "imgproc_s2_current.csv": "5301e2c138055e160119a694e0d44bc4682d34cb4e5cbb9dae43671c0b705d27",
+    "imgproc_s2_baseline.csv": "c1db982c07d38b56ece991da00391080f3dee2c7249169dc2c35f01b1dc2513c",
+    "imgproc_s3_baseline.csv": "196f243865d833547ac8c13ffba83913bcb55c6c65ad76193ac12c6fc6022685",
+    "imgproc_s3_current.csv": "1d14449af4e422bc0ae36d62c6baeee9f7eb299975a045b587d1fcc1203c1a7d"
+  },
+  "failures_by_pair": [
+    20,
+    17,
+    34
+  ],
+  "failures": 71,
+  "all_pairs_over_limit": [
+    "suite=imgproc, op=CVTCOLOR, variant=GRAY2BGR_F32, depth=CV_32F, channels=3, layout=continuous, shape=640x480, allocation_mode=reuse"
+  ]
+}

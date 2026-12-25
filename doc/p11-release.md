@@ -33,7 +33,7 @@ The switch from Xeon to EPYC prevents a direct Linux regression comparison.
 
 | Work | State | Decision criteria |
 | --- | --- | --- |
-| A · Measurement and replay | Replay verified, live checks running | Keep every 8% breach, reject invalid input, separate isolated and repeated misses and validate output checksums. |
+| A · Measurement and replay | Mechanism verified · timing still blocked | Keep every 8% breach, reject invalid input, separate isolated and repeated misses and validate output checksums. |
 | B · Repeated regressions | In progress | Use identical inputs and alternating pairs to recheck the EPYC color, threshold and pyramid cases. Test in-place RGB swaps, tails and ROI. Reject collateral regressions. |
 
 Keep the pre-P10 and frozen comparisons distinct. Use a same-binary control
@@ -48,6 +48,14 @@ within one revision or changed checksum invalidates the evidence. The
 output checksums and observed NEON paths across three runs. The historical
 replay below preserves every valid breach and both invalid M5 medians.
 The full Auto CSV and metadata replay byte for byte on both hosts.
+
+[PR #23](https://github.com/zihaomu/cvh/pull/23) introduced these checks.
+A live quick run against `b909b5c` reported Core misses and still finished
+all 67 Imgproc comparisons before returning 1. The [same-binary controls](../benchmark/opencv_compare/results/2026-12-25-p11-gates/README.md)
+flagged 384/2,148 M5 Core, 61/2,148 EPYC Core and 71/612 M5 Imgproc
+comparisons. The M5 [retained runs](../benchmark/opencv_compare/results/2026-12-25-p11-gates/apple-m5/retained/stability.en.md)
+matched all 76 per-case checksums and NEON paths. Sixty-six cases exceeded
+5% spread on the shared host. The isolated ARM64 check remains open.
 
 ## P11.3 report validation
 
