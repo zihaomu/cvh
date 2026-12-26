@@ -10,7 +10,7 @@ fixed during measurement. Revalidate any change to those inputs.
 | --- | --- | --- |
 | P11.1 · Scope | Complete | Consolidate docs, freeze API, pass the documentation checks. |
 | P11.2 · Full comparison | Complete | Three single-thread Release Auto runs on M5 and EPYC, matching metadata, raw data, reports and README. |
-| P11.3 · Regression review | Cycles and layout reviewed · release blocked | Check internal regressions, the 76 retained Core cases and PF1–PF6 in both cache modes. Keep failed gates visible. |
+| P11.3 · Regression review | Accumulate trials complete · timing blocked | Check internal regressions, the 76 retained Core cases and PF1–PF6 in both cache modes. Keep failed gates visible. |
 | P11.4 · Distribution | Preflight passed | Verify platform CI, sanitizers, upstream comparisons and external consumers of the source archive. |
 | P11.5 · Release materials | Preflight passed | Prepare CHANGELOG.md, CONTRIBUTING.md, SECURITY.md, release notes and a versioned archive with independent checksum verification. |
 | P11.6 · Publication | On hold | Resolve release blockers, verify the final revision and obtain publication approval before tagging or publishing. |
@@ -45,6 +45,7 @@ The switch from Xeon to EPYC prevents a direct Linux regression comparison.
 | J · EPYC sparse connected components | Complete · placement effect reproduced | Repeat the original 320×240 SPARSE_8 case, isolate it, verify symbol placement, validate all checksums and preserve the 8% limit. |
 | K · M5 Accumulate cycles | Complete · operation dispatch implicated | Isolate changes in CPU cycles with fixed input, counters and controls. Verify outputs and distinguish evidence for the hot loop from claims about hardware. |
 | L · Review of confirmed layout effects | Complete · no waiver | Specify reproducible checks for matched placement, reversal and controls. Exercise the EPYC case and invalid evidence while retaining the original 8% verdict. |
+| M · C++ Accumulate dispatch | Complete · both patches withdrawn | Move operation selection outside the vector loop without duplicating kernels. Verify the four operations, scalar fallback, masks, tails and ROI. Check generated code and run six paired Release rounds on M5 and EPYC. Preserve the 8% gate and withdraw a failed candidate. |
 
 Keep the pre-P10 and frozen comparisons distinct. Use a same-binary control
 to characterize measurement scatter. Neither a noisy control nor a favorable
@@ -243,6 +244,21 @@ reversed when the positions were exchanged. Stop optimizing the sparse
 kernel on this evidence. The original report, including 183 layout
 misses and exit code 1, remains intact. Require a fresh default-build
 gate for any proposed fix.
+
+### Portable Accumulate dispatch
+
+[Two C++ trials](../benchmark/opencv_compare/results/2026-12-26-p11-accumulate-dispatch/README.md) specialized the shared loop
+by operation. The second also read the input depth once before the loop.
+M5 full comparisons improved 40.6–52.0% across all four operations.
+On EPYC the corresponding gains ranged from 0.8% to 24.5%. The same
+EPYC binaries missed three target pairs in the first full series and
+none in a repeat. A separate focused run still missed once on Add.
+
+The second patch failed internal acceptance with 90/1,224 misses on M5
+and 48/1,224 on EPYC. Two EPYC Resize cases changed from 6/6 to 0/6
+misses when relinked. The layout evidence remains diagnostic. Neither
+patch enters the product. Retain the new ROI and dispatch tests and the
+exact trial patches in the evidence archives.
 
 ## P11.3 report validation
 

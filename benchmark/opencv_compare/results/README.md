@@ -44,6 +44,8 @@ The [M5 per-call study](2026-12-26-p11-call-checks/m5.md) compares elapsed
 and thread CPU times, cycle counts and switch records for Bayer and Accumulate.
 The [M5 Accumulate study](2026-12-26-p11-accumulate/README.md) measures
 how the input type check and operation dispatch affect cycle counts.
+The [C++ Accumulate trials](2026-12-26-p11-accumulate-dispatch/README.md)
+compare the two changes on both hosts and preserve the rejected patches.
 The [EPYC sparse connected components check](2026-12-26-p11-call-checks/epyc.md)
 compares the original Release binaries and controlled kernel positions.
 
