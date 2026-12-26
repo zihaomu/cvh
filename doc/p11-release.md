@@ -10,7 +10,7 @@ fixed during measurement. Revalidate any change to those inputs.
 | --- | --- | --- |
 | P11.1 · Scope | Complete | Consolidate docs, freeze API, pass the documentation checks. |
 | P11.2 · Full comparison | Complete | Three single-thread Release Auto runs on M5 and EPYC, matching metadata, raw data, reports and README. |
-| P11.3 · Regression review | Accumulate study in progress · release blocked | Check internal regressions, the 76 retained Core cases and PF1–PF6 in both cache modes. Keep failed gates visible. |
+| P11.3 · Regression review | Cycles and layout reviewed · release blocked | Check internal regressions, the 76 retained Core cases and PF1–PF6 in both cache modes. Keep failed gates visible. |
 | P11.4 · Distribution | Preflight passed | Verify platform CI, sanitizers, upstream comparisons and external consumers of the source archive. |
 | P11.5 · Release materials | Preflight passed | Prepare CHANGELOG.md, CONTRIBUTING.md, SECURITY.md, release notes and a versioned archive with independent checksum verification. |
 | P11.6 · Publication | On hold | Resolve release blockers, verify the final revision and obtain publication approval before tagging or publishing. |
@@ -43,7 +43,7 @@ The switch from Xeon to EPYC prevents a direct Linux regression comparison.
 | H · M5 Bayer and accumulate | Complete · spikes unresolved | Hold Release binaries and inputs fixed across preceding workload, cache pressure and buffer reuse controls. Verify output hashes, routes and repeated paired results. |
 | I · M5 per-call timing | Complete · timing blocked | Compare monotonic wall time with calling-thread CPU time for Bayer and Accumulate. Check timing overhead, scheduling signals, hashes and dispatch without replacing original gate data. |
 | J · EPYC sparse connected components | Complete · placement effect reproduced | Repeat the original 320×240 SPARSE_8 case, isolate it, verify symbol placement, validate all checksums and preserve the 8% limit. |
-| K · M5 Accumulate cycles | In progress | Isolate changes in CPU cycles with fixed input, counters and controls. Verify outputs and distinguish evidence for the hot loop from claims about hardware. |
+| K · M5 Accumulate cycles | Complete · operation dispatch implicated | Isolate changes in CPU cycles with fixed input, counters and controls. Verify outputs and distinguish evidence for the hot loop from claims about hardware. |
 | L · Review of confirmed layout effects | Complete · no waiver | Specify reproducible checks for matched placement, reversal and controls. Exercise the EPYC case and invalid evidence while retaining the original 8% verdict. |
 
 Keep the pre-P10 and frozen comparisons distinct. Use a same-binary control
@@ -221,6 +221,17 @@ was 1.087×. Reversing those positions gave 0.912×. When both revisions
 used the same link address there were no misses in 24 comparisons.
 Keep the kernel and compiler defaults unchanged. The suite still
 failed with 48/1,224 candidate misses and 41/1,224 control misses.
+
+### M5 Accumulate cycles
+
+The [two inner-loop experiments](../benchmark/opencv_compare/results/2026-12-26-p11-accumulate/README.md)
+retained the output hashes across 144 traced processes. Replacing the
+input-depth load and conditional jump left both fast and slow calls.
+Placing the U8 add directly after the loads reduced calls at or above
+300,000 cycles from 429/900 to 1/900. Median paired cycles fell 20.4%.
+Three of 18 elapsed-time comparisons against stock still exceeded 8%.
+This identifies operation dispatch as a useful target for a portable
+experiment. No assembly changes enter the product or release gate.
 
 ### Review of confirmed layout effects
 

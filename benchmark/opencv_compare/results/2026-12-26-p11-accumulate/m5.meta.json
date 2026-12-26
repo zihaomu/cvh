@@ -1,0 +1,61 @@
+{
+  "baseline": "13902c23884d849bf4953f2049db012c7295ea7e",
+  "candidate": "1545feff58b0d90df3aad30d8f5740bf68894453",
+  "reference": "d48bf69f65444a13f8a34b8982b083c1b78fa0e8",
+  "limit": "0.08",
+  "header_sha256": "c5c1ea17e66ed3ff173245eb57becc5550a18396258ecdb62002901d84fabc30",
+  "host": "apple-m5",
+  "os": "macOS 27.2.1 26B131",
+  "compiler": "Apple clang 21.0.0 clang-2100.5.3.3",
+  "release": "-O3 -DNDEBUG -std=c++17 -arch arm64",
+  "flags": "--profile full --impl cvh_auto --threads 1 --warmup 2 --iters 10 --repeats 5",
+  "seed": "0x51A7",
+  "threads": 1,
+  "process_warmup_ms": 3000,
+  "qos": "user_initiated",
+  "tracing": 1,
+  "symbol": "__ZN3cvh17accumulate_detail3runERKNS_3MatEPS2_RS1_S3_NS0_9OperationEd",
+  "prior_metadata_sha256": "b8afae807755a01da9b2ba35d0c15bb621a56298311415ad4352c7f5840b6284",
+  "trace_patch_sha256": "b7e41f037c0147e35890909a503c8fc8acf2ca34b006c9a089e708919fe55bc0",
+  "assembly_sha256": {
+    "a": "c1c0bdafda9c1c00e35a8dce1906dc4a492c1639fc22bcb4e92d6720ffe533ab",
+    "b": "95730ab18bdfcd0bf94f73636b322614143ddaa0d7f45027b043fbe649c1e5a2"
+  },
+  "targets": {
+    "ACCUMULATE": {
+      "case": "suite=imgproc, op=ACCUMULATE, variant=u8c1_to_f32, depth=CV_8U, channels=1, layout=continuous, shape=480x640",
+      "dispatch": "opencv_ui",
+      "algorithm": "phase1_public_header",
+      "isa": "unknown",
+      "kernel": "opencv_ui",
+      "checksum": "16780814970648930233"
+    },
+    "DEMOSAICING": {
+      "case": "suite=imgproc, op=DEMOSAICING, variant=bayer_bg_to_bgr, depth=CV_8U, channels=1, layout=continuous, shape=480x640",
+      "dispatch": "public_header_baseline",
+      "algorithm": "phase1_public_header",
+      "isa": "unknown",
+      "kernel": "public_header_baseline",
+      "checksum": "3014479331230048383"
+    }
+  },
+  "manifests": {
+    "depth": "42caf103172ea31a7dbb1777540aac36efa2a3ce14b6f214c5bd1d53552f4620",
+    "operation": "88508d17b3449e72fac3d8fcb32682bbf987c904cc3a448ab4b3d3c035c132e5"
+  },
+  "processes": 144,
+  "measured_calls_per_process_per_target": 50,
+  "inventory": 370,
+  "cycle_bands": {
+    "low_max": 230000,
+    "high_min": 300000
+  },
+  "files": {
+    "runs.csv": "cc7f5c98b29a61a1cb10908b1d75df89c301e3bd0653849c03301b743bf9d85e",
+    "pairs.csv": "e6804a061ae5db2e5c0961eca4e42bde538a021feedcaa52221c8884e3b4de35",
+    "summary.csv": "bb20423009b1139b734612736332a4086895379b19341b1b4f5d143fe22d41e5",
+    "contrasts.csv": "465854ecbb4895a0cb8e78d8ba9b52d4d9b6283a274d64bf0c1ec3df4a26f98c",
+    "instructions.csv": "96633213a0cb1390105419d301315f5d40d62a0a2f002c5b240d01a96667876e",
+    "m5.zip": "e3d1331a8ab4009ec102fb75024a47260c664d87139ac6869b8b81bc1e8cd147"
+  }
+}
