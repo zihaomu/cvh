@@ -31,6 +31,8 @@ The [GCC layout study](2026-12-25-p11-layout/README.md) checks which EPYC
 regressions persist when identical objects move to different addresses.
 The [independent controls](2026-12-25-p11-layout/README.md#odd-size-copy-and-decision)
 leave both product changes on hold.
+The [December 26 F32 vector candidate](2026-12-26-p11-f32-swap/README.md) improved
+swap latency on both platforms. Its internal timing gates remain open.
 
 #### How to read the results
 
