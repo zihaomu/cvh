@@ -10,7 +10,7 @@ fixed during measurement. Revalidate any change to those inputs.
 | --- | --- | --- |
 | P11.1 · Scope | Complete | Consolidate docs, freeze API, pass the documentation checks. |
 | P11.2 · Full comparison | Complete | Three single-thread Release Auto runs on M5 and EPYC, matching metadata, raw data, reports and README. |
-| P11.3 · Regression review | F32 swap tested · release blocked | Check internal regressions, the 76 retained Core cases and PF1–PF6 in both cache modes. Keep failed gates visible. |
+| P11.3 · Regression review | F32 collateral checks complete · release blocked | Check internal regressions, the 76 retained Core cases and PF1–PF6 in both cache modes. Keep failed gates visible. |
 | P11.4 · Distribution | Preflight passed | Verify platform CI, sanitizers, upstream comparisons and external consumers of the source archive. |
 | P11.5 · Release materials | Preflight passed | Prepare CHANGELOG.md, CONTRIBUTING.md, SECURITY.md, release notes and a versioned archive with independent checksum verification. |
 | P11.6 · Publication | On hold | Resolve release blockers, verify the final revision and obtain publication approval before tagging or publishing. |
@@ -38,6 +38,7 @@ The switch from Xeon to EPYC prevents a direct Linux regression comparison.
 | C · GCC layout | Complete · no compiler flag change | Relink identical objects, verify actual addresses and quantify timing changes without editing the kernels. Compare pre-P10 with the current headers independently. Preserve the 8% gate. |
 | D · Independent retest | Complete · neither edit accepted | Recheck the two-pixel F32 swap and the standalone shorter pyramid loop over all layouts with the same cases, checksums and dispatch. |
 | E · F32 BGR ↔ RGB | Correctness passed · timing blocked | Verify AVX2 and Universal Intrinsics with scalar fallback, unaligned and in-place ROI, tails and OpenCV. Compare default Release builds on EPYC and M5. Retain the 8% limit. |
+| F · Isolate timing misses | Complete · timing blocked | Recheck all cases with prior misses on the original binaries. Time cases with three or more misses separately. Verify inputs, routes and checksums and keep the 8% paired gate unchanged. |
 
 Keep the pre-P10 and frozen comparisons distinct. Use a same-binary control
 to characterize measurement scatter. Neither a noisy control nor a favorable
@@ -137,6 +138,24 @@ The [paired F32 results](../benchmark/opencv_compare/results/2026-12-26-p11-f32-
 The target improved in every pair. The internal suite still had 49/1,224
 misses on EPYC and 114/1,224 on M5. Keep the change on its own branch
 until the paired gate passes. No public comparison or tag changes.
+
+### Independent checks of other operators
+
+[PR #27](https://github.com/zihaomu/cvh/pull/27) passed [six CI jobs](https://github.com/zihaomu/cvh/actions/runs/51892098057)
+at `bd14b60`. The [independent study](../benchmark/opencv_compare/results/2026-12-26-p11-f32-swap-isolation/README.md)
+retested all 259 previously affected host and driver cases, then ran the
+16 most frequent cases separately on both hosts. Original binaries still
+failed the internal timing check with 36/1,224 misses on EPYC and
+121/1,224 on M5. The F32 swap improved in all 24 additional pairs.
+
+On EPYC, moving only the box mean function reproduced about 30 µs of
+adaptive-threshold latency in either build. At matched positions all
+24 candidate comparisons stayed within 8%. The original cross-version
+GCC layout replay rejected the F32 dispatch change and remains invalid.
+On M5, Bayer demosaicing and accumulate still need an explanation in
+the full driver. Keep the PR in draft. Recheck those two cases with
+controlled preceding workloads and buffer reuse. Preserve the current
+product code, timing policy and compiler defaults during diagnosis.
 
 ## P11.3 report validation
 

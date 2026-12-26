@@ -33,6 +33,9 @@ The [independent controls](2026-12-25-p11-layout/README.md#odd-size-copy-and-dec
 leave both product changes on hold.
 The [December 26 F32 vector candidate](2026-12-26-p11-f32-swap/README.md) improved
 swap latency on both platforms. Its internal timing gates remain open.
+The [single-case checks](2026-12-26-p11-f32-swap-isolation/README.md)
+trace the EPYC adaptive threshold gap to box mean placement and document
+remaining M5 full-driver misses.
 
 #### How to read the results
 

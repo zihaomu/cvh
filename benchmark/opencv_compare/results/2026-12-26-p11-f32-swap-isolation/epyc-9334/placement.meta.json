@@ -1,0 +1,32 @@
+{
+  "host": "epyc-9334",
+  "limit": "0.08",
+  "drivers": {
+    "internal": {
+      "flags": "--profile stable --warmup 2 --iters 20 --repeats 5",
+      "cpu": "24",
+      "processes": 216,
+      "pads": [
+        "0",
+        "16",
+        "32",
+        "48"
+      ]
+    },
+    "full": {
+      "flags": "--profile full --impl cvh_auto --threads 1 --warmup 2 --iters 10 --repeats 5",
+      "cpu": "40",
+      "processes": 216,
+      "pads": [
+        "0",
+        "16",
+        "32",
+        "64"
+      ]
+    }
+  },
+  "files": {
+    "placement.csv": "d628a71cb84dfca0f88964154e60e08e2dd2cbba2e7b90dcb24e22b020b44cad",
+    "placement.zip": "99118f55dc963b04f6811cc2203c80401852a07bc9fc61eb591bf501d073e16e"
+  }
+}
