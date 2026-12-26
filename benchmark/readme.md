@@ -152,6 +152,51 @@ benchmark/internal/run_header_regression.sh --baseline-ref b909b5c --suite all -
   [P11 原始数据](opencv_compare/results/2026-12-25-p11-regressions/README.md)
   也由 `python3 -B benchmark/common/test_benchmark_report.py` 在 CI 重放。
 
+### 超限原因复核
+
+使用 [attribution.py](internal/attribution.py) 在同一台机器上交替测量 A（基线）、B（候选）和 C（重新运行 A）。
+六轮覆盖全部六种顺序。两侧都用现有的 Release 构建、同一套输入和编译配置。
+`internal` 表示 Imgproc，`core_mat` 表示 Core，`full` 表示单线程 OpenCV 全量对比。
+Linux 可用 `--cpu N` 固定到指定核心。省略时沿用系统调度。使用新的工作目录和报告路径。
+
+```bash
+python3 -B benchmark/internal/attribution.py --driver internal \
+  --builds build-perf-baseline build-perf-candidate \
+  --work build-perf-paired/abc --output build-perf-paired/abc.json
+```
+
+- `failures` 和 `candidate_exit` 单独保留 B/A 的逐对判定。每个有效用例的
+  `failed_pairs` 列出超过 1.08 的轮次，等于 1.08 通过。报告命令对候选、对照或布局
+  中任何一次正向超限返回 1，输入无效返回 2，全部通过返回 0。诊断不能覆盖稳定验收。
+- 采集器记录可执行文件与 CSV 的 SHA-256，检查完整表头、独立样本和运行顺序。
+  每次运行都要有带时区的 `utc`、`finish`。开始必须早于结束，相邻进程不能重叠。
+- `control_scatter` 标出同一二进制两次耗时的较大值超过较小值 1.08 倍的轮次。
+  `unstable_control_pairs` 表示整轮 C/A 的用例比值中位数超过 1.08。
+  新采集的 `pairs[].usage` 记录进程实际耗时、CPU 时间和非自愿上下文切换数。
+  如果发生切换且实际耗时超过 CPU 时间的 1.08 倍，标出 `off_cpu`。旧数据无此记录时为 `null`。
+  `machine_overlap` 记录该用例超限且同轮出现整轮对照超限或任一进程 `off_cpu` 的轮次。
+  负载均值、I/O 等待和调度都会影响判断，不能据此确定某次调用变慢的原因或扣减耗时。
+- 追加 `--layout` 时，`layout_sensitive` 要求同一版本的两种布局之间，
+  较慢布局六轮的最小值仍超过较快布局六轮最大值的 1.08 倍。
+  `operator_candidate` 要求 B/A 六对、四种布局共 24 对全部超限，
+  所有候选布局的中位数与所有基线布局的中位数之比均超过 1.08，
+  且没有该用例的对照波动或 `machine_overlap`。它用于确定调查优先级，仍需单算子验证。
+  两种信号可以同时出现。没有布局数据时两项为 `null`。
+
+重放[已归档的 EPYC 数据](opencv_compare/results/2026-12-26-p11-f32-swap-isolation/README.md)
+时，将 `epyc-9334/full.zip` 与 `epyc-9334/layout.zip` 解压到同一空目录。
+下面的命令会保留 108 次候选超限、71 次对照超限和 301 次布局超限，返回 1。
+
+```bash
+python3 -B benchmark/internal/attribution.py --driver full \
+  --runs "$work/full" --layout "$work/raw" --output "$work/diagnosis.json"
+```
+
+单独执行 `gcc_layout.py` 仍要求跨版本路径相同。联合复核要求两版零填充文件摘要、
+CPU、采样和用例与各自独立测量一致。每个版本内检查全部分派，跨版本变化写入
+`changed_route` 和两侧路径字段。内部比较还要求逐用例校验和一致。
+原始全量驱动不导出逐项校验和，结果只用于诊断。
+
 ### GCC 链接布局对照
 
 只有在单个改动使无关算子反复变慢时才追加此诊断。默认验收仍使用上面的

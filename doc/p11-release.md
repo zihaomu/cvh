@@ -10,7 +10,7 @@ fixed during measurement. Revalidate any change to those inputs.
 | --- | --- | --- |
 | P11.1 · Scope | Complete | Consolidate docs, freeze API, pass the documentation checks. |
 | P11.2 · Full comparison | Complete | Three single-thread Release Auto runs on M5 and EPYC, matching metadata, raw data, reports and README. |
-| P11.3 · Regression review | F32 collateral checks complete · release blocked | Check internal regressions, the 76 retained Core cases and PF1–PF6 in both cache modes. Keep failed gates visible. |
+| P11.3 · Regression review | M5 checks in progress · release blocked | Check internal regressions, the 76 retained Core cases and PF1–PF6 in both cache modes. Keep failed gates visible. |
 | P11.4 · Distribution | Preflight passed | Verify platform CI, sanitizers, upstream comparisons and external consumers of the source archive. |
 | P11.5 · Release materials | Preflight passed | Prepare CHANGELOG.md, CONTRIBUTING.md, SECURITY.md, release notes and a versioned archive with independent checksum verification. |
 | P11.6 · Publication | On hold | Resolve release blockers, verify the final revision and obtain publication approval before tagging or publishing. |
@@ -39,6 +39,8 @@ The switch from Xeon to EPYC prevents a direct Linux regression comparison.
 | D · Independent retest | Complete · neither edit accepted | Recheck the two-pixel F32 swap and the standalone shorter pyramid loop over all layouts with the same cases, checksums and dispatch. |
 | E · F32 BGR ↔ RGB | Correctness passed · timing blocked | Verify AVX2 and Universal Intrinsics with scalar fallback, unaligned and in-place ROI, tails and OpenCV. Compare default Release builds on EPYC and M5. Retain the 8% limit. |
 | F · Isolate timing misses | Complete · timing blocked | Recheck all cases with prior misses on the original binaries. Time cases with three or more misses separately. Verify inputs, routes and checksums and keep the 8% paired gate unchanged. |
+| G · Timing attribution | Replay verified · timing blocked | Separate persistent candidate losses, layout sensitivity and same-binary variation. Validate paired evidence and retain every 8% breach. |
+| H · M5 Bayer and accumulate | In progress | Hold Release binaries and inputs fixed across preceding workload, cache pressure and buffer reuse controls. Verify output hashes, routes and repeated paired results. |
 
 Keep the pre-P10 and frozen comparisons distinct. Use a same-binary control
 to characterize measurement scatter. Neither a noisy control nor a favorable
@@ -156,6 +158,22 @@ On M5, Bayer demosaicing and accumulate still need an explanation in
 the full driver. Keep the PR in draft. Recheck those two cases with
 controlled preceding workloads and buffer reuse. Preserve the current
 product code, timing policy and compiler defaults during diagnosis.
+
+### Timing attribution
+
+The [attribution runner](../benchmark/readme.md#超限原因复核) replays all
+four original comparisons with their original failure counts. On M5,
+22 candidate misses coincided with the broad same-binary slowdown in
+internal round five. New measurements also record process CPU time and
+involuntary context switches. Keep process-level evidence separate from
+claims about a specific operator.
+
+For EPYC full, anchor each layout to its own serial executable and route.
+All 301 misses in 8,856 layout pairs remain visible. Of 369 cases, 26
+showed sensitivity to placement and none met the criteria for a persistent
+operator loss. Adaptive threshold missed six times in serial measurements
+and 6, 1, 0 and 0 times across the four layouts. The standalone layout
+check still rejects a dispatch change. No diagnostic overrides the 8% gate.
 
 ## P11.3 report validation
 
