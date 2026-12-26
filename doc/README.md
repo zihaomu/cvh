@@ -21,7 +21,7 @@
 | How did the F32 swap candidate perform? | [AVX2 and Universal Intrinsics results](../benchmark/opencv_compare/results/2026-12-26-p11-f32-swap/README.md) · [Isolated checks and code placement](../benchmark/opencv_compare/results/2026-12-26-p11-f32-swap-isolation/README.md) |
 | Can load, layout or buffer reuse explain the misses? | [EPYC attribution and M5 Bayer and Accumulate controls](../benchmark/opencv_compare/results/2026-12-26-p11-attribution/README.md) · [M5 paired medians](../benchmark/opencv_compare/results/2026-12-26-p11-attribution/m5-original-summary.md) · [Per-call CPU timing](../benchmark/opencv_compare/results/2026-12-26-p11-call-checks/m5.md) |
 | Why did sparse connected components slow down? | [EPYC kernel placement and matched-address trials](../benchmark/opencv_compare/results/2026-12-26-p11-call-checks/epyc.md) |
-| How do I test a regression? | [Paired regression checks](../benchmark/readme.md#配对验收) · [Timing attribution](../benchmark/readme.md#超限原因复核) · [GCC layout controls](../benchmark/readme.md#gcc-链接布局对照) · [Operator comparison runner](../benchmark/opencv_compare/README.md) |
+| How do I test a regression? | [Paired regression checks](../benchmark/readme.md#配对验收) · [Timing attribution](../benchmark/readme.md#超限原因复核) · [Confirmed placement effects](../benchmark/readme.md#确认布局干扰后的验收) · [GCC layout controls](../benchmark/readme.md#gcc-链接布局对照) · [Operator comparison runner](../benchmark/opencv_compare/README.md) |
 | What does Pipeline fusion achieve? | [P11 results](p11-release.md#pipeline-results) · [Internal measurements](../benchmark/results/internal/pipeline/README.md) · [Timing criteria](pipeline-performance-proof-plan.md) |
 
 ## Develop and validate cvh

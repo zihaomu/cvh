@@ -272,6 +272,90 @@ class AttributionTest(unittest.TestCase):
         self.assertFalse(mean["operator_candidate"])
         self.assertEqual((len(mean["failed_pairs"]), mean["layout_by_pad"]), (6, "6 1 0 0"))
 
+    def unpack_placement(self):
+        src = BENCH / "opencv_compare/results/2026-12-26-p11-call-checks"
+        for name in ("internal", "layout", "page"):
+            with zipfile.ZipFile(src / f"epyc-{name}.zip") as archive:
+                archive.extractall(self.work)
+        return src, self.work / "raw", self.work / "page"
+
+    def test_placement_replay(self):
+        src, raw, page = self.unpack_placement()
+        self.assertIn("requires", self.replay("internal", 2, "--placement", page))
+        options = ("--layout", raw, "--placement", page)
+        report = self.replay("internal", 1, *options)
+        review = report.pop("placement_review")
+        self.assertIn("variant=SPARSE_8", review["case"])
+        self.assertTrue(review["placement_reproduced"])
+        self.assertEqual(review["contrasts"]["restored"]["failed_pairs"], [2, 3, 4, 6])
+        self.assertAlmostEqual(review["contrasts"]["reversed"]["median"], 0.911814, places=6)
+        self.assertEqual(review["matched"]["0x39bf0"]["control_scatter"], [3, 4])
+        self.assertEqual((report["candidate_exit"], report["failures"], report["control_failures"],
+                          report["layout_failures"]), (1, 48, 41, 183))
+        # All original fields and the default replay remain byte-for-byte reproducible.
+        original = self.work / "original.json"
+        attribution.analyze(self.work / "internal", "internal", raw, original)
+        self.assertEqual(json.loads(original.read_text()), report)
+        self.assertEqual(layout.digest(original), json.loads((src / "epyc.meta.json").read_text())["joint_sha256"])
+
+    def test_invalid_placements(self):
+        _, raw, page = self.unpack_placement()
+        timing = page / "timing.json"
+        original = timing.read_text()
+        first = page / "s1a-original.csv"
+        csv_text = first.read_text()
+        options = ("--layout", raw, "--placement", page)
+        for change in ("anchor", "shift", "caller_address", "normalized_sha256", "order",
+                       "time", "checksum", "binary", "digest", "reuse", "minimum", "symbol"):
+            with self.subTest(change=change):
+                m = json.loads(original)
+                build, runs = m["binaries"]["a"], m["runs"]
+                if change == "anchor":
+                    build["suite"]["16"]["binary"] = "a" * 64
+                elif change == "order":
+                    runs.pop()
+                elif change == "time":
+                    runs[1]["utc"] = runs[0]["utc"]
+                elif change == "symbol":
+                    m["symbol"] = m["caller"]
+                elif change in ("checksum", "reuse", "minimum"):
+                    if change == "reuse":
+                        csv_other = (page / runs[2]["file"]).read_text()
+                        first.write_text(csv_other + "\n")
+                    elif change == "minimum":
+                        first.write_text(csv_text.replace("0.100091850", "999"))
+                    else:
+                        first.write_text(csv_text.replace("6527299891147402883", "0"))
+                    runs[0]["sha256"] = layout.digest(first)
+                elif change in ("binary", "digest"):
+                    runs[0]["sha256" if change == "digest" else change] = "a" * 64
+                else:
+                    record = build["controlled"]["0x39c60"]
+                    record[change] = "a" * 64 if change == "normalized_sha256" else record[change] + 1
+                timing.write_text(json.dumps(m))
+                self.replay("internal", 2, *options)
+                first.write_text(csv_text)
+
+    def test_placement_needs_reversal_and_clean_controls(self):
+        pads = list("xyzw")
+        t = {(i, p, r): Fraction(110 if p == "y" else 100)
+             for i in range(1, 7) for p in ["original", *pads] for r in "abc"}
+
+        def reproduced(eligible=True):
+            return attribution.placement_contrasts(t, pads, eligible)["placement_reproduced"]
+
+        self.assertTrue(reproduced())
+        self.assertFalse(reproduced(False))
+        for role in "bc":
+            t[1, "z", role] = Fraction(108)
+            self.assertTrue(reproduced())
+            t[1, "z", role] += Fraction(1, 10**18)
+            self.assertFalse(reproduced())
+            t[1, "z", role] = Fraction(100)
+        for i in range(1, 7):
+            t[i, "x", "b"], t[i, "y", "b"] = Fraction(105), Fraction(115)
+        self.assertFalse(reproduced())
+
     def test_reject_invalid_controls(self):
         self.unpack("epyc-9334", "internal")
         file = self.work / "internal/timing.json"

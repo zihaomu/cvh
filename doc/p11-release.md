@@ -10,7 +10,7 @@ fixed during measurement. Revalidate any change to those inputs.
 | --- | --- | --- |
 | P11.1 · Scope | Complete | Consolidate docs, freeze API, pass the documentation checks. |
 | P11.2 · Full comparison | Complete | Three single-thread Release Auto runs on M5 and EPYC, matching metadata, raw data, reports and README. |
-| P11.3 · Regression review | Per-call and layout checks complete · timing and release blocked | Check internal regressions, the 76 retained Core cases and PF1–PF6 in both cache modes. Keep failed gates visible. |
+| P11.3 · Regression review | Accumulate study in progress · release blocked | Check internal regressions, the 76 retained Core cases and PF1–PF6 in both cache modes. Keep failed gates visible. |
 | P11.4 · Distribution | Preflight passed | Verify platform CI, sanitizers, upstream comparisons and external consumers of the source archive. |
 | P11.5 · Release materials | Preflight passed | Prepare CHANGELOG.md, CONTRIBUTING.md, SECURITY.md, release notes and a versioned archive with independent checksum verification. |
 | P11.6 · Publication | On hold | Resolve release blockers, verify the final revision and obtain publication approval before tagging or publishing. |
@@ -43,6 +43,8 @@ The switch from Xeon to EPYC prevents a direct Linux regression comparison.
 | H · M5 Bayer and accumulate | Complete · spikes unresolved | Hold Release binaries and inputs fixed across preceding workload, cache pressure and buffer reuse controls. Verify output hashes, routes and repeated paired results. |
 | I · M5 per-call timing | Complete · timing blocked | Compare monotonic wall time with calling-thread CPU time for Bayer and Accumulate. Check timing overhead, scheduling signals, hashes and dispatch without replacing original gate data. |
 | J · EPYC sparse connected components | Complete · placement effect reproduced | Repeat the original 320×240 SPARSE_8 case, isolate it, verify symbol placement, validate all checksums and preserve the 8% limit. |
+| K · M5 Accumulate cycles | In progress | Isolate changes in CPU cycles with fixed input, counters and controls. Verify outputs and distinguish evidence for the hot loop from claims about hardware. |
+| L · Review of confirmed layout effects | Complete · no waiver | Specify reproducible checks for matched placement, reversal and controls. Exercise the EPYC case and invalid evidence while retaining the original 8% verdict. |
 
 Keep the pre-P10 and frozen comparisons distinct. Use a same-binary control
 to characterize measurement scatter. Neither a noisy control nor a favorable
@@ -219,6 +221,17 @@ was 1.087×. Reversing those positions gave 0.912×. When both revisions
 used the same link address there were no misses in 24 comparisons.
 Keep the kernel and compiler defaults unchanged. The suite still
 failed with 48/1,224 candidate misses and 41/1,224 control misses.
+
+### Review of confirmed layout effects
+
+The [placement review](../benchmark/readme.md#确认布局干扰后的验收)
+replayed all 90 isolated measurements against the archived EPYC suite
+and four linked layouts. Matching addresses removed the positive misses.
+Both builds slowed down at the same position and the cross-build ratio
+reversed when the positions were exchanged. Stop optimizing the sparse
+kernel on this evidence. The original report, including 183 layout
+misses and exit code 1, remains intact. Require a fresh default-build
+gate for any proposed fix.
 
 ## P11.3 report validation
 
