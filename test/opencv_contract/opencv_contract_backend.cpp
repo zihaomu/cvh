@@ -1593,6 +1593,15 @@ bool validate_imgproc_resize_linear_u8_exact(int src_rows,
     return matches_bytes(expected, actual_data, actual_bytes, 0);
 }
 
+bool validate_bgr2rgb_f32(int rows, int cols, std::uint32_t seed,
+                          const void* actual_data, std::size_t actual_bytes)
+{
+    cv::Mat src(rows, cols, CV_32FC3), expected;
+    fill_f32(src, seed);
+    cv::cvtColor(src, expected, cv::COLOR_BGR2RGB);
+    return matches_bytes(expected, actual_data, actual_bytes, 0);
+}
+
 bool validate_imgproc_hot_cvtcolor_u8(ImgprocHotColorOpId op,
                                       int rows,
                                       int cols,

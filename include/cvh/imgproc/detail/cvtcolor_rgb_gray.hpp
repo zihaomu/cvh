@@ -196,6 +196,28 @@ inline void cvtcolor_4ch_to_gray_f32(const uchar* src_data,
 }
 
 #if CVH_DETAIL_HAVE_AVX2_KERNEL
+CVH_DETAIL_TARGET_AVX2 inline int swap_rb_f32_avx2(const float* src, float* dst, int cols)
+{
+    int x = 0;
+    for (; x <= cols - 8; x += 8, src += 24, dst += 24)
+    {
+        // Read all eight pixels before writing any of them (in-place swap).
+        const __m256 a = _mm256_loadu_ps(src);
+        const __m256 b = _mm256_loadu_ps(src + 8);
+        const __m256 c = _mm256_loadu_ps(src + 16);
+        // Pixels 2 and 5 straddle registers. Align R2 and B5 with B2 and R5
+        // in lanes 6 and 1, then exchange those channels across registers.
+        const __m256 mid = _mm256_permutevar8x32_ps(b, _mm256_setr_epi32(6,7,2,3,4,5,0,1));
+        const __m256 left = _mm256_blend_ps(a, mid, 0x40);
+        const __m256 right = _mm256_blend_ps(c, mid, 0x02);
+        const __m256 center = _mm256_blend_ps(mid, _mm256_blend_ps(a, c, 0x02), 0x42);
+        _mm256_storeu_ps(dst, _mm256_permutevar8x32_ps(left, _mm256_setr_epi32(2,1,0,5,4,3,6,7)));
+        _mm256_storeu_ps(dst + 8, _mm256_permutevar8x32_ps(center, _mm256_setr_epi32(6,3,2,7,0,5,4,1)));
+        _mm256_storeu_ps(dst + 16, _mm256_permutevar8x32_ps(right, _mm256_setr_epi32(0,1,4,3,2,7,6,5)));
+    }
+    return x;
+}
+
 template<int Outputs>
 CVH_DETAIL_TARGET_AVX2 inline int reorder_u8(const uchar* src, uchar* dst, int cols, bool swap_rb)
 {
@@ -229,15 +251,23 @@ template<typename T, int Outputs>
 inline void reorder_three(const Mat& src, Mat& dst, bool swap_rb, T alpha)
 {
     const int rows = src.size[0], cols = src.size[1];
-#if CVH_DETAIL_HAVE_AVX2_KERNEL
+#if CVH_DETAIL_HAVE_OPENCV_UI
+    const bool f32_swap = std::is_same_v<T, float> && Outputs == 3 && swap_rb;
     const auto mode = cpu::dispatch_mode();
-    const bool use_avx2 = std::is_same_v<T, uchar> && cols >= 32 &&
+    const bool use_avx2 = ((std::is_same_v<T, uchar> && cols >= 32) || (f32_swap && cols >= 8)) &&
         (mode == cpu::DispatchMode::Auto || mode == cpu::DispatchMode::Avx2Only) &&
         cpu::avx2_fma_runtime_available();
+    const bool use_ui = f32_swap && !use_avx2 && cols >= 4 &&
+        (mode == cpu::DispatchMode::Auto || mode == cpu::DispatchMode::OpenCVUIOnly);
     if (use_avx2)
     {
         cpu::set_last_dispatch_tag(cpu::DispatchTag::AVX2);
         cpu::set_last_kernel_route("cvtcolor_packed:reorder=avx2;tail=scalar");
+    }
+    else if (use_ui)
+    {
+        cpu::set_last_dispatch_tag(cpu::DispatchTag::OpenCVUI);
+        cpu::set_last_kernel_route("cvtcolor_packed:reorder=opencv_ui;tail=scalar");
     }
 #endif
     parallel_for_index_if(should_parallelize_cvtcolor(rows, cols, 3), rows, [&](int y) {
@@ -245,13 +275,27 @@ inline void reorder_three(const Mat& src, Mat& dst, bool swap_rb, T alpha)
         T* out = reinterpret_cast<T*>(dst.data + y * dst.step(0));
         int x = 0;
 #if CVH_DETAIL_HAVE_AVX2_KERNEL
-        if constexpr (std::is_same_v<T, uchar>)
+        if (use_avx2)
         {
-            if (use_avx2)
-            {
+            if constexpr (std::is_same_v<T, uchar>)
                 x = reorder_u8<Outputs>(in, out, cols, swap_rb);
-                in += size_t(x) * 3;
-                out += size_t(x) * Outputs;
+            else
+                x = swap_rb_f32_avx2(in, out, cols);
+            in += size_t(x) * 3;
+            out += size_t(x) * Outputs;
+        }
+#endif
+#if CVH_DETAIL_HAVE_OPENCV_UI
+        if constexpr (std::is_same_v<T, float> && Outputs == 3)
+        {
+            if (use_ui)
+            {
+                for (; x <= cols - 4; x += 4, in += 12, out += 12)
+                {
+                    cv::v_float32x4 b, g, r;
+                    cv::v_load_deinterleave(in, b, g, r);
+                    cv::v_store_interleave(out, r, g, b);
+                }
             }
         }
 #endif

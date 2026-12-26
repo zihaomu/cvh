@@ -136,6 +136,44 @@ TEST(CvtColorDispatchInternalTest,
         }
 }
 
+TEST(CvtColorDispatchInternalTest, f32_swap_dispatch_and_tails_preserve_bits)
+{
+    const cvh::test::DispatchModeGuard guard;
+    using Mode = cpu::DispatchMode;
+    for (int width : {1, 3, 4, 5, 7, 8, 9, 15, 16, 17, 37, 641})
+    {
+        SCOPED_TRACE(width);
+        Mat source({3, width + 3}, CV_32FC3);
+        fill_color_pattern(source);
+        const Mat input = source.colRange(1, width + 1);
+        Mat expected({3, width + 5}, CV_32FC3);
+        expected.setTo(Scalar::all(-1));
+        Mat target = expected.colRange(2, width + 2);
+        cpu::set_dispatch_mode(Mode::ScalarOnly);
+        cvtColor(input, target, COLOR_BGR2RGB);
+
+        for (auto mode : {Mode::Auto, Mode::ScalarOnly, Mode::Avx2Only, Mode::OpenCVUIOnly, Mode::NeonOnly})
+        {
+            SCOPED_TRACE(static_cast<int>(mode));
+            cpu::set_dispatch_mode(mode);
+            const bool avx = (mode == Mode::Auto || mode == Mode::Avx2Only) &&
+                width >= 8 && cpu::avx2_fma_runtime_available();
+            const bool ui = CVH_DETAIL_HAVE_OPENCV_UI && cpu::opencv_ui_allowed() && width >= 4;
+            const auto tag = avx ? cpu::DispatchTag::AVX2
+                           : ui ? cpu::DispatchTag::OpenCVUI : cpu::DispatchTag::Scalar;
+            Mat actual(expected.shape(), CV_32FC3);
+            actual.setTo(Scalar::all(-1));
+            Mat output = actual.colRange(2, width + 2);
+            cpu::reset_last_dispatch_tag();
+            cvtColor(input, output, COLOR_RGB2BGR);
+            EXPECT_EQ(cpu::last_dispatch_tag(), tag);
+            EXPECT_STREQ(cpu::last_kernel_route(), avx ? "cvtcolor_packed:reorder=avx2;tail=scalar"
+                : ui ? "cvtcolor_packed:reorder=opencv_ui;tail=scalar" : "unknown");
+            EXPECT_EQ(std::memcmp(actual.data, expected.data, actual.total() * actual.elemSize()), 0);
+        }
+    }
+}
+
 TEST(CvtColorDispatchInternalTest, f32_swap_in_place_preserves_roi_boundaries)
 {
     const cvh::test::DispatchModeGuard guard;
@@ -151,7 +189,8 @@ TEST(CvtColorDispatchInternalTest, f32_swap_in_place_preserves_roi_boundaries)
             std::swap(expected.at<float>(y, x, 0), expected.at<float>(y, x, 2));
 
     const auto bytes = source.total() * source.elemSize();
-    for (auto mode : {cpu::DispatchMode::ScalarOnly, cpu::DispatchMode::Auto})
+    for (auto mode : {cpu::DispatchMode::ScalarOnly, cpu::DispatchMode::Auto,
+                      cpu::DispatchMode::Avx2Only, cpu::DispatchMode::OpenCVUIOnly})
     {
         cpu::set_dispatch_mode(mode);
         Mat parent = source.clone();

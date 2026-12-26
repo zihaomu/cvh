@@ -10,7 +10,7 @@ fixed during measurement. Revalidate any change to those inputs.
 | --- | --- | --- |
 | P11.1 · Scope | Complete | Consolidate docs, freeze API, pass the documentation checks. |
 | P11.2 · Full comparison | Complete | Three single-thread Release Auto runs on M5 and EPYC, matching metadata, raw data, reports and README. |
-| P11.3 · Regression review | Layout review complete · release blocked | Check internal regressions, the 76 retained Core cases and PF1–PF6 in both cache modes. Keep failed gates visible. |
+| P11.3 · Regression review | F32 swap implementation in progress · release blocked | Check internal regressions, the 76 retained Core cases and PF1–PF6 in both cache modes. Keep failed gates visible. |
 | P11.4 · Distribution | Preflight passed | Verify platform CI, sanitizers, upstream comparisons and external consumers of the source archive. |
 | P11.5 · Release materials | Preflight passed | Prepare CHANGELOG.md, CONTRIBUTING.md, SECURITY.md, release notes and a versioned archive with independent checksum verification. |
 | P11.6 · Publication | On hold | Resolve release blockers, verify the final revision and obtain publication approval before tagging or publishing. |
@@ -37,6 +37,7 @@ The switch from Xeon to EPYC prevents a direct Linux regression comparison.
 | B · Repeated regressions | Rechecked · no product change accepted | Use identical inputs and alternating pairs to recheck the EPYC color, threshold and pyramid cases. Test in-place RGB swaps, tails and ROI. Reject collateral regressions. |
 | C · GCC layout | Complete · no compiler flag change | Relink identical objects, verify actual addresses and quantify timing changes without editing the kernels. Compare pre-P10 with the current headers independently. Preserve the 8% gate. |
 | D · Independent retest | Complete · neither edit accepted | Recheck the two-pixel F32 swap and the standalone shorter pyramid loop over all layouts with the same cases, checksums and dispatch. |
+| E · F32 BGR ↔ RGB | Targeted checks passed · paired measurements in progress | Verify AVX2 and Universal Intrinsics with scalar fallback, unaligned and in-place ROI, tails and OpenCV. Compare default Release builds on EPYC and M5. Retain the 8% limit. |
 
 Keep the pre-P10 and frozen comparisons distinct. Use a same-binary control
 to characterize measurement scatter. Neither a noisy control nor a favorable
@@ -111,6 +112,23 @@ pairs. Recheck F32 first on a quiet host with the same-binary control,
 then pyramid separately. Require the unchanged gate and M5 checks.
 The layout tool merged in [PR #25](https://github.com/zihaomu/cvh/pull/25)
 after [all six jobs passed](https://github.com/zihaomu/cvh/actions/runs/51744501285).
+
+### F32 swap candidate
+
+The [three-channel path](../include/cvh/imgproc/detail/cvtcolor_rgb_gray.hpp)
+uses the existing AVX2 runtime check for groups of eight pixels. Each
+group reads all 24 floats before any store. The 128-bit Universal
+Intrinsics path handles four pixels at a time when selected. Smaller
+inputs and tails use the existing scalar loop. The public API, default
+compiler flags, U8 thresholds and four-channel conversions stay unchanged.
+
+The [dispatch tests](../test/imgproc/internal/cvtcolor_dispatch_test.cpp)
+exercise forced modes, strided source and destination views, in-place
+round trips and tails. Both M5 and EPYC passed the focused tests with
+optimization on and off. The [upstream check](../test/opencv_contract/opencv_contract_smoke_test.cpp)
+compares the in-place ROI against OpenCV at nine widths. It passed on
+both machines. EPYC passed all 48 contract tests and all 10 color
+dispatch tests under ASan and UBSan.
 
 ## P11.3 report validation
 
