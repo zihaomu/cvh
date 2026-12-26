@@ -42,6 +42,8 @@ how prior work, cache pressure and buffer reuse affect Bayer and Accumulate.
 See the [paired M5 medians](2026-12-26-p11-attribution/m5-original-summary.md) for the corrected Accumulate ratio.
 The [M5 per-call study](2026-12-26-p11-call-checks/m5.md) compares elapsed
 and thread CPU times, cycle counts and switch records for Bayer and Accumulate.
+The [EPYC sparse connected components check](2026-12-26-p11-call-checks/epyc.md)
+compares the original Release binaries and controlled kernel positions.
 
 #### How to read the results
 

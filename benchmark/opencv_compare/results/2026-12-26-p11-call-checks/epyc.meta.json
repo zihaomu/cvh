@@ -1,0 +1,108 @@
+{
+  "host": "EPYC 9334",
+  "baseline": "13902c23884d849bf4953f2049db012c7295ea7e",
+  "candidate": "1545feff58b0d90df3aad30d8f5740bf68894453",
+  "reference": "d48bf69f65444a13f8a34b8982b083c1b78fa0e8",
+  "limit": "0.08",
+  "header_sha256": "c5c1ea17e66ed3ff173245eb57becc5550a18396258ecdb62002901d84fabc30",
+  "driver": "internal",
+  "flags": "--profile stable --warmup 2 --iters 20 --repeats 5",
+  "cpu": "24",
+  "binary_sha256": {
+    "a": "42c6915aca57e0417a9a00fef4069e401e494bcec6f74a09e819be925125db9a",
+    "b": "88344158e90edf903c89303aab62a7bcfc04680a99f5c4f722209df64b6ed772",
+    "c": "42c6915aca57e0417a9a00fef4069e401e494bcec6f74a09e819be925125db9a"
+  },
+  "serial": {
+    "failures": 48,
+    "control_failures": 41,
+    "layout_failures": null,
+    "compared": 1224,
+    "layout_sensitive_cases": 0,
+    "operator_candidates": 0,
+    "exit_code": 1,
+    "candidate_exit": 1
+  },
+  "joint": {
+    "failures": 48,
+    "control_failures": 41,
+    "layout_failures": 183,
+    "compared": 1224,
+    "layout_sensitive_cases": 23,
+    "operator_candidates": 0,
+    "exit_code": 1,
+    "candidate_exit": 1
+  },
+  "case": {
+    "baseline": {
+      "algorithm_path": "unknown",
+      "dispatch_path": "public_header_scalar",
+      "isa_observed": "unknown",
+      "kernel_route": "unknown"
+    },
+    "candidate_ratio": 1.0888839781407522,
+    "case": "suite=imgproc, op=CONNECTED_COMPONENTS, variant=SPARSE_8, depth=CV_8U, channels=1, layout=continuous, shape=320x240, allocation_mode=reuse",
+    "changed_route": false,
+    "control_failures": [
+      3
+    ],
+    "control_ratio": 0.9969068733314074,
+    "control_scatter": [
+      3
+    ],
+    "current": {
+      "algorithm_path": "unknown",
+      "dispatch_path": "public_header_scalar",
+      "isa_observed": "unknown",
+      "kernel_route": "unknown"
+    },
+    "evidence": "unresolved",
+    "failed_pairs": [
+      1,
+      2,
+      3,
+      4,
+      6
+    ],
+    "layout_by_pad": "5 2 0 0",
+    "layout_failed_pairs": [
+      [
+        1,
+        2,
+        3,
+        4,
+        6
+      ],
+      [
+        2,
+        4
+      ],
+      [],
+      []
+    ],
+    "layout_misses": 7,
+    "layout_sensitive": true,
+    "machine_overlap": [],
+    "operator_candidate": false
+  },
+  "serial_sha256": "096b0457e8347954586559982052eec042e7bdf15cd93edac7591dd00188e9c7",
+  "joint_sha256": "2604348bb1e848c7662f68e450007441d82693475a13ddb112a4736a9a52ce3b",
+  "previous_sha256": "2673500bd1697572badea403f38d38c657aa2793735ed0f621ebb29fcf2fc4f4",
+  "focused_source_sha256": "f85846140af7f7b64cc44ff0f0e7c0814a31a077cb5776fd9dafc6b17e886a62",
+  "gcc": "c++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+  "tools": {
+    "internal/attribution.py": "675974d2fbbdf179bb356c622a165c27588d019c3a7b2d6b25c7806f1caeeb00",
+    "internal/gcc_layout.py": "62f0bcc3215347a6dd2a90feb312b9cc29efa98a5964c92a6f7b0039196318fe",
+    "common/benchmark_report.py": "877a93b9d382ba296b585ac5777f206d9ab20456d0196fdcb9635ee4c101af41",
+    "gate_policy.json": "b89b32409e09a178544785e1cff51b69de5775d984b86f3c30b000098dfdd9be"
+  },
+  "files": {
+    "epyc-focused.zip": "fffbf61885e554e2b3f10996f11a4562530a3c8be44ae0603efabfeca5d1ec5e",
+    "epyc-internal.zip": "065d89148878facaa4109dc54c2687b5c87ab64208f452055c5fd4b0eee1da8e",
+    "epyc-layout.zip": "f307d7ad7f88f4c92e2bbc19c3e0fd1a708af2699d8f398522fb18fb277ed4ac",
+    "epyc-page.zip": "f68a4673fa262bf17858164b2c17aa976428d98cf1ad0faf555a5ffbf503374e",
+    "epyc-pairs.csv": "25b06232d8f34e102920c57361a94b50406557885b30403c2549e0072f889089",
+    "epyc-symbols.csv": "05d995d3ff0a74ee7d890383e603da38a83375ad718ae26ef651f7505d64e0fd",
+    "epyc-timings.csv": "b99f3514dc005182741be291368eda03b72a84a53426f3336a3f6ecd86e9bc1f"
+  }
+}

@@ -10,7 +10,7 @@ fixed during measurement. Revalidate any change to those inputs.
 | --- | --- | --- |
 | P11.1 · Scope | Complete | Consolidate docs, freeze API, pass the documentation checks. |
 | P11.2 · Full comparison | Complete | Three single-thread Release Auto runs on M5 and EPYC, matching metadata, raw data, reports and README. |
-| P11.3 · Regression review | Sparse component checks in progress · release blocked | Check internal regressions, the 76 retained Core cases and PF1–PF6 in both cache modes. Keep failed gates visible. |
+| P11.3 · Regression review | Per-call and layout checks complete · timing and release blocked | Check internal regressions, the 76 retained Core cases and PF1–PF6 in both cache modes. Keep failed gates visible. |
 | P11.4 · Distribution | Preflight passed | Verify platform CI, sanitizers, upstream comparisons and external consumers of the source archive. |
 | P11.5 · Release materials | Preflight passed | Prepare CHANGELOG.md, CONTRIBUTING.md, SECURITY.md, release notes and a versioned archive with independent checksum verification. |
 | P11.6 · Publication | On hold | Resolve release blockers, verify the final revision and obtain publication approval before tagging or publishing. |
@@ -42,7 +42,7 @@ The switch from Xeon to EPYC prevents a direct Linux regression comparison.
 | G · Timing attribution | Verified · timing blocked | Separate persistent candidate losses, layout sensitivity and same-binary variation. Validate paired evidence and retain every 8% breach. |
 | H · M5 Bayer and accumulate | Complete · spikes unresolved | Hold Release binaries and inputs fixed across preceding workload, cache pressure and buffer reuse controls. Verify output hashes, routes and repeated paired results. |
 | I · M5 per-call timing | Complete · timing blocked | Compare monotonic wall time with calling-thread CPU time for Bayer and Accumulate. Check timing overhead, scheduling signals, hashes and dispatch without replacing original gate data. |
-| J · EPYC sparse connected components | In progress | Repeat the original 320×240 SPARSE_8 case, isolate it, verify symbol placement, validate all checksums and preserve the 8% limit. |
+| J · EPYC sparse connected components | Complete · placement effect reproduced | Repeat the original 320×240 SPARSE_8 case, isolate it, verify symbol placement, validate all checksums and preserve the 8% limit. |
 
 Keep the pre-P10 and frozen comparisons distinct. Use a same-binary control
 to characterize measurement scatter. Neither a noisy control nor a favorable
@@ -180,7 +180,7 @@ check still rejects a dispatch change. No diagnostic overrides the 8% gate.
 [Fresh measurements and controls](../benchmark/opencv_compare/results/2026-12-26-p11-attribution/README.md)
 kept the internal EPYC gate blocked with 22/1,224 candidate misses
 and 35/1,224 same-binary misses. The 320×240 sparse connected components
-case missed 5/6 times and needs an independent check.
+case missed 5/6 times. See the independent retest below.
 
 On the original M5 binaries, Bayer missed 6/12 and Accumulate 7/12
 over two full series. Each also missed 4/12 in the same-binary control.
@@ -204,6 +204,21 @@ misses. In the slow Accumulate pairs the cycle count rose by
 roughly 27–76% with almost unchanged instruction totals. A change to alignment
 did not have a consistent effect in the baseline controls. Keep the
 earlier failures and avoid changing the product based on these traces.
+
+For the M5 data, `switches` in [cycle groups](../benchmark/opencv_compare/results/2026-12-26-p11-call-checks/m5-bands.csv)
+counts calls with an involuntary switch. In [transitions](../benchmark/opencv_compare/results/2026-12-26-p11-call-checks/m5-transitions.csv)
+it counts all recorded voluntary and involuntary switches.
+
+### EPYC sparse connected components
+
+The [independent study](../benchmark/opencv_compare/results/2026-12-26-p11-call-checks/epyc.md) repeated 5/6 misses
+at 320×240 on the original binaries, with median B/A 1.089×.
+Four whole-suite layouts gave 5, 2, 0 and 0 misses. With only the
+isolated kernel moved to the suite's offsets modulo 4,096 the ratio
+was 1.087×. Reversing those positions gave 0.912×. When both revisions
+used the same link address there were no misses in 24 comparisons.
+Keep the kernel and compiler defaults unchanged. The suite still
+failed with 48/1,224 candidate misses and 41/1,224 control misses.
 
 ## P11.3 report validation
 
