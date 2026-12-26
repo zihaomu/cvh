@@ -36,6 +36,9 @@ swap latency on both platforms. Its internal timing gates remain open.
 The [single-case checks](2026-12-26-p11-f32-swap-isolation/README.md)
 trace the EPYC adaptive threshold gap to box mean placement and document
 remaining M5 full-driver misses.
+The [timing attribution study](2026-12-26-p11-attribution/README.md)
+compares original binaries with scheduling and layout controls and tests
+how prior work, cache pressure and buffer reuse affect Bayer and Accumulate.
 
 #### How to read the results
 
