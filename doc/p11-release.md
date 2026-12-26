@@ -10,7 +10,7 @@ fixed during measurement. Revalidate any change to those inputs.
 | --- | --- | --- |
 | P11.1 · Scope | Complete | Consolidate docs, freeze API, pass the documentation checks. |
 | P11.2 · Full comparison | Complete | Three single-thread Release Auto runs on M5 and EPYC, matching metadata, raw data, reports and README. |
-| P11.3 · Regression review | Attribution complete · timing and release blocked | Check internal regressions, the 76 retained Core cases and PF1–PF6 in both cache modes. Keep failed gates visible. |
+| P11.3 · Regression review | Sparse component checks in progress · release blocked | Check internal regressions, the 76 retained Core cases and PF1–PF6 in both cache modes. Keep failed gates visible. |
 | P11.4 · Distribution | Preflight passed | Verify platform CI, sanitizers, upstream comparisons and external consumers of the source archive. |
 | P11.5 · Release materials | Preflight passed | Prepare CHANGELOG.md, CONTRIBUTING.md, SECURITY.md, release notes and a versioned archive with independent checksum verification. |
 | P11.6 · Publication | On hold | Resolve release blockers, verify the final revision and obtain publication approval before tagging or publishing. |
@@ -41,6 +41,8 @@ The switch from Xeon to EPYC prevents a direct Linux regression comparison.
 | F · Isolate timing misses | Complete · timing blocked | Recheck all cases with prior misses on the original binaries. Time cases with three or more misses separately. Verify inputs, routes and checksums and keep the 8% paired gate unchanged. |
 | G · Timing attribution | Verified · timing blocked | Separate persistent candidate losses, layout sensitivity and same-binary variation. Validate paired evidence and retain every 8% breach. |
 | H · M5 Bayer and accumulate | Complete · spikes unresolved | Hold Release binaries and inputs fixed across preceding workload, cache pressure and buffer reuse controls. Verify output hashes, routes and repeated paired results. |
+| I · M5 per-call timing | Complete · timing blocked | Compare monotonic wall time with calling-thread CPU time for Bayer and Accumulate. Check timing overhead, scheduling signals, hashes and dispatch without replacing original gate data. |
+| J · EPYC sparse connected components | In progress | Repeat the original 320×240 SPARSE_8 case, isolate it, verify symbol placement, validate all checksums and preserve the 8% limit. |
 
 Keep the pre-P10 and frozen comparisons distinct. Use a same-binary control
 to characterize measurement scatter. Neither a noisy control nor a favorable
@@ -191,6 +193,17 @@ Accumulate still had two 1.96× spikes. The OpenCV reference also
 slowed by more than 8% in six of the seven Accumulate misses. Check per-call scheduling
 and CPU time on a quiet M5 before changing either kernel. Preserve the
 8% gate, the existing product code and the draft status of PR #27.
+
+### Per-call scheduling on M5
+
+The [per-call study](../benchmark/opencv_compare/results/2026-12-26-p11-call-checks/m5.md) recorded 9,000 measured calls.
+Only 60 had elapsed time above 1.08× calling-thread CPU time. All 27
+misses in 120 traced B/A and C/A comparisons persisted when checked
+against CPU time, including all eight Accumulate and two Bayer candidate
+misses. In the slow Accumulate pairs the cycle count rose by
+roughly 27–76% with almost unchanged instruction totals. A change to alignment
+did not have a consistent effect in the baseline controls. Keep the
+earlier failures and avoid changing the product based on these traces.
 
 ## P11.3 report validation
 
