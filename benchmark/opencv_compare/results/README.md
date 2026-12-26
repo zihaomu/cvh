@@ -39,6 +39,7 @@ remaining M5 full-driver misses.
 The [timing attribution study](2026-12-26-p11-attribution/README.md)
 compares original binaries with scheduling and layout controls and tests
 how prior work, cache pressure and buffer reuse affect Bayer and Accumulate.
+See the [paired M5 medians](2026-12-26-p11-attribution/m5-original-summary.md) for the corrected Accumulate ratio.
 
 #### How to read the results
 

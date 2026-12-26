@@ -61,7 +61,7 @@ invalidates or discounts a pair.
 | Operator | First B/A median · misses | Repeat B/A median · misses | C/A misses across both | B/A misses with OpenCV also above 1.08× |
 | --- | ---: | ---: | ---: | ---: |
 | Bayer BG → BGR | 1.037× · 2/6 | 1.171× · 4/6 | 4/12 | 3/6 |
-| Accumulate | 0.963× · 3/6 | 1.169× · 4/6 | 4/12 | 6/7 |
+| Accumulate | 0.963× · 3/6 | [1.168×](m5-original-summary.md) · 4/6 | 4/12 | 6/7 |
 
 The [per-round timings](m5-original.csv) compare the OpenCV reference
 in process B with the same reference in process A. All three OpenCV
