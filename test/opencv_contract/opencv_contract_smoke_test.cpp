@@ -655,6 +655,30 @@ TEST(OpenCVContractSmoke_TEST,
             dst.total() * dst.elemSize()));
 }
 
+TEST(OpenCVContractSmoke_TEST, f32_swap_in_place_strided_roi_matches_upstream)
+{
+    const cvh::test::DispatchModeGuard guard;
+    constexpr std::uint32_t seed = 0xD707u;
+    constexpr int rows = 7;
+    for (int cols : {3, 4, 7, 8, 9, 16, 37, 640, 641})
+    {
+        SCOPED_TRACE(cols);
+        for (auto mode : {cpu::DispatchMode::Auto, cpu::DispatchMode::Avx2Only,
+                          cpu::DispatchMode::OpenCVUIOnly, cpu::DispatchMode::ScalarOnly})
+        {
+            SCOPED_TRACE(static_cast<int>(mode));
+            cpu::set_dispatch_mode(mode);
+            Mat parent({rows, cols + 3}, CV_32FC3);
+            Mat roi = parent.colRange(1, cols + 1);
+            fill_f32(roi, seed);
+            cvtColor(roi, roi, COLOR_BGR2RGB);
+            const Mat result = parent.colRange(1, cols + 1).clone();
+            EXPECT_TRUE(cvh_test_opencv_contract::validate_bgr2rgb_f32(
+                rows, cols, seed, result.data, result.total() * result.elemSize()));
+        }
+    }
+}
+
 TEST(OpenCVContractSmoke_TEST, v01_neon_hot_paths_match_upstream)
 {
     using cvh_test_opencv_contract::ImgprocHotColorOpId;

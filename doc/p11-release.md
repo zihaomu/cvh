@@ -10,7 +10,7 @@ fixed during measurement. Revalidate any change to those inputs.
 | --- | --- | --- |
 | P11.1 · Scope | Complete | Consolidate docs, freeze API, pass the documentation checks. |
 | P11.2 · Full comparison | Complete | Three single-thread Release Auto runs on M5 and EPYC, matching metadata, raw data, reports and README. |
-| P11.3 · Regression review | Layout review complete · release blocked | Check internal regressions, the 76 retained Core cases and PF1–PF6 in both cache modes. Keep failed gates visible. |
+| P11.3 · Regression review | Accumulate trials complete · timing blocked | Check internal regressions, the 76 retained Core cases and PF1–PF6 in both cache modes. Keep failed gates visible. |
 | P11.4 · Distribution | Preflight passed | Verify platform CI, sanitizers, upstream comparisons and external consumers of the source archive. |
 | P11.5 · Release materials | Preflight passed | Prepare CHANGELOG.md, CONTRIBUTING.md, SECURITY.md, release notes and a versioned archive with independent checksum verification. |
 | P11.6 · Publication | On hold | Resolve release blockers, verify the final revision and obtain publication approval before tagging or publishing. |
@@ -37,6 +37,15 @@ The switch from Xeon to EPYC prevents a direct Linux regression comparison.
 | B · Repeated regressions | Rechecked · no product change accepted | Use identical inputs and alternating pairs to recheck the EPYC color, threshold and pyramid cases. Test in-place RGB swaps, tails and ROI. Reject collateral regressions. |
 | C · GCC layout | Complete · no compiler flag change | Relink identical objects, verify actual addresses and quantify timing changes without editing the kernels. Compare pre-P10 with the current headers independently. Preserve the 8% gate. |
 | D · Independent retest | Complete · neither edit accepted | Recheck the two-pixel F32 swap and the standalone shorter pyramid loop over all layouts with the same cases, checksums and dispatch. |
+| E · F32 BGR ↔ RGB | Correctness passed · timing blocked | Verify AVX2 and Universal Intrinsics with scalar fallback, unaligned and in-place ROI, tails and OpenCV. Compare default Release builds on EPYC and M5. Retain the 8% limit. |
+| F · Isolate timing misses | Complete · timing blocked | Recheck all cases with prior misses on the original binaries. Time cases with three or more misses separately. Verify inputs, routes and checksums and keep the 8% paired gate unchanged. |
+| G · Timing attribution | Verified · timing blocked | Separate persistent candidate losses, layout sensitivity and same-binary variation. Validate paired evidence and retain every 8% breach. |
+| H · M5 Bayer and accumulate | Complete · spikes unresolved | Hold Release binaries and inputs fixed across preceding workload, cache pressure and buffer reuse controls. Verify output hashes, routes and repeated paired results. |
+| I · M5 per-call timing | Complete · timing blocked | Compare monotonic wall time with calling-thread CPU time for Bayer and Accumulate. Check timing overhead, scheduling signals, hashes and dispatch without replacing original gate data. |
+| J · EPYC sparse connected components | Complete · placement effect reproduced | Repeat the original 320×240 SPARSE_8 case, isolate it, verify symbol placement, validate all checksums and preserve the 8% limit. |
+| K · M5 Accumulate cycles | Complete · operation dispatch implicated | Isolate changes in CPU cycles with fixed input, counters and controls. Verify outputs and distinguish evidence for the hot loop from claims about hardware. |
+| L · Review of confirmed layout effects | Complete · no waiver | Specify reproducible checks for matched placement, reversal and controls. Exercise the EPYC case and invalid evidence while retaining the original 8% verdict. |
+| M · C++ Accumulate dispatch | Complete · both patches withdrawn | Move operation selection outside the vector loop without duplicating kernels. Verify the four operations, scalar fallback, masks, tails and ROI. Check generated code and run six paired Release rounds on M5 and EPYC. Preserve the 8% gate and withdraw a failed candidate. |
 
 Keep the pre-P10 and frozen comparisons distinct. Use a same-binary control
 to characterize measurement scatter. Neither a noisy control nor a favorable
@@ -111,6 +120,145 @@ pairs. Recheck F32 first on a quiet host with the same-binary control,
 then pyramid separately. Require the unchanged gate and M5 checks.
 The layout tool merged in [PR #25](https://github.com/zihaomu/cvh/pull/25)
 after [all six jobs passed](https://github.com/zihaomu/cvh/actions/runs/51744501285).
+
+### F32 swap candidate
+
+The [three-channel path](../include/cvh/imgproc/detail/cvtcolor_rgb_gray.hpp)
+uses the existing AVX2 runtime check for groups of eight pixels. Each
+group reads all 24 floats before any store. The 128-bit Universal
+Intrinsics path handles four pixels at a time when selected. Smaller
+inputs and tails use the existing scalar loop. The public API, default
+compiler flags, U8 thresholds and four-channel conversions stay unchanged.
+
+The [dispatch tests](../test/imgproc/internal/cvtcolor_dispatch_test.cpp)
+exercise forced modes, strided source and destination views, in-place
+round trips and tails. Both M5 and EPYC passed the focused tests with
+optimization on and off. The [upstream check](../test/opencv_contract/opencv_contract_smoke_test.cpp)
+compares the in-place ROI against OpenCV at nine widths. It passed on
+both machines. EPYC passed all 48 contract tests in Release. Its 10 color
+dispatch tests also passed with ASan and UBSan. Both platforms ran all 237 Imgproc
+tests without failures or skips. M5 also passed the module and upstream
+checks with optimization off.
+
+The [paired F32 results](../benchmark/opencv_compare/results/2026-12-26-p11-f32-swap/README.md) show
+60.7% less full-driver latency on EPYC and 23.4% less on M5 at 640×480.
+The target improved in every pair. The internal suite still had 49/1,224
+misses on EPYC and 114/1,224 on M5. Keep the change on its own branch
+until the paired gate passes. No public comparison or tag changes.
+
+### Independent checks of other operators
+
+[PR #27](https://github.com/zihaomu/cvh/pull/27) passed [six CI jobs](https://github.com/zihaomu/cvh/actions/runs/51892098057)
+at `bd14b60`. The [independent study](../benchmark/opencv_compare/results/2026-12-26-p11-f32-swap-isolation/README.md)
+retested all 259 previously affected host and driver cases, then ran the
+16 most frequent cases separately on both hosts. Original binaries still
+failed the internal timing check with 36/1,224 misses on EPYC and
+121/1,224 on M5. The F32 swap improved in all 24 additional pairs.
+
+On EPYC, moving only the box mean function reproduced about 30 µs of
+adaptive-threshold latency in either build. At matched positions all
+24 candidate comparisons stayed within 8%. The original cross-version
+GCC layout replay rejected the F32 dispatch change and remains invalid.
+Keep the PR in draft. The M5 experiments below check whether the
+preceding workload and buffer reuse explain the full-driver results.
+
+### Timing attribution
+
+The [attribution runner](../benchmark/readme.md#超限原因复核) replays all
+four original comparisons with their original failure counts. On M5,
+22 candidate misses coincided with the broad same-binary slowdown in
+internal round five. New measurements also record process CPU time and
+involuntary context switches. Keep process-level evidence separate from
+claims about a specific operator.
+
+For EPYC full, anchor each layout to its own serial executable and route.
+All 301 misses in 8,856 layout pairs remain visible. Of 369 cases, 26
+showed sensitivity to placement and none met the criteria for a persistent
+operator loss. Adaptive threshold missed six times in serial measurements
+and 6, 1, 0 and 0 times across the four layouts. The standalone layout
+check still rejects a dispatch change. No diagnostic overrides the 8% gate.
+
+### M5 Bayer and Accumulate
+
+[Fresh measurements and controls](../benchmark/opencv_compare/results/2026-12-26-p11-attribution/README.md)
+kept the internal EPYC gate blocked with 22/1,224 candidate misses
+and 35/1,224 same-binary misses. The 320×240 sparse connected components
+case missed 5/6 times. See the independent retest below.
+
+On the original M5 binaries, Bayer missed 6/12 and Accumulate 7/12
+over two full series. Each also missed 4/12 in the same-binary control.
+Writing the preceding output to the target address instead of another
+buffer gave paired medians of 0.9996× and 0.9985×. With cache pressure,
+pre-touch and rotating buffers, pooled contrasts stayed within 4% of
+parity. All 612 instrumented measurements preserved target hashes.
+
+Accumulate still had two 1.96× spikes. The OpenCV reference also
+slowed by more than 8% in six of the seven Accumulate misses. Check per-call scheduling
+and CPU time on a quiet M5 before changing either kernel. Preserve the
+8% gate, the existing product code and the draft status of PR #27.
+
+### Per-call scheduling on M5
+
+The [per-call study](../benchmark/opencv_compare/results/2026-12-26-p11-call-checks/m5.md) recorded 9,000 measured calls.
+Only 60 had elapsed time above 1.08× calling-thread CPU time. All 27
+misses in 120 traced B/A and C/A comparisons persisted when checked
+against CPU time, including all eight Accumulate and two Bayer candidate
+misses. In the slow Accumulate pairs the cycle count rose by
+roughly 27–76% with almost unchanged instruction totals. A change to alignment
+did not have a consistent effect in the baseline controls. Keep the
+earlier failures and avoid changing the product based on these traces.
+
+For the M5 data, `switches` in [cycle groups](../benchmark/opencv_compare/results/2026-12-26-p11-call-checks/m5-bands.csv)
+counts calls with an involuntary switch. In [transitions](../benchmark/opencv_compare/results/2026-12-26-p11-call-checks/m5-transitions.csv)
+it counts all recorded voluntary and involuntary switches.
+
+### EPYC sparse connected components
+
+The [independent study](../benchmark/opencv_compare/results/2026-12-26-p11-call-checks/epyc.md) repeated 5/6 misses
+at 320×240 on the original binaries, with median B/A 1.089×.
+Four whole-suite layouts gave 5, 2, 0 and 0 misses. With only the
+isolated kernel moved to the suite's offsets modulo 4,096 the ratio
+was 1.087×. Reversing those positions gave 0.912×. When both revisions
+used the same link address there were no misses in 24 comparisons.
+Keep the kernel and compiler defaults unchanged. The suite still
+failed with 48/1,224 candidate misses and 41/1,224 control misses.
+
+### M5 Accumulate cycles
+
+The [two inner-loop experiments](../benchmark/opencv_compare/results/2026-12-26-p11-accumulate/README.md)
+retained the output hashes across 144 traced processes. Replacing the
+input-depth load and conditional jump left both fast and slow calls.
+Placing the U8 add directly after the loads reduced calls at or above
+300,000 cycles from 429/900 to 1/900. Median paired cycles fell 20.4%.
+Three of 18 elapsed-time comparisons against stock still exceeded 8%.
+This identifies operation dispatch as a useful target for a portable
+experiment. No assembly changes enter the product or release gate.
+
+### Review of confirmed layout effects
+
+The [placement review](../benchmark/readme.md#确认布局干扰后的验收)
+replayed all 90 isolated measurements against the archived EPYC suite
+and four linked layouts. Matching addresses removed the positive misses.
+Both builds slowed down at the same position and the cross-build ratio
+reversed when the positions were exchanged. Stop optimizing the sparse
+kernel on this evidence. The original report, including 183 layout
+misses and exit code 1, remains intact. Require a fresh default-build
+gate for any proposed fix.
+
+### Portable Accumulate dispatch
+
+[Two C++ trials](../benchmark/opencv_compare/results/2026-12-26-p11-accumulate-dispatch/README.md) specialized the shared loop
+by operation. The second also read the input depth once before the loop.
+M5 full comparisons improved 40.6–52.0% across all four operations.
+On EPYC the corresponding gains ranged from 0.8% to 24.5%. The same
+EPYC binaries missed three target pairs in the first full series and
+none in a repeat. A separate focused run still missed once on Add.
+
+The second patch failed internal acceptance with 90/1,224 misses on M5
+and 48/1,224 on EPYC. Two EPYC Resize cases changed from 6/6 to 0/6
+misses when relinked. The layout evidence remains diagnostic. Neither
+patch enters the product. Retain the new ROI and dispatch tests and the
+exact trial patches in the evidence archives.
 
 ## P11.3 report validation
 

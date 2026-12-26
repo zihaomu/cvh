@@ -152,6 +152,94 @@ benchmark/internal/run_header_regression.sh --baseline-ref b909b5c --suite all -
   [P11 原始数据](opencv_compare/results/2026-12-25-p11-regressions/README.md)
   也由 `python3 -B benchmark/common/test_benchmark_report.py` 在 CI 重放。
 
+### 超限原因复核
+
+使用 [attribution.py](internal/attribution.py) 在同一台机器上交替测量 A（基线）、B（候选）和 C（重新运行 A）。
+六轮覆盖全部六种顺序。两侧都用现有的 Release 构建、同一套输入和编译配置。
+`internal` 表示 Imgproc，`core_mat` 表示 Core，`full` 表示单线程 OpenCV 全量对比。
+Linux 可用 `--cpu N` 固定到指定核心。省略时沿用系统调度。使用新的工作目录和报告路径。
+
+```bash
+python3 -B benchmark/internal/attribution.py --driver internal \
+  --builds build-perf-baseline build-perf-candidate \
+  --work build-perf-paired/abc --output build-perf-paired/abc.json
+```
+
+- `failures` 和 `candidate_exit` 单独保留 B/A 的逐对判定。每个有效用例的
+  `failed_pairs` 列出超过 1.08 的轮次，等于 1.08 通过。报告命令对候选、对照或布局
+  中任何一次正向超限返回 1，输入无效返回 2，全部通过返回 0。诊断不能覆盖稳定验收。
+- 采集器记录可执行文件与 CSV 的 SHA-256，检查完整表头、独立样本和运行顺序。
+  每次运行都要有带时区的 `utc`、`finish`。开始必须早于结束，相邻进程不能重叠。
+- `control_scatter` 标出同一二进制两次耗时的较大值超过较小值 1.08 倍的轮次。
+  `unstable_control_pairs` 表示整轮 C/A 的用例比值中位数超过 1.08。
+  新采集的 `pairs[].usage` 记录进程实际耗时、CPU 时间和非自愿上下文切换数。
+  如果发生切换且实际耗时超过 CPU 时间的 1.08 倍，标出 `off_cpu`。旧数据无此记录时为 `null`。
+  `machine_overlap` 记录该用例超限且同轮出现整轮对照超限或任一进程 `off_cpu` 的轮次。
+  负载均值、I/O 等待和调度都会影响判断，不能据此确定某次调用变慢的原因或扣减耗时。
+- 追加 `--layout` 时，`layout_sensitive` 要求同一版本的两种布局之间，
+  较慢布局六轮的最小值仍超过较快布局六轮最大值的 1.08 倍。
+  `operator_candidate` 要求 B/A 六对、四种布局共 24 对全部超限，
+  所有候选布局的中位数与所有基线布局的中位数之比均超过 1.08，
+  且没有该用例的对照波动或 `machine_overlap`。它用于确定调查优先级，仍需单算子验证。
+  两种信号可以同时出现。没有布局数据时两项为 `null`。
+
+重放[已归档的 EPYC 数据](opencv_compare/results/2026-12-26-p11-f32-swap-isolation/README.md)
+时，将 `epyc-9334/full.zip` 与 `epyc-9334/layout.zip` 解压到同一空目录。
+下面的命令会保留 108 次候选超限、71 次对照超限和 301 次布局超限，返回 1。
+
+```bash
+python3 -B benchmark/internal/attribution.py --driver full \
+  --runs "$work/full" --layout "$work/raw" --output "$work/diagnosis.json"
+```
+
+单独执行 `gcc_layout.py` 仍要求跨版本路径相同。联合复核要求两版零填充文件摘要、
+CPU、采样和用例与各自独立测量一致。每个版本内检查全部分派，跨版本变化写入
+`changed_route` 和两侧路径字段。内部比较还要求逐用例校验和一致。
+原始全量驱动不导出逐项校验和，结果只用于诊断。
+
+### 确认布局干扰后的验收
+
+**把是否继续改算子和是否允许发布分开记录。** 先冻结默认 Release 的基线和候选，
+在同一台机器、固定核心和线程数下保存完整的六轮 A/B/C 与四种链接布局。
+原始逐对门槛始终为 8%。不得调整布局取最快的一组，或把受影响用例移出分母。
+
+1. **筛选。** 仅复核原始 B/A 配对中位数超过 1.08、`layout_sensitive` 为真、运行路径一致的用例。
+   若超限与机器波动重合，先独立重测并保留原记录。若四种布局均支持 `persistent_loss`，
+   继续检查实现。两种情况均不标记布局复现。
+2. **核对二进制。** 用反汇编确认调用点、实际热函数及归一化指令。分别固定每个版本的
+   其他符号，仅移动热函数。先跑原始隔离版，再将两版放到四个相同地址。
+   按[地址实验](opencv_compare/results/2026-12-26-p11-call-checks/epyc.md#verification-and-reproduction)
+   的顺序，取套件 A、B 和隔离 A、B 的入口分别加 4096 字节，前两个地址记作 X、Y。
+   每组各跑六轮 A/B/C，保留全部 90 份单用例 CSV。评审人对照归档校验源码、编译器、
+   指令和符号清单。重放程序只能核对清单间的一致性和 CSV，无法从摘要还原二进制。
+3. **交叉验证。** 原始隔离版和四个同址组的 B/A、C/A 均不得正向超限。参与交叉比较的
+   X、Y 两组还须逐对满足双向 1.08 倍限制。按轮计算 B(Y)/A(X)、A(Y)/A(X)、B(Y)/B(X)，
+   三组中位数都要超过 1.08，反向 B(X)/A(Y) 的中位数要小于 1/1.08。
+   交叉比较重用原始样本，不能将其计作独立轮次。
+4. **处理。** `placement_review.placement_reproduced=true` 表示在本次构建中复现了布局影响。
+   将该用例转交构建和布局复核，停止为它增加算子分支。其他用例继续逐项调查。
+   证据不足时保留未决状态，同址仍慢时优先检查独立算子和对照。源码、工具链、布局、
+   设备或采样改变后，重新采集。只有最终默认构建通过完整验收才可解除性能阻塞。
+
+下面从仓库根目录重放 [P11.3J](opencv_compare/results/2026-12-26-p11-call-checks/epyc.md)。
+`--placement` 只接受带 `--layout` 的 Imgproc `internal` 重放，目标须有原始候选超限。
+同一组隔离与同址实验的最小值和中位数必须为正、次序正确且不能成对重复。
+无效证据返回 2，不生成报告。有效复核仅追加 `placement_review`，退出码仍为 1。
+
+```bash
+work=$(mktemp -d)
+src=benchmark/opencv_compare/results/2026-12-26-p11-call-checks
+for part in internal layout page; do
+  unzip -q "$src/epyc-$part.zip" -d "$work"
+done
+python3 -B benchmark/internal/attribution.py --driver internal --runs "$work/internal" \
+  --layout "$work/raw" --placement "$work/page" --output "$work/review.json"
+```
+
+稀疏 ConnectedComponents 同址 0/24 超限，恢复原始页内偏移后中位数为 1.087 倍，
+交换后为 0.912 倍。参与交叉比较的两个地址没有对照超限。原始套件第 3 轮的对照超限、
+另两个地址的反向波动以及全套件的 48 次候选、41 次对照、183 次布局超限都保留。
+
 ### GCC 链接布局对照
 
 只有在单个改动使无关算子反复变慢时才追加此诊断。默认验收仍使用上面的

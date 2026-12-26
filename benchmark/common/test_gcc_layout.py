@@ -3,16 +3,19 @@
 import csv
 from datetime import datetime, timedelta
 from decimal import Decimal
+from fractions import Fraction
 import json
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 from unittest import mock
 
 BENCH = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BENCH / "internal"))
+import attribution
 import gcc_layout as layout
 
 PADS = ("0", "16", "32", "64")
@@ -138,6 +141,272 @@ class LayoutTest(unittest.TestCase):
         next(iter(first.values()))["kernel_route"] = "unexpected"
         with self.assertRaisesRegex(ValueError, "Route"):
             layout.load_times(root / "run-2.csv", "full", first)
+
+
+class AttributionTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.work = Path(temp.name)
+
+    def unpack(self, host, *folders):
+        src = BENCH / "opencv_compare/results/2026-12-26-p11-f32-swap-isolation" / host
+        for folder in folders:
+            with zipfile.ZipFile(src / (folder + ".zip")) as archive:
+                archive.extractall(self.work)
+
+    def replay(self, driver, expected, *options):
+        dest = self.work / "diagnosis.json"
+        result = subprocess.run([sys.executable, "-B", attribution.__file__, "--driver", driver,
+                                 "--runs", self.work / driver, "--output", dest, *options],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
+        if expected == 2:
+            self.assertFalse(dest.exists())
+            return result.stderr
+        return json.loads(dest.read_text())
+
+    def test_exact_boundary_and_independent_signals(self):
+        same = [Fraction(1)] * 6
+        boundary = [Fraction("1.08")] * 6
+        slow = [Fraction("1.080000000000000001")] * 6
+        row = attribution.signals(boundary, same)
+        self.assertFalse(row["failed_pairs"])
+        self.assertIsNone(row["operator_candidate"])
+        self.assertIsNone(row["layout_sensitive"])
+        row = attribution.signals(slow, same, ([same] * 4, [slow] * 4))
+        self.assertTrue(row["operator_candidate"])
+        self.assertEqual(row["layout_misses"], 24)
+        self.assertFalse(row["layout_sensitive"])
+        row = attribution.signals(slow, slow, ([same] * 4, [slow] * 4))
+        self.assertEqual(row["control_failures"], [1, 2, 3, 4, 5, 6])
+        self.assertFalse(row["operator_candidate"])
+        row = attribution.signals(slow, same, ([same] * 4, [same, slow, same, slow]))
+        self.assertTrue(row["layout_sensitive"])
+        self.assertFalse(row["operator_candidate"])
+        self.assertEqual(row["layout_misses"], 12)
+
+    def test_preserve_m5_gate_and_machine_scatter(self):
+        self.unpack("apple-m5", "internal")
+        result = self.replay("internal", 1)
+        self.assertEqual((result["failures"], result["control_failures"]), (121, 256))
+        self.assertEqual(result["unstable_control_pairs"], [5])
+        self.assertEqual(result["pairs"][4]["c"]["failures"], 102)
+        self.assertEqual(sum(len(r["machine_overlap"]) for r in result["cases"]), 22)
+        self.assertIsNone(result["layout_failures"])
+        self.assertIsNone(result["pairs"][4]["usage"])
+
+    def test_off_cpu_is_supporting_evidence_only(self):
+        self.unpack("epyc-9334", "full")
+        file = self.work / "full/timing.json"
+        meta = json.loads(file.read_text())
+        meta["usage"] = True
+        for run in meta["runs"]:
+            run.update(cpu_ns=100, wall_ns=108, involuntary=1)
+            if run["file"] == "s2b.csv":
+                run.update(wall_ns=109)
+            if run["file"] == "s3a.csv":
+                run.update(wall_ns=150, involuntary=0)
+        for value in (True, 0, -1):
+            meta["runs"][0]["cpu_ns"] = value
+            file.write_text(json.dumps(meta))
+            self.replay("full", 2)
+        meta["runs"][0]["cpu_ns"] = 100
+        file.write_text(json.dumps(meta))
+        report = self.replay("full", 1)
+        self.assertEqual((report["failures"], report["control_failures"]), (108, 71))
+        mean, = (r for r in report["cases"] if "op=ADAPTIVE_THRESHOLD" in r["case"])
+        self.assertEqual(mean["machine_overlap"], [2])
+        self.assertEqual(len(mean["failed_pairs"]), 6)
+
+    def test_core_control_failure_cannot_pass(self):
+        # Exercise collection and replay using the complete Core inventory.
+        source = BENCH / "opencv_compare/results/2026-12-25-p11-regressions/epyc-9334/internal"
+        with next(source.glob("*/core_mat_baseline.csv")).open() as f:
+            rows = list(csv.DictReader(f))
+        builds = [self.work / r for r in "ab"]
+        for directory in builds:
+            directory.mkdir()
+            (directory / "CMakeCache.txt").write_text(
+                "CMAKE_BUILD_TYPE:STRING=Release\nCVH_ENABLE_OPTIMIZATION:BOOL=ON\nCVH_BUILD_BENCHMARKS:BOOL=ON\n")
+            (directory / "cvh_benchmark_core_mat_header").write_text(directory.name)
+
+        def collect(command, **kwargs):
+            path = command[-1]
+            role = path.stem[-1]
+            self.assertEqual(command[0].parent.name, "a" if role == "c" else role)
+            rows[0]["median_ms"] = "1.09" if role == "c" else "1.08" if role == "b" else "1"
+            rows[1]["median_ms"] = "1.00" + path.stem[1] + str("abc".index(role))
+            with path.open("w") as stream:
+                writer = csv.DictWriter(stream, fieldnames=rows[0].keys())
+                writer.writeheader()
+                writer.writerows(rows)
+
+        counters = [mock.Mock(ru_utime=i, ru_stime=0, ru_nivcsw=i) for i in range(36)]
+        with mock.patch.object(subprocess, "run", collect), mock.patch("resource.getrusage", side_effect=counters):
+            attribution.measure(builds, "core_mat", "auto", self.work / "core_mat")
+        report = self.replay("core_mat", 1)
+        self.assertEqual(report["pairs"][0]["usage"]["a"]["cpu_ns"], 10**9)
+        self.assertEqual((report["compared"], report["candidate_exit"], report["control_failures"]),
+                         (4296, 0, 6))
+
+    def test_anchor_by_binary_and_cpu(self):
+        self.unpack("epyc-9334", "full", "layout")
+        raw = self.work / "raw"
+        with self.assertRaisesRegex(ValueError, "Route"):
+            layout.analyze(raw, "full", self.work / "strict")
+        timing = self.work / "full/timing.json"
+        meta = json.loads(timing.read_text())
+        for change in ({"cpu": "24"}, {"binary_sha256": dict(meta["binary_sha256"], b="f" * 64)}):
+            timing.write_text(json.dumps(dict(meta, **change)))
+            self.assertIn("does not match", self.replay("full", 2, "--layout", raw))
+        timing.write_text(json.dumps(meta))
+        report = self.replay("full", 1, "--layout", raw)
+        self.assertEqual((report["failures"], report["control_failures"], report["layout_failures"]),
+                         (108, 71, 301))
+        swap, = (r for r in report["cases"] if r["changed_route"])
+        self.assertEqual((swap["baseline"]["dispatch_path"], swap["current"]["dispatch_path"]),
+                         ("scalar", "avx2"))
+        mean, = (r for r in report["cases"] if "op=ADAPTIVE_THRESHOLD" in r["case"])
+        self.assertTrue(mean["layout_sensitive"])
+        self.assertFalse(mean["operator_candidate"])
+        self.assertEqual((len(mean["failed_pairs"]), mean["layout_by_pad"]), (6, "6 1 0 0"))
+
+    def unpack_placement(self):
+        src = BENCH / "opencv_compare/results/2026-12-26-p11-call-checks"
+        for name in ("internal", "layout", "page"):
+            with zipfile.ZipFile(src / f"epyc-{name}.zip") as archive:
+                archive.extractall(self.work)
+        return src, self.work / "raw", self.work / "page"
+
+    def test_placement_replay(self):
+        src, raw, page = self.unpack_placement()
+        self.assertIn("requires", self.replay("internal", 2, "--placement", page))
+        options = ("--layout", raw, "--placement", page)
+        report = self.replay("internal", 1, *options)
+        review = report.pop("placement_review")
+        self.assertIn("variant=SPARSE_8", review["case"])
+        self.assertTrue(review["placement_reproduced"])
+        self.assertEqual(review["contrasts"]["restored"]["failed_pairs"], [2, 3, 4, 6])
+        self.assertAlmostEqual(review["contrasts"]["reversed"]["median"], 0.911814, places=6)
+        self.assertEqual(review["matched"]["0x39bf0"]["control_scatter"], [3, 4])
+        self.assertEqual((report["candidate_exit"], report["failures"], report["control_failures"],
+                          report["layout_failures"]), (1, 48, 41, 183))
+        # All original fields and the default replay remain byte-for-byte reproducible.
+        original = self.work / "original.json"
+        attribution.analyze(self.work / "internal", "internal", raw, original)
+        self.assertEqual(json.loads(original.read_text()), report)
+        self.assertEqual(layout.digest(original), json.loads((src / "epyc.meta.json").read_text())["joint_sha256"])
+
+    def test_invalid_placements(self):
+        _, raw, page = self.unpack_placement()
+        timing = page / "timing.json"
+        original = timing.read_text()
+        first = page / "s1a-original.csv"
+        csv_text = first.read_text()
+        options = ("--layout", raw, "--placement", page)
+        for change in ("anchor", "shift", "caller_address", "normalized_sha256", "order",
+                       "time", "checksum", "binary", "digest", "reuse", "minimum", "symbol"):
+            with self.subTest(change=change):
+                m = json.loads(original)
+                build, runs = m["binaries"]["a"], m["runs"]
+                if change == "anchor":
+                    build["suite"]["16"]["binary"] = "a" * 64
+                elif change == "order":
+                    runs.pop()
+                elif change == "time":
+                    runs[1]["utc"] = runs[0]["utc"]
+                elif change == "symbol":
+                    m["symbol"] = m["caller"]
+                elif change in ("checksum", "reuse", "minimum"):
+                    if change == "reuse":
+                        csv_other = (page / runs[2]["file"]).read_text()
+                        first.write_text(csv_other + "\n")
+                    elif change == "minimum":
+                        first.write_text(csv_text.replace("0.100091850", "999"))
+                    else:
+                        first.write_text(csv_text.replace("6527299891147402883", "0"))
+                    runs[0]["sha256"] = layout.digest(first)
+                elif change in ("binary", "digest"):
+                    runs[0]["sha256" if change == "digest" else change] = "a" * 64
+                else:
+                    record = build["controlled"]["0x39c60"]
+                    record[change] = "a" * 64 if change == "normalized_sha256" else record[change] + 1
+                timing.write_text(json.dumps(m))
+                self.replay("internal", 2, *options)
+                first.write_text(csv_text)
+
+    def test_placement_needs_reversal_and_clean_controls(self):
+        pads = list("xyzw")
+        t = {(i, p, r): Fraction(110 if p == "y" else 100)
+             for i in range(1, 7) for p in ["original", *pads] for r in "abc"}
+
+        def reproduced(eligible=True):
+            return attribution.placement_contrasts(t, pads, eligible)["placement_reproduced"]
+
+        self.assertTrue(reproduced())
+        self.assertFalse(reproduced(False))
+        for role in "bc":
+            t[1, "z", role] = Fraction(108)
+            self.assertTrue(reproduced())
+            t[1, "z", role] += Fraction(1, 10**18)
+            self.assertFalse(reproduced())
+            t[1, "z", role] = Fraction(100)
+        for i in range(1, 7):
+            t[i, "x", "b"], t[i, "y", "b"] = Fraction(105), Fraction(115)
+        self.assertFalse(reproduced())
+
+    def test_reject_invalid_controls(self):
+        self.unpack("epyc-9334", "internal")
+        file = self.work / "internal/timing.json"
+        meta = json.loads(file.read_text())
+        first = meta["runs"][0]
+        for change in (dict(load=True), dict(finish=first["utc"]),
+                       dict(finish=meta["runs"][-1]["utc"]), dict(finish=None)):
+            runs = [dict(first, **change), *meta["runs"][1:]]
+            file.write_text(json.dumps(dict(meta, runs=runs)))
+            self.replay("internal", 2)
+        for change in (dict(cpu="-1"), dict(flags="--profile quick"), dict(order=meta["order"][1:]),
+                       dict(binary_sha256=dict(meta["binary_sha256"], c="a" * 64)),
+                       dict(runs=meta["runs"][::-1]), dict(runs=meta["runs"][:-1])):
+            file.write_text(json.dumps(dict(meta, **change)))
+            self.replay("internal", 2)
+        file.write_text(json.dumps(meta))
+        control = file.parent / "s1c.csv"
+        original = control.read_text()
+        control.write_text((file.parent / "s1a.csv").read_text())
+        self.assertIn("digest", self.replay("internal", 2))
+        entry, = (r for r in meta["runs"] if r["file"] == control.name)
+        entry["sha256"] = layout.digest(control)
+        file.write_text(json.dumps(meta))
+        self.assertIn("Reused run", self.replay("internal", 2))
+        for field in ("checksum", "dispatch_path"):
+            control.write_text(original)
+            with control.open() as stream:
+                rows = list(csv.DictReader(stream))
+            rows[0][field] = "123"
+            with control.open("w") as stream:
+                writer = csv.DictWriter(stream, fieldnames=rows[0].keys())
+                writer.writeheader()
+                writer.writerows(rows)
+            entry["sha256"] = layout.digest(control)
+            file.write_text(json.dumps(meta))
+            self.assertIn("changed", self.replay("internal", 2))
+
+    def test_sampling_notes_are_required(self):
+        self.unpack("epyc-9334", "full")
+        path = self.work / "full/s2c.csv"
+        with path.open() as f:
+            records = list(csv.reader(f))
+        self.assertEqual(records[0][-1], "note")
+        with path.open("w") as f:
+            csv.writer(f).writerows(row[:-1] for row in records)
+        file = path.parent / "timing.json"
+        meta = json.loads(file.read_text())
+        record, = (r for r in meta["runs"] if r["file"] == path.name)
+        record["sha256"] = layout.digest(path)
+        file.write_text(json.dumps(meta))
+        self.assertIn("columns", self.replay("full", 2))
 
 
 if __name__ == "__main__":

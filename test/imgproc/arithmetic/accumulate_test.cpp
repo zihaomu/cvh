@@ -1,4 +1,5 @@
 #include "test/imgproc/support/pyramid_color_test_utils.hpp"
+#include "test/support/dispatch_mode_guard.hpp"
 
 TEST(AccumulateTest, accumulate_family_covers_mask_and_repeated_updates)
 {
@@ -54,6 +55,78 @@ TEST(AccumulateTest, accumulate_family_covers_mask_and_repeated_updates)
 
     Mat wrong;
     EXPECT_THROW(accumulate(src1, wrong), Exception);
+}
+
+TEST(AccumulateTest, operations_match_on_strided_rows_with_masks_and_tails)
+{
+    const cvh::test::DispatchModeGuard guard;
+    for (int depth : {CV_8U, CV_32F})
+        for (int channels : {1, 3, 4})
+        {
+            const int type = CV_MAKETYPE(depth, channels);
+            Mat first({3, 10}, type), second({3, 11}, type);
+            Mat a = first(Range(0, 3), Range(1, 8));
+            Mat b = second(Range(0, 3), Range(2, 9));
+            Mat mask({3, 7}, CV_8UC1);
+            Mat parent({3, 12}, CV_MAKETYPE(CV_32F, channels));
+            Mat out = parent(Range(0, 3), Range(1, 8));
+            auto value = [depth](int i) {
+                return depth == CV_8U ? float(i) : 0.25f * i - 3.5f;
+            };
+            for (int y = 0; y < 3; ++y)
+                for (int x = 0; x < 7; ++x)
+                {
+                    mask.at<uchar>(y, x) = (x + y) % 2;
+                    for (int c = 0; c < channels; ++c)
+                    {
+                        const int i = x + 7 * y + c;
+                        if (depth == CV_8U)
+                        {
+                            a.at<uchar>(y, x, c) = static_cast<uchar>(i);
+                            b.at<uchar>(y, x, c) = static_cast<uchar>(31 - i);
+                        }
+                        else
+                        {
+                            a.at<float>(y, x, c) = value(i);
+                            b.at<float>(y, x, c) = value(31 - i);
+                        }
+                    }
+                }
+
+            for (auto mode : {cpu::DispatchMode::ScalarOnly, cpu::DispatchMode::OpenCVUIOnly,
+                              cpu::DispatchMode::Auto})
+                for (bool masked : {false, true})
+                {
+                    cpu::set_dispatch_mode(mode);
+                    const Mat m = masked ? mask : Mat();
+                    auto check = [&](auto run, auto expected) {
+                        parent.setTo(Scalar::all(2));
+                        cpu::reset_last_dispatch_tag();
+                        run();
+                        const bool ui = !masked && mode != cpu::DispatchMode::ScalarOnly &&
+                                        cvh::test::fixed_width_opencv_ui_available();
+                        EXPECT_EQ(cpu::last_dispatch_tag() == cpu::DispatchTag::OpenCVUI, ui);
+                        for (int y = 0; y < 3; ++y)
+                            for (int x = 0; x < 12; ++x)
+                                for (int c = 0; c < channels; ++c)
+                                {
+                                    const int i = x - 1 + 7 * y + c;
+                                    const bool update = x >= 1 && x <= 7 &&
+                                        (!masked || mask.at<uchar>(y, x - 1));
+                                    EXPECT_EQ(parent.at<float>(y, x, c),
+                                              update ? expected(value(i), value(31 - i)) : 2.f);
+                                }
+                    };
+                    check([&] { accumulate(a, out, m); },
+                          [](float v, float) { return 2.f + v; });
+                    check([&] { accumulateSquare(a, out, m); },
+                          [](float v, float) { return 2.f + v * v; });
+                    check([&] { accumulateProduct(a, b, out, m); },
+                          [](float v, float w) { return 2.f + v * w; });
+                    check([&] { accumulateWeighted(a, out, 0.25, m); },
+                          [](float v, float) { return 1.5f + 0.25f * v; });
+                }
+        }
 }
 
 TEST(AccumulateTest, accumulate_weighted_handles_alpha_extremes)

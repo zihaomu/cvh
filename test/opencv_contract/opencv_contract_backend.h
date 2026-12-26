@@ -440,6 +440,9 @@ bool validate_imgproc_resize_linear_u8_exact(int src_rows,
                                              const void* actual_data,
                                              std::size_t actual_bytes);
 
+bool validate_bgr2rgb_f32(int rows, int cols, std::uint32_t seed,
+                          const void* actual_data, std::size_t actual_bytes);
+
 bool validate_imgproc_hot_cvtcolor_u8(ImgprocHotColorOpId op,
                                       int rows,
                                       int cols,

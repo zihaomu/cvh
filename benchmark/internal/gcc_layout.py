@@ -24,6 +24,8 @@ POLICY = json.loads((BENCH / "gate_policy.json").read_text())["benchmark_framewo
 STABLE = POLICY["internal_regression"]["stable"]
 LIMIT = Fraction(STABLE["max_slowdown"])
 FULL_INVENTORY = "45ab68fb4e7374c84506a265a254420d09660b15a2f5c141e19cde42b70b9b1c"
+FULL_FIELDS = ("impl profile suite op variant algorithm_path dispatch_path isa_observed kernel_route "
+               "depth channels layout shape cvh_ms opencv_ms speedup status note").split()
 DRIVERS = {
     "internal": ("imgproc_header", "--profile stable --warmup 2 --iters 20 --repeats 5"),
     "full": ("opencv_compare", "--profile full --impl cvh_auto --threads 1 --warmup 2 --iters 10 --repeats 5"),
@@ -169,10 +171,11 @@ def measure(args):
 
 
 def load_times(path, driver, reference):
-    if driver == "internal":
-        rows = report.internal_rows(str(path), "imgproc")
+    if driver in ("internal", "core_mat"):
+        suite = "imgproc" if driver == "internal" else "core_mat"
+        rows = report.internal_rows(str(path), suite)
         errors = []
-        report.validate_stable(rows, "imgproc", STABLE, str(path), errors)
+        report.validate_stable(rows, suite, STABLE, str(path), errors)
         if errors:
             raise ValueError(errors[0])
         for key, row in rows.items():
@@ -184,8 +187,8 @@ def load_times(path, driver, reference):
         keys = "suite op variant depth channels layout shape status".split()
         with path.open(newline="") as f:
             reader = csv.DictReader(f, strict=True)
-            if len(set(reader.fieldnames)) != len(reader.fieldnames):
-                raise ValueError("Duplicate full CSV column")
+            if reader.fieldnames != FULL_FIELDS:
+                raise ValueError(f"Unexpected full CSV columns: {path}")
             data = list(reader)
         inventory = sorted(tuple(r[k] for k in keys) for r in data)
         if hashlib.sha256(json.dumps(inventory, separators=(",", ":")).encode()).hexdigest() != FULL_INVENTORY:
@@ -230,7 +233,8 @@ def classify(base, trial):
                 crosses_limit=low <= 1 + LIMIT < high, evidence=verdict)
 
 
-def analyze(raw, driver, out):
+def read_layouts(raw, driver, anchors=None, fingerprints=None):
+    """Validate the whole experiment. Without serial anchors require one common route."""
     builds = json.loads((raw / "links.json").read_text())
     roles = list(builds)
     if (len(roles) not in (2, 3) or roles[0] != "baseline"
@@ -255,7 +259,15 @@ def analyze(raw, driver, out):
             or len({s["cpu"] for s in sessions}) != 1 or not sessions[0]["cpu"].isdecimal()
             or any(a["start_utc"] >= b["start_utc"] for a, b in zip(sessions, sessions[1:]))):
         raise ValueError("Missing, reordered or inconsistent sessions")
-    reference, data, fingerprints = {}, {}, set()
+    if anchors is not None:
+        if roles != ["baseline", "candidate"] or set(anchors) != set(roles):
+            raise ValueError("Expected the two serial revisions")
+        for role, (binary, cpu, _) in anchors.items():
+            if binary != builds[role]["original"] or cpu != sessions[0]["cpu"]:
+                raise ValueError(f"Layout does not match serial {role} binary or CPU")
+    reference, data = {}, {}
+    if fingerprints is None:
+        fingerprints = set()
     manifest = dict(driver=driver, cpu=int(sessions[0]["cpu"]), pads=pads, limit=STABLE["max_slowdown"],
                     flags=DRIVERS[driver][1], files={}, results={})
     for (i, pad, role), record in zip(expected, sessions):
@@ -264,7 +276,7 @@ def analyze(raw, driver, out):
                 or digest(path) != record["csv_sha256"]):
             raise ValueError(f"Binary or timing digest mismatch: {path}")
         manifest["files"][str(path.relative_to(raw))] = record["csv_sha256"]
-        rows, values = load_times(path, driver, reference)
+        rows, values = load_times(path, driver, anchors[role][2] if anchors else reference)
         if not reference:
             reference = rows
         sig = tuple(sorted(values.items()))
@@ -272,6 +284,15 @@ def analyze(raw, driver, out):
             raise ValueError(f"Reused run: {path}")
         fingerprints.add(sig)
         data[role, pad, i] = values
+
+    manifest["files"]["links.json"] = digest(raw / "links.json")
+    manifest["files"]["sessions.csv"] = digest(raw / "sessions.csv")
+    return roles, reference, data, manifest
+
+
+def analyze(raw, driver, out):
+    roles, reference, data, manifest = read_layouts(raw, driver)
+    pads = manifest["pads"]
 
     def matrix(role, key):
         return [[data[role, pad, i][key] for i in range(1, 7)] for pad in pads]
@@ -304,8 +325,6 @@ def analyze(raw, driver, out):
         writer = csv.DictWriter(f, fieldnames=summary[0].keys(), lineterminator="\n")
         writer.writeheader()
         writer.writerows(summary)
-    manifest["files"]["links.json"] = digest(raw / "links.json")
-    manifest["files"]["sessions.csv"] = digest(raw / "sessions.csv")
     manifest["summary_sha256"] = digest(out / "layout.csv")
     (out / "layout.meta.json").write_text(json.dumps(manifest, indent=2) + "\n")
     print(json.dumps(manifest["results"]))

@@ -1,0 +1,468 @@
+{
+  "revision": "2e3ab5db3438a3e6261196bcf23b5bb83af739e2",
+  "reference": "d48bf69f65444a13f8a34b8982b083c1b78fa0e8",
+  "baseline_build": "1545feff58b0d90df3aad30d8f5740bf68894453",
+  "limit": "0.08",
+  "files": {
+    "accumulate.csv": "8ab2d04ccdc93c2c0dbda4fe64a65e4b9c6bd42fa7fc65f951b4405c7f14c3d5",
+    "m5-calls.csv": "f08903c29d926ef0ba0cd643c385a528136b92007078314f1951759b0f274c29",
+    "m5-calls.zip": "8d6964b6e9d4be5f29ff27e800193ebb6479fe80d4774dc24f372aceb1dd075a",
+    "canny.csv": "b86636fcd38595021fe772c6995087fc59edd3a06136d83707e01d0c671aeccf",
+    "apple-m5-canny.zip": "2827be198ad86d8536eaf7ff63672d0a319ec38fd0edd6d850a0297610b3ecd3",
+    "epyc-9334-canny.zip": "19c961bdfa32851dcaf8271d9021dc8988456af890c18fc728c8e7d66df91b33",
+    "epyc-9334-layout.zip": "b0f717f72e70779592cf531a842606d0eed57ccb4b5c04dd735a39ca6d3d5f2e"
+  },
+  "experiments": [
+    {
+      "variant": "dispatch",
+      "host": "apple-m5",
+      "compiler": "Apple clang version 21.0.0 (clang-2100.5.3.3)",
+      "units": {
+        "a": {
+          "full": {
+            "sha256": "27a971325dcdd89dea88a7965421889d021ff55253499f7dba7ac9c152634a05",
+            "flags": "-O3 -DNDEBUG -std=c++17 -arch arm64",
+            "bytes": 10613136,
+            "text_bytes": 7701268,
+            "run_symbols": {
+              "__ZN3cvh17accumulate_detail3runERKNS_3MatEPS2_RS1_S3_NS0_9OperationEd": [
+                4296814800,
+                10012
+              ]
+            },
+            "focus_sha256": "064da8057115f18a78747e26495550269c97e64f1060ee5be1a6d67158839d3f"
+          },
+          "internal": {
+            "sha256": "9b9de16c61bcf3aba1b07e94131ecfb49d846255cac556973b433de6b6a6c8b8",
+            "flags": "-O3 -DNDEBUG -std=c++17 -arch arm64",
+            "bytes": 1712320,
+            "text_bytes": 1204348,
+            "run_symbols": {
+              "__ZN3cvh17accumulate_detail3runERKNS_3MatEPS2_RS1_S3_NS0_9OperationEd": [
+                4295876360,
+                10012
+              ]
+            }
+          }
+        },
+        "b": {
+          "full": {
+            "sha256": "7844caa61c938c800633023610e9ab886d2de9360b2cead5bd9c87bfb71d9073",
+            "flags": "-O3 -DNDEBUG -std=c++17 -arch arm64",
+            "bytes": 10646464,
+            "text_bytes": 7724284,
+            "run_symbols": {
+              "__ZN3cvh17accumulate_detail3runILNS0_9OperationE0EEEvRKNS_3MatEPS4_RS3_S5_d": [
+                4296817148,
+                4556
+              ],
+              "__ZN3cvh17accumulate_detail3runILNS0_9OperationE1EEEvRKNS_3MatEPS4_RS3_S5_d": [
+                4296821704,
+                5560
+              ],
+              "__ZN3cvh17accumulate_detail3runILNS0_9OperationE3EEEvRKNS_3MatEPS4_RS3_S5_d": [
+                4296827264,
+                5620
+              ],
+              "__ZN3cvh17accumulate_detail3runILNS0_9OperationE2EEEvRKNS_3MatEPS4_RS3_S5_d": [
+                4296833616,
+                14776
+              ]
+            },
+            "focus_sha256": "d273131e08bb134a58816a7316009ac6cfc8050bb1432f1c6e8e7fd4cf9972d1"
+          },
+          "internal": {
+            "sha256": "f96d68d1a5ffa17b1d1d780f3cc3a35036eea7c7bcc1042d9532d74c91d0b82d",
+            "flags": "-O3 -DNDEBUG -std=c++17 -arch arm64",
+            "bytes": 1712336,
+            "text_bytes": 1201740,
+            "run_symbols": {
+              "__ZN3cvh17accumulate_detail3runILNS0_9OperationE3EEEvRKNS_3MatEPS4_RS3_S5_d": [
+                4295877452,
+                5620
+              ]
+            }
+          }
+        }
+      },
+      "tests": {
+        "cases": 3,
+        "scalar": 3,
+        "cvh_test_imgproc": 238,
+        "cvh_test_opencv_contract_smoke": 48
+      },
+      "case_source": "8b2ae1519865a42f95e00adf12f1bf6111fc9b36e79938e65c4996c58625a0f4",
+      "inputs": {
+        "a": "ba38f65ae157fd6c7c0a34b4b121803bae043bf64eaf16005ce210899bb3d223",
+        "b": "b3c940c60340bb213386229936824295527eb8c52051a9e5717919707f15191a"
+      },
+      "headers": {
+        "a": "e146b3b362741396f7aef5d5d8583f2afcd634d8528a63fd64d6f642f03129b6",
+        "b": "f6776786d60c43fb57e4ed1775491fccd795369aedd17c6efc1e6df0f0c5992a"
+      },
+      "patch_sha256": "0e9dd11337c9b63db05420daf232b8869ac655213adcc6764248e010a4d38be9",
+      "focus_patch": "1cc529b7361b6cb78ece6ae851cff44d174cbb498b85140d05cf6f70e8318304",
+      "source_count": 203,
+      "cpu": "auto",
+      "results": {
+        "full": {
+          "compared": 2214,
+          "failures": 429,
+          "control_failures": 293,
+          "unstable_control_pairs": [],
+          "exit_code": 1,
+          "replay_sha256": "0eabc630333ef90d2db68d89886cafed39abcc1187fe38044e9df3374252e38f",
+          "six_misses": 0,
+          "changed_route": 0
+        },
+        "internal": {
+          "compared": 1224,
+          "failures": 174,
+          "control_failures": 191,
+          "unstable_control_pairs": [],
+          "exit_code": 1,
+          "replay_sha256": "51c78f06e6f1a86a09deed3eb895f82361c3269b730a820fb78e861149107088",
+          "six_misses": 0,
+          "changed_route": 0
+        },
+        "focused": {
+          "hashes": {
+            "ACCUMULATE": "16780814970648930233",
+            "ACCUMULATE_SQUARE": "14775596797878144003",
+            "ACCUMULATE_PRODUCT": "8430318145305906045",
+            "ACCUMULATE_WEIGHTED": "16323106107550772037"
+          }
+        }
+      },
+      "start": "2026-12-26T13:13:29.421847+00:00",
+      "finish": "2026-12-26T13:27:56.142898+00:00",
+      "file": "apple-m5-dispatch.zip",
+      "sha256": "1e274041ca4fbe579e57362f9d49505c3479d35093920532c0ae228854cd52d5"
+    },
+    {
+      "variant": "dispatch",
+      "host": "epyc-9334",
+      "compiler": "c++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+      "units": {
+        "a": {
+          "full": {
+            "sha256": "5de7d75b941ed496b958fe622a98f1acd1146adc71431d149017ac1dabc23880",
+            "flags": "-O3 -DNDEBUG -std=c++17",
+            "bytes": 16850920,
+            "text_bytes": 11447678,
+            "run_symbols": {},
+            "focus_sha256": "65b3f16c7481cc31425afd00ca4d9c50ae7bed6cee1a00c44654dc0da0b99058"
+          },
+          "internal": {
+            "sha256": "88344158e90edf903c89303aab62a7bcfc04680a99f5c4f722209df64b6ed772",
+            "flags": "-O3 -DNDEBUG -std=c++17",
+            "bytes": 1977672,
+            "text_bytes": 1348947,
+            "run_symbols": {}
+          }
+        },
+        "b": {
+          "full": {
+            "sha256": "7e5343590ee766140645be06f73b7312d1d4d597f1d4edeecade7b5258156fe9",
+            "flags": "-O3 -DNDEBUG -std=c++17",
+            "bytes": 16865312,
+            "text_bytes": 11455246,
+            "run_symbols": {},
+            "focus_sha256": "339fb0fe9a0b14837f6cbcda43459478bdcd09e240fda60901181dacbfb23534"
+          },
+          "internal": {
+            "sha256": "a9d91c74dd0b9e0098bc23b2ac09765a7e4f0f8858b83a5dc36c9df74d52950b",
+            "flags": "-O3 -DNDEBUG -std=c++17",
+            "bytes": 1977672,
+            "text_bytes": 1350259,
+            "run_symbols": {}
+          }
+        }
+      },
+      "tests": {
+        "cases": 3,
+        "scalar": 3,
+        "cvh_test_imgproc": 238,
+        "cvh_test_opencv_contract_smoke": 48
+      },
+      "case_source": "8b2ae1519865a42f95e00adf12f1bf6111fc9b36e79938e65c4996c58625a0f4",
+      "inputs": {
+        "a": "ba38f65ae157fd6c7c0a34b4b121803bae043bf64eaf16005ce210899bb3d223",
+        "b": "b3c940c60340bb213386229936824295527eb8c52051a9e5717919707f15191a"
+      },
+      "headers": {
+        "a": "e146b3b362741396f7aef5d5d8583f2afcd634d8528a63fd64d6f642f03129b6",
+        "b": "f6776786d60c43fb57e4ed1775491fccd795369aedd17c6efc1e6df0f0c5992a"
+      },
+      "patch_sha256": "0e9dd11337c9b63db05420daf232b8869ac655213adcc6764248e010a4d38be9",
+      "focus_patch": "1cc529b7361b6cb78ece6ae851cff44d174cbb498b85140d05cf6f70e8318304",
+      "source_count": 203,
+      "cpu": "24",
+      "results": {
+        "full": {
+          "compared": 2214,
+          "failures": 99,
+          "control_failures": 45,
+          "unstable_control_pairs": [],
+          "exit_code": 1,
+          "replay_sha256": "d154f537ba8f3c00986ef2c6de4b38707fb15b8c08322a1af79e1876a5a65000",
+          "six_misses": 10,
+          "changed_route": 0
+        },
+        "internal": {
+          "compared": 1224,
+          "failures": 59,
+          "control_failures": 19,
+          "unstable_control_pairs": [],
+          "exit_code": 1,
+          "replay_sha256": "d327390bb6afe6680ba723b3881327091cca075004bfc5159278d70008dc72a9",
+          "six_misses": 5,
+          "changed_route": 0
+        },
+        "focused": {
+          "hashes": {
+            "ACCUMULATE": "16780814970648930233",
+            "ACCUMULATE_SQUARE": "14775596797878144003",
+            "ACCUMULATE_PRODUCT": "8430318145305906045",
+            "ACCUMULATE_WEIGHTED": "16323106107550772037"
+          }
+        }
+      },
+      "start": "2026-12-26T13:17:25.382424+00:00",
+      "finish": "2026-12-26T13:36:28.953053+00:00",
+      "file": "epyc-9334-dispatch.zip",
+      "sha256": "6acfb60e9850a4673e88d264c57cb4fdb21745b073ffcaa43c690f86304f1235"
+    },
+    {
+      "variant": "depth",
+      "host": "apple-m5",
+      "compiler": "Apple clang version 21.0.0 (clang-2100.5.3.3)",
+      "units": {
+        "a": {
+          "full": {
+            "sha256": "27a971325dcdd89dea88a7965421889d021ff55253499f7dba7ac9c152634a05",
+            "flags": "-O3 -DNDEBUG -std=c++17 -arch arm64",
+            "bytes": 10613136,
+            "text_bytes": 7701268,
+            "run_symbols": {
+              "__ZN3cvh17accumulate_detail3runERKNS_3MatEPS2_RS1_S3_NS0_9OperationEd": [
+                4296814800,
+                10012
+              ]
+            },
+            "focus_sha256": "064da8057115f18a78747e26495550269c97e64f1060ee5be1a6d67158839d3f"
+          },
+          "internal": {
+            "sha256": "9b9de16c61bcf3aba1b07e94131ecfb49d846255cac556973b433de6b6a6c8b8",
+            "flags": "-O3 -DNDEBUG -std=c++17 -arch arm64",
+            "bytes": 1712320,
+            "text_bytes": 1204348,
+            "run_symbols": {
+              "__ZN3cvh17accumulate_detail3runERKNS_3MatEPS2_RS1_S3_NS0_9OperationEd": [
+                4295876360,
+                10012
+              ]
+            }
+          }
+        },
+        "b": {
+          "full": {
+            "sha256": "0c3c10b70ee516cb27ce62b6912242eb10215b348d7a5346be9969f077388ed1",
+            "flags": "-O3 -DNDEBUG -std=c++17 -arch arm64",
+            "bytes": 10629952,
+            "text_bytes": 7721952,
+            "run_symbols": {
+              "__ZN3cvh17accumulate_detail3runILNS0_9OperationE0EEEvRKNS_3MatEPS4_RS3_S5_d": [
+                4296816180,
+                4560
+              ],
+              "__ZN3cvh17accumulate_detail3runILNS0_9OperationE1EEEvRKNS_3MatEPS4_RS3_S5_d": [
+                4296820740,
+                5580
+              ],
+              "__ZN3cvh17accumulate_detail3runILNS0_9OperationE3EEEvRKNS_3MatEPS4_RS3_S5_d": [
+                4296826320,
+                5648
+              ],
+              "__ZN3cvh17accumulate_detail3runILNS0_9OperationE2EEEvRKNS_3MatEPS4_RS3_S5_d": [
+                4296832688,
+                13332
+              ]
+            },
+            "focus_sha256": "1d516aed24a0084754691ea7e987648c1daf90aae4080b81e1056b53b62ce26d"
+          },
+          "internal": {
+            "sha256": "50c11e56474c5b0aa10416f661add40ccb4ead58c8b31df4baf7f2fa849ac43d",
+            "flags": "-O3 -DNDEBUG -std=c++17 -arch arm64",
+            "bytes": 1712336,
+            "text_bytes": 1200700,
+            "run_symbols": {
+              "__ZN3cvh17accumulate_detail3runILNS0_9OperationE3EEEvRKNS_3MatEPS4_RS3_S5_d": [
+                4295876816,
+                5648
+              ]
+            }
+          }
+        }
+      },
+      "tests": {
+        "cases": 3,
+        "scalar": 3,
+        "cvh_test_imgproc": 238,
+        "cvh_test_opencv_contract_smoke": 48
+      },
+      "case_source": "8b2ae1519865a42f95e00adf12f1bf6111fc9b36e79938e65c4996c58625a0f4",
+      "inputs": {
+        "a": "ba38f65ae157fd6c7c0a34b4b121803bae043bf64eaf16005ce210899bb3d223",
+        "b": "e34893e624d24884769947cf7cec41226e913a97f476c67c26feb9265dd9b1e7"
+      },
+      "headers": {
+        "a": "e146b3b362741396f7aef5d5d8583f2afcd634d8528a63fd64d6f642f03129b6",
+        "b": "c0d9c86acf6e5f59d35e0b0d37506cf4824f251eae32bb63c780c7281ab250a3"
+      },
+      "patch_sha256": "574fe68fb6e5aed1efb1b9cd0a4622ccba4729b2f899f463f1735914bc35f4c9",
+      "focus_patch": "1cc529b7361b6cb78ece6ae851cff44d174cbb498b85140d05cf6f70e8318304",
+      "source_count": 203,
+      "cpu": "auto",
+      "results": {
+        "full": {
+          "compared": 2214,
+          "failures": 66,
+          "control_failures": 185,
+          "unstable_control_pairs": [],
+          "exit_code": 1,
+          "replay_sha256": "4f438e8dfb00d9cda790f6070a7e234e39687873fef1340f88f31bd847c76603",
+          "six_misses": 0,
+          "changed_route": 0
+        },
+        "internal": {
+          "compared": 1224,
+          "failures": 90,
+          "control_failures": 130,
+          "unstable_control_pairs": [],
+          "exit_code": 1,
+          "replay_sha256": "040798482f184f7bd4e1bfc854b6ed40aef913836be838f96ac220900883d4f9",
+          "six_misses": 1,
+          "changed_route": 0
+        },
+        "focused": {
+          "hashes": {
+            "ACCUMULATE": "16780814970648930233",
+            "ACCUMULATE_SQUARE": "14775596797878144003",
+            "ACCUMULATE_PRODUCT": "8430318145305906045",
+            "ACCUMULATE_WEIGHTED": "16323106107550772037"
+          }
+        }
+      },
+      "start": "2026-12-26T13:31:31.070167+00:00",
+      "finish": "2026-12-26T13:45:13.972997+00:00",
+      "file": "apple-m5-depth.zip",
+      "sha256": "d55105dcb2294d82c50ea63235251ab83838d9853bed93c251d5df917810cb2c"
+    },
+    {
+      "variant": "depth",
+      "host": "epyc-9334",
+      "compiler": "c++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+      "units": {
+        "a": {
+          "full": {
+            "sha256": "5de7d75b941ed496b958fe622a98f1acd1146adc71431d149017ac1dabc23880",
+            "flags": "-O3 -DNDEBUG -std=c++17",
+            "bytes": 16850920,
+            "text_bytes": 11447678,
+            "run_symbols": {},
+            "focus_sha256": "65b3f16c7481cc31425afd00ca4d9c50ae7bed6cee1a00c44654dc0da0b99058"
+          },
+          "internal": {
+            "sha256": "88344158e90edf903c89303aab62a7bcfc04680a99f5c4f722209df64b6ed772",
+            "flags": "-O3 -DNDEBUG -std=c++17",
+            "bytes": 1977672,
+            "text_bytes": 1348947,
+            "run_symbols": {}
+          }
+        },
+        "b": {
+          "full": {
+            "sha256": "73d066242d4c882f04e733e5e25127c52a15bf374ab7487028faade7b7ea96d2",
+            "flags": "-O3 -DNDEBUG -std=c++17",
+            "bytes": 16865216,
+            "text_bytes": 11454654,
+            "run_symbols": {},
+            "focus_sha256": "956ef432e26d4babe2108af6eca71c0c1d4a7c1ba1656724940bb86d3e728130"
+          },
+          "internal": {
+            "sha256": "4f7586e79bf5d1b5ecb1e5769dd0f97cd0efe26ceb98de8d69b0ded691532880",
+            "flags": "-O3 -DNDEBUG -std=c++17",
+            "bytes": 1977672,
+            "text_bytes": 1350179,
+            "run_symbols": {}
+          }
+        }
+      },
+      "tests": {
+        "cases": 3,
+        "scalar": 3,
+        "cvh_test_imgproc": 238,
+        "cvh_test_opencv_contract_smoke": 48
+      },
+      "case_source": "8b2ae1519865a42f95e00adf12f1bf6111fc9b36e79938e65c4996c58625a0f4",
+      "inputs": {
+        "a": "ba38f65ae157fd6c7c0a34b4b121803bae043bf64eaf16005ce210899bb3d223",
+        "b": "e34893e624d24884769947cf7cec41226e913a97f476c67c26feb9265dd9b1e7"
+      },
+      "headers": {
+        "a": "e146b3b362741396f7aef5d5d8583f2afcd634d8528a63fd64d6f642f03129b6",
+        "b": "c0d9c86acf6e5f59d35e0b0d37506cf4824f251eae32bb63c780c7281ab250a3"
+      },
+      "patch_sha256": "574fe68fb6e5aed1efb1b9cd0a4622ccba4729b2f899f463f1735914bc35f4c9",
+      "focus_patch": "1cc529b7361b6cb78ece6ae851cff44d174cbb498b85140d05cf6f70e8318304",
+      "source_count": 203,
+      "cpu": "24",
+      "results": {
+        "full": {
+          "compared": 2214,
+          "failures": 90,
+          "control_failures": 74,
+          "unstable_control_pairs": [],
+          "exit_code": 1,
+          "replay_sha256": "995fd09236bcb7bd0449e825b44e8f1af6e7d7c1bf91c8eba118a0166df4ab80",
+          "six_misses": 4,
+          "changed_route": 0
+        },
+        "internal": {
+          "compared": 1224,
+          "failures": 48,
+          "control_failures": 32,
+          "unstable_control_pairs": [],
+          "exit_code": 1,
+          "replay_sha256": "95bfe3bcd7ce55f0e4f7fc894c9e92825a907c53300d05dc22bf0fbcdfed4874",
+          "six_misses": 2,
+          "changed_route": 0
+        },
+        "focused": {
+          "hashes": {
+            "ACCUMULATE": "16780814970648930233",
+            "ACCUMULATE_SQUARE": "14775596797878144003",
+            "ACCUMULATE_PRODUCT": "8430318145305906045",
+            "ACCUMULATE_WEIGHTED": "16323106107550772037"
+          }
+        },
+        "recheck": {
+          "compared": 2214,
+          "failures": 91,
+          "control_failures": 39,
+          "unstable_control_pairs": [],
+          "exit_code": 1,
+          "replay_sha256": "ae4d62d52e6080db65f9027dc2c9b8d47b47d4d1c2e79afd7668386badb7a399",
+          "six_misses": 5,
+          "changed_route": 0
+        }
+      },
+      "start": "2026-12-26T13:44:02.005900+00:00",
+      "finish": "2026-12-26T14:11:07.154219+00:00",
+      "file": "epyc-9334-depth.zip",
+      "sha256": "cd80a9f58f8cb258e5998bc79067d24fa4d4c2ffb4800668ae518f31477cc1ed"
+    }
+  ],
+  "joint_sha256": "0aafa812c505e4f46511d9651c967e240a771ba14ac8ebe2d11e9f64f3eddfe4"
+}

@@ -42,10 +42,11 @@ CVH_ENABLE_OPTIMIZATION=ON
 7. explicit Core and Imgproc GoogleTest XML generation;
 8. architecture-aware test-count and zero-skip validation.
 
-Both architectures must execute exactly 234 Core tests and 236 Imgproc
+Both architectures must execute exactly 234 Core tests and 238 Imgproc
 tests with zero failures and zero skips. The [test inventory](../test/ci/header_gate_expectations.json)
-includes the in-place F32 color swap on a non-contiguous ROI. When adding a
-test, verify both architecture entries against the GoogleTest XML reports.
+includes the in-place F32 color swap, forced dispatch and tail cases, and
+all four Accumulate operations on strided ROIs with and without a mask. Verify both architecture entries against the
+GoogleTest XML reports when adding a test.
 
 The build covers `cvh::headers`, `cvh::highgui`, scalar fallback, OpenCV UI,
 and compiled specialized ISA paths applicable to the runner. It does not build

@@ -1,0 +1,76 @@
+{
+  "host": "epyc-9334",
+  "source": "bd14b60769a8c28588a9a63f3af4dce1aa2a966a",
+  "drivers": {
+    "internal": {
+      "driver": "internal",
+      "keys": [
+        "GAUSSIANBLUR",
+        "WARP_PERSPECTIVE",
+        "FILTER2D",
+        "THRESHOLD",
+        "CVTCOLOR_TWO_PLANE",
+        "CONNECTED_COMPONENTS"
+      ],
+      "order": [
+        "abc",
+        "cba",
+        "cab",
+        "bac",
+        "acb",
+        "bca"
+      ],
+      "binary_sha256": {
+        "a": "8ac90d4ad2758b4166f516d0f426dca3bb44cbdae2e90342010b1984a0195310",
+        "b": "6b142e484a1b88c8159568a9ccb8aae445f2c74d3c9130e8797e0b4f3f4d92a9",
+        "c": "8ac90d4ad2758b4166f516d0f426dca3bb44cbdae2e90342010b1984a0195310"
+      },
+      "patch_sha256": "1cc529b7361b6cb78ece6ae851cff44d174cbb498b85140d05cf6f70e8318304",
+      "flags": "--profile stable --warmup 2 --iters 20 --repeats 5",
+      "cpu": "24",
+      "processes": 108
+    },
+    "full": {
+      "driver": "full",
+      "keys": [
+        "SUBTRACT_C1",
+        "SUBTRACT_C3",
+        "GEMM",
+        "REMAP",
+        "GET_STRUCTURING_ELEMENT",
+        "ADAPTIVE_THRESHOLD",
+        "ACCUMULATE",
+        "ACCUMULATE_PRODUCT",
+        "DEMOSAICING",
+        "IS_CONTOUR_CONVEX",
+        "GET_STRUCTURING_ELEMENT.long",
+        "IS_CONTOUR_CONVEX.long"
+      ],
+      "order": [
+        "abc",
+        "cba",
+        "cab",
+        "bac",
+        "acb",
+        "bca"
+      ],
+      "binary_sha256": {
+        "a": "b58e5b0a7df81c8799d788786b04eddc0e913d3b86d5ce15d97defed6884e4f6",
+        "b": "65b3f16c7481cc31425afd00ca4d9c50ae7bed6cee1a00c44654dc0da0b99058",
+        "c": "b58e5b0a7df81c8799d788786b04eddc0e913d3b86d5ce15d97defed6884e4f6"
+      },
+      "patch_sha256": "1cc529b7361b6cb78ece6ae851cff44d174cbb498b85140d05cf6f70e8318304",
+      "flags": "--profile full --impl cvh_auto --threads 1 --warmup 2 --iters 10 --repeats 5",
+      "cpu": "40",
+      "processes": 216
+    }
+  },
+  "patch_sha256": "1cc529b7361b6cb78ece6ae851cff44d174cbb498b85140d05cf6f70e8318304",
+  "files": {
+    "focus.csv": "08fdb0f28b43c882386d8ba12928d2fd6984f134f56484bd519d7aae54ee82a4",
+    "focus.zip": "3b27f3c198d4c990873bdf2b2cb8162c0eaf4ec977dc54f5ae05dfce02a91077"
+  },
+  "limit": "0.08",
+  "primary_cases": 16,
+  "extended_cases": 2
+}

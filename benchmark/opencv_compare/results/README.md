@@ -31,6 +31,23 @@ The [GCC layout study](2026-12-25-p11-layout/README.md) checks which EPYC
 regressions persist when identical objects move to different addresses.
 The [independent controls](2026-12-25-p11-layout/README.md#odd-size-copy-and-decision)
 leave both product changes on hold.
+The [December 26 F32 vector candidate](2026-12-26-p11-f32-swap/README.md) improved
+swap latency on both platforms. Its internal timing gates remain open.
+The [single-case checks](2026-12-26-p11-f32-swap-isolation/README.md)
+trace the EPYC adaptive threshold gap to box mean placement and document
+remaining M5 full-driver misses.
+The [timing attribution study](2026-12-26-p11-attribution/README.md)
+compares original binaries with scheduling and layout controls and tests
+how prior work, cache pressure and buffer reuse affect Bayer and Accumulate.
+See the [paired M5 medians](2026-12-26-p11-attribution/m5-original-summary.md) for the corrected Accumulate ratio.
+The [M5 per-call study](2026-12-26-p11-call-checks/m5.md) compares elapsed
+and thread CPU times, cycle counts and switch records for Bayer and Accumulate.
+The [M5 Accumulate study](2026-12-26-p11-accumulate/README.md) measures
+how the input type check and operation dispatch affect cycle counts.
+The [C++ Accumulate trials](2026-12-26-p11-accumulate-dispatch/README.md)
+compare the two changes on both hosts and preserve the rejected patches.
+The [EPYC sparse connected components check](2026-12-26-p11-call-checks/epyc.md)
+compares the original Release binaries and controlled kernel positions.
 
 #### How to read the results
 
