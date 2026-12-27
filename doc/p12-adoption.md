@@ -7,7 +7,15 @@ already available to the application developer.
 
 | Step | State | Exit criteria |
 | --- | --- | --- |
-| P12.1 · Deployment | In progress | Compare identical applications built with cvh, static OpenCV and shared OpenCV. Verify outputs, inspect actual runtime dependencies and count bundled libraries once. |
+| P12.1 · Deployment | [Harness verified on M5](../benchmark/deployment/README.md) · cross-host report pending | Compare identical applications built with cvh, static OpenCV and shared OpenCV. Verify outputs, inspect actual runtime dependencies and count bundled libraries once. |
 | P12.2 · Build and memory | In progress | Measure clean and incremental consumer builds, compiler peak memory and runtime peak memory. Keep repeated raw samples and build metadata. |
 | P12.3 · Getting started | In progress | Run the documented example from a checkout without OpenCV. Lead with integration, deployment trade-offs and a runnable example. |
 | P12.4 · Object detection | In progress | Run a pinned YOLO model with optional ONNX Runtime, validate preprocessing, decode and suppress boxes, and save an annotated image. Keep the default build independent of both runtimes. |
+
+## P12.1 · Runtime payload
+
+The first macOS arm64 Release check packaged six working programs. Both
+OpenCV builds matched the complete cvh crop. On the linear resize path,
+19,393 of 150,528 float inputs differed from cvh by one U8 level before
+scaling. Keep the byte comparison and the numerical contract separate.
+The deployment report below will use the same binaries as the cost study.

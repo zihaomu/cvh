@@ -15,6 +15,7 @@
 
 | Question | Evidence |
 | --- | --- |
+| How large is a consumer? | [Deployment benchmark](../benchmark/deployment/README.md) |
 | How does cvh compare with OpenCV? | [Full-suite summary](../README.md#performance-vs-opencv) · [Reports and raw data](../benchmark/opencv_compare/results/README.md#current-snapshot) · [Reproduction steps](../benchmark/opencv_compare/README.md#reproduce-a-full-snapshot) |
 | What changed in the five P10 batches? | [Paired cvh timings on Apple M5 and AMD EPYC](p10-performance.md) |
 | Which performance gates remain open? | [Regression review](p11-release.md#p113-follow-up) · [Controls and M5 repeatability](../benchmark/opencv_compare/results/2026-12-25-p11-gates/README.md) · [Candidate decisions](../benchmark/opencv_compare/results/2026-12-25-p11-gates/README.md#isolated-product-experiments) |
