@@ -49,7 +49,7 @@ The switch from Xeon to EPYC prevents a direct Linux regression comparison.
 | N · Merge review for layout effects | Complete · no exception granted | Test an explicit decision for confirmed collateral placement effects against the F32 swap and Accumulate archives. Preserve every 8% comparison, reject incomplete evidence and keep publication separate. |
 | O · Standalone timing tools | Approved · CI required | Replay archived measurements without product or test inventory changes. Verify the tool suite, independent review and CI. |
 | P · F32 integration | Integration approved · CI required | Separate noise from recurring collateral losses. Review the exact product diff, retained evidence, risks and CI independently. |
-| Q · Accumulate candidate | EPYC controls running | Check the four EPYC Weighted misses against original binaries and controls. Keep the measured patch separate for review. |
+| Q · Accumulate candidate | Draft · EPYC controls running | Check the four EPYC Weighted misses against original binaries and controls. Keep the measured patch separate for review. |
 
 Keep the pre-P10 and frozen comparisons distinct. Use a same-binary control
 to characterize measurement scatter. Neither a noisy control nor a favorable
@@ -326,6 +326,25 @@ Reading note for the dated F32 review, the EPYC 1080p buildPyramid
 ratio in J was [1.118488×](../benchmark/opencv_compare/results/2026-12-27-p11-f32-review/review.csv).
 At three decimals it rounds to 1.118×. The prose rounded this up by
 0.001. No comparison, digest or decision changes.
+
+### Accumulate review candidate
+
+This draft carries the [second dispatch trial](../benchmark/opencv_compare/results/2026-12-26-p11-accumulate-dispatch/README.md)
+and its strided ROI test. Specialize the shared loop by operation
+and read the U8 predicate once. The candidate matches the archived
+`candidate.diff` with SHA-256
+`574fe68fb6e5aed1efb1b9cd0a4622ccba4729b2f899f463f1735914bc35f4c9`.
+Its base includes the F32 swap. The local test inputs match the original
+Release build. Three focused tests passed in both optimization modes,
+along with 238 optimized Imgproc tests and 48 upstream contract tests.
+
+The [two-series review](../benchmark/opencv_compare/results/2026-12-27-p11-merge-review/README.md)
+recorded 0/72 default Weighted misses across both hosts. The 16- and
+64-byte EPYC links produced four misses. Repeat both original links
+on CPU 24 in both directions, including a same-candidate control.
+Keep Add, Product and Square in the full and focused review.
+The stable Weighted row cannot certify their paths. Keep this change
+out of main until the target misses and collateral losses are resolved.
 
 ## P11.3 report validation
 
