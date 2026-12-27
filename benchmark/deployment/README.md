@@ -1,5 +1,7 @@
 # Cost of a C++17 consumer
 
+See the [Apple M5 and EPYC results](results/2026-12-27/README.md).
+
 Use existing Release builds of the same OpenCV revision, with core and
 imgproc built as static archives and shared libraries respectively. Pass
 their CMake build directories. Run from the cvh checkout with Python 3.9+

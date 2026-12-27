@@ -7,18 +7,22 @@ already available to the application developer.
 
 | Step | State | Exit criteria |
 | --- | --- | --- |
-| P12.1 · Deployment | [Harness verified on M5](../benchmark/deployment/README.md) · cross-host report pending | Compare identical applications built with cvh, static OpenCV and shared OpenCV. Verify outputs, inspect actual runtime dependencies and count bundled libraries once. |
-| P12.2 · Build and memory | [Runner implemented](../benchmark/deployment/README.md#build-cost-and-memory) · measurements pending | Measure clean and incremental consumer builds, compiler peak memory and runtime peak memory. Keep repeated raw samples and build metadata. |
-| P12.3 · Getting started | [Quick start](../README.md#quick-start) written · smoke tests pending | Run the documented example from a checkout without OpenCV. Lead with integration, deployment trade-offs and a runnable example. |
-| P12.4 · Object detection | M5 inference verified · cross-platform tests pending | Run a pinned YOLO model with optional ONNX Runtime, validate preprocessing, decode and suppress boxes, and save an annotated image. Keep the default build independent of both runtimes. |
+| P12.1 · Deployment | [Complete · both hosts](../benchmark/deployment/results/2026-12-27/README.md) | Compare identical applications built with cvh, static OpenCV and shared OpenCV. Verify outputs, inspect actual runtime dependencies and count bundled libraries once. |
+| P12.2 · Build and memory | [Complete · 36 samples](../benchmark/deployment/results/2026-12-27/README.md#inputs-and-raw-results) | Measure clean and incremental consumer builds, compiler peak memory and runtime peak memory. Keep repeated raw samples and build metadata. |
+| P12.3 · Getting started | [Complete · M5 and EPYC](../README.md#quick-start) | Run the documented example from a checkout without OpenCV. Lead with integration, deployment trade-offs and a runnable example. |
+| P12.4 · Object detection | [Complete · M5, EPYC and Linux ARM64](yolox.md) | Run a pinned YOLO model with optional ONNX Runtime, validate preprocessing, decode and suppress boxes, and save an annotated image. Keep the default build independent of both runtimes. |
 
 ## P12.1 · Runtime payload
 
-The first macOS arm64 Release check packaged six working programs. Both
-OpenCV builds matched the complete cvh crop. On the linear resize path,
-19,393 of 150,528 float inputs differed from cvh by one U8 level before
-scaling. Keep the byte comparison and the numerical contract separate.
-The deployment report below will use the same binaries as the cost study.
+The macOS arm64 and Linux x86-64 checks packaged six working programs each. Both
+OpenCV builds matched the complete cvh crop. On the linear resize path, 19,393 of 150,528 float inputs differed from cvh on M5 and 19,395 on EPYC. Each differed by one U8 level before scaling. Keep the byte comparison and the numerical contract separate.
+[Deployment and output digests](../benchmark/deployment/results/2026-12-27/apple-m5/deployment.csv)
+cover the same builds as the [timing samples](../benchmark/deployment/results/2026-12-27/apple-m5/samples.csv).
+The [manifest](../benchmark/deployment/results/2026-12-27/apple-m5/manifest.json)
+identifies each package. Static OpenCV reports `d48bf69f65` and the shared
+build reports `d48bf69f65-dirty`. Both report 4.14.0 with Core and Imgproc.
+The exact historical local change in the shared build is unknown.
+The OpenCV outputs agree with each other on both workloads.
 
 ## P12.2 · Cost to build and run
 
@@ -33,20 +37,43 @@ within the same second. Wait 1.01 seconds before touching the source,
 outside timing, and still require one compiler RSS record. Discard the
 incomplete attempt.
 
+Apple M5, Apple Clang 21, Release, three rounds. The [medians](../benchmark/deployment/results/2026-12-27/apple-m5/medians.csv)
+show the preprocessing trade-off. cvh saved 54.3% of the payload relative
+to static OpenCV. The full consumer build took 4.05 s versus 0.86 s.
+Incremental builds of the preprocessing file took 3.68 s versus 0.54 s.
+
+On [EPYC](../benchmark/deployment/results/2026-12-27/epyc-9334/medians.csv),
+the same program saved 94.2% versus static OpenCV and took 4.47 s versus
+1.39 s for a full build. Runtime peak RSS was 10 MiB versus 11 MiB.
+These measurements exclude the cost of building OpenCV.
+
 ## P12.3 · Quick start
 
 Run the first README commands on a checkout without any optional dependency.
 The Mat consumer must print `parent=90 copy=20`. Then build all three examples
 and check `mat`, `image` and `model_input` from the same build directory.
+Both M5 and EPYC printed the documented output and passed 3/3. The
+[external archive tests](p11-release.md#external-consumer-retest) also
+verified which headers the compiler used and which libraries the programs loaded.
 
 ## P12.4 · Detection
 
 The [YOLOX-Nano example](yolox.md) runs independently of the classifier.
-Both optimization modes on M5 produced the same three classes, boxes and
-annotated PNG on the pinned input. It uses cvh resize and writes planar
+On M5 and EPYC, switching optimization on and off produced identical
+annotated PNGs on each host. Both detected the same three objects with
+the same box coordinates. The detector uses cvh resize and writes planar
 BGR values into the runtime tensor. No model files ship with the headers.
 
 The [first ARM64 check](https://github.com/zihaomu/cvh/actions/runs/52115975374)
 reproduced all three boxes. Its missing-image test exposed a platform
 difference in file equivalence checks. Validate input availability before
 testing aliases and preserve an existing PNG on both missing-input paths.
+
+The [fixed Linux ARM64 job](https://github.com/zihaomu/cvh/actions/runs/52116409826)
+passed on the hosted runner. Both modes produced the same three detections
+as the M5. The additional SqueezeNet and recorded camera checks also passed.
+Hosted ARM64 is a compatibility check. Edge device timing remains separate.
+
+The [OpenCV migration check](yolox.md#switching-from-opencv) reused the
+same decoded frame, model and postprocessing. A one-level resize difference
+changed one reported box edge by one pixel on M5 and four pixels on EPYC.

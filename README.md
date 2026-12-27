@@ -47,11 +47,34 @@ target_link_libraries(app PRIVATE cvh::headers)
 
 ## Deployment footprint
 
-The [consumer benchmark](benchmark/deployment/README.md) builds the same
-two C++ programs with cvh, static OpenCV and shared OpenCV. It counts the
-executable and the libraries you need to ship. If the application already
-ships OpenCV, consider just the additional executable bytes. Header-only
-integration also moves compilation into your build.
+How much would a small image preprocessor add to a fresh deployment?
+We built the same two-file C++17 program with cvh, static OpenCV and
+shared OpenCV. It resizes a 1080p BGR frame to 224×224, swaps to RGB
+and writes a normalized float32 NCHW tensor.
+
+| Host | Dependency | Shipped KiB | Full build, s | Runtime peak, MiB |
+| --- | --- | ---: | ---: | ---: |
+| Apple M5 | cvh | 625.2 | 4.05 | 8.6 |
+| Apple M5 | Static OpenCV | 1,368.4 | 0.86 | 13.0 |
+| Apple M5 | Shared OpenCV | 6,661.1 | 0.83 | 10.4 |
+| EPYC 9334 | cvh | 161.4 | 4.47 | 10.0 |
+| EPYC 9334 | Static OpenCV | 2,771.5 | 1.39 | 11.0 |
+| EPYC 9334 | Shared OpenCV | 14,196.1 | 1.30 | 13.0 |
+
+**The cvh program was 54% smaller on macOS and 94% smaller on Linux
+than the static OpenCV program.** It also took longer to compile.
+The shipped size includes the executable and required OpenCV libraries.
+If your application already ships OpenCV, the shared version adds only
+33.9 KiB or 16.5 KiB of executable code on these hosts.
+
+Release · 2026-12-27 · prebuilt dependencies · one build job · three rounds.
+No inference runtime, model or codecs are included. Linear resize differed
+by up to one U8 level before scaling. In a separate [YOLOX comparison](doc/yolox.md#switching-from-opencv),
+the same three objects were detected, with one box edge moving by up to
+four pixels. Check your model inputs when migrating.
+[Build and memory results](benchmark/deployment/results/2026-12-27/README.md)
+include incremental builds, compiler RSS, a smaller ROI example, output
+differences and reproduction steps.
 
 ## Examples
 

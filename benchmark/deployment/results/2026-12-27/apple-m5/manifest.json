@@ -1,0 +1,159 @@
+{
+  "cpu": "Apple M5",
+  "rounds": 3,
+  "build_type": "Release",
+  "jobs": 1,
+  "system": "Darwin",
+  "arch": "arm64",
+  "headers_sha256": "9eda70b2462b9f6671ad0871b1577ab3744af3967eab7b33ac4bc339f80e6775",
+  "cmake": "cmake version 4.3.2",
+  "inputs": {
+    "CMakeLists.txt": "d5d545330d8fbbc33d9fbd5c25a4dfefe328ec28775565b20b1df94a7f384f24",
+    "consumer.h": "2164c1249ed9fe25e37462c747666c892e5651b3744237964a2864cdaccdb27a",
+    "crop.cpp": "a3be8d69437ae245a2c9456366781dd040c644e659cf0cb6ab1d3625f0228be7",
+    "main.cpp": "ee297f78f2317d5e9905dc67d221336cf260b4f38f439a6ce83aae33620e786b",
+    "measure.py": "fabfec7aea5168dbef17535f248268cdc100787cecec98c94136eaff99852821",
+    "preprocess.cpp": "8284d30796c33147de24677ec799a9db5a56311e523094bc2979dfcfdfc04b98",
+    "test_measure.py": "710189930fa81ead89105b16618c9465d2fe13118345dbc3587a1d70a3c2733d"
+  },
+  "packages": {
+    "cvh/crop": {
+      "executable_bytes": 78408,
+      "deployed_bytes": 78408,
+      "files": {
+        "crop": {
+          "bytes": 78408,
+          "sha256": "aedc3d418cf6c1fda3efefba40c208423f7369167b370c2ffba2302f94cdc4c8"
+        }
+      },
+      "system_libraries": [
+        "libSystem.B.dylib",
+        "libc++.1.dylib"
+      ]
+    },
+    "cvh/preprocess": {
+      "executable_bytes": 640232,
+      "deployed_bytes": 640232,
+      "files": {
+        "preprocess": {
+          "bytes": 640232,
+          "sha256": "24c5153d351050797883b98d672d2c54cae3abcab7e964130ba6d3851bfeb69f"
+        }
+      },
+      "system_libraries": [
+        "libSystem.B.dylib",
+        "libc++.1.dylib"
+      ]
+    },
+    "static/crop": {
+      "executable_bytes": 572712,
+      "deployed_bytes": 572712,
+      "files": {
+        "crop": {
+          "bytes": 572712,
+          "sha256": "8dcdc951a3596777cbdcc99cdd3496dc7d1b819c02b60dfcbbe733e20022c20e"
+        }
+      },
+      "system_libraries": [
+        "Accelerate",
+        "libSystem.B.dylib",
+        "libc++.1.dylib"
+      ]
+    },
+    "static/preprocess": {
+      "executable_bytes": 1401256,
+      "deployed_bytes": 1401256,
+      "files": {
+        "preprocess": {
+          "bytes": 1401256,
+          "sha256": "0536e851361669ef1b632785e4c84b676c0d3d30f24faa968abd4ed371ce7666"
+        }
+      },
+      "system_libraries": [
+        "Accelerate",
+        "libSystem.B.dylib",
+        "libc++.1.dylib"
+      ]
+    },
+    "shared/crop": {
+      "executable_bytes": 34424,
+      "deployed_bytes": 3104256,
+      "files": {
+        "crop": {
+          "bytes": 34424,
+          "sha256": "4d269ac1821eced0ed6293d8cd548edca6da377bfbdf0ca6194dd61181bdca8b"
+        },
+        "libopencv_core.414.dylib": {
+          "bytes": 3069832,
+          "sha256": "962e8c11d92fbdd2edd8d480d686f66aa49bd28e1e5296ac39a6a1e4b64cd8eb"
+        }
+      },
+      "system_libraries": [
+        "libSystem.B.dylib",
+        "libc++.1.dylib"
+      ]
+    },
+    "shared/preprocess": {
+      "executable_bytes": 34680,
+      "deployed_bytes": 6821016,
+      "files": {
+        "libopencv_core.414.dylib": {
+          "bytes": 3069832,
+          "sha256": "962e8c11d92fbdd2edd8d480d686f66aa49bd28e1e5296ac39a6a1e4b64cd8eb"
+        },
+        "libopencv_imgproc.414.dylib": {
+          "bytes": 3716504,
+          "sha256": "dbc26509665d84b307ca45a0dd9c643afce8970bb9dcffb9479120ffdf9d7f6d"
+        },
+        "preprocess": {
+          "bytes": 34680,
+          "sha256": "bb466a5b314b0629ccc3084c7bb53c7f2c84fc32e10736395460f9eeaaa9a74d"
+        }
+      },
+      "system_libraries": [
+        "libSystem.B.dylib",
+        "libc++.1.dylib"
+      ]
+    }
+  },
+  "opencv": {
+    "static": {
+      "version": "4.14.0",
+      "settings": [
+        "Version control:               4.13.0-457-gd48bf69f65",
+        "Baseline:                    NEON FP16 NEON_DOTPROD NEON_FP16",
+        "Dispatched code generation:  NEON_BF16",
+        "To be built:                 core imgproc",
+        "Parallel framework:            GCD"
+      ],
+      "targets": {
+        "libopencv_core.a": "92b40e279b3b5d4b57b7fa3de792be3d23b1118b5524c6f33f96d6145f0fa6b8",
+        "libopencv_imgproc.a": "07aaec63417387242103e588d4f316f65b298c52676864985fb9ea73c8178d54"
+      }
+    },
+    "shared": {
+      "version": "4.14.0",
+      "settings": [
+        "Version control:               4.13.0-457-gd48bf69f65-dirty",
+        "Baseline:                    NEON FP16 NEON_DOTPROD NEON_FP16",
+        "Dispatched code generation:  NEON_BF16",
+        "To be built:                 core imgproc",
+        "Parallel framework:            GCD"
+      ],
+      "targets": {
+        "libopencv_core.4.14.0.dylib": "962e8c11d92fbdd2edd8d480d686f66aa49bd28e1e5296ac39a6a1e4b64cd8eb",
+        "libopencv_imgproc.4.14.0.dylib": "dbc26509665d84b307ca45a0dd9c643afce8970bb9dcffb9479120ffdf9d7f6d"
+      }
+    }
+  },
+  "compiler": "Apple clang version 21.0.0 (clang-2100.5.3.3)",
+  "flags": [
+    "-O3",
+    "-DNDEBUG",
+    "-std=c++17",
+    "-arch",
+    "arm64",
+    "-isysroot",
+    "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk"
+  ]
+}
