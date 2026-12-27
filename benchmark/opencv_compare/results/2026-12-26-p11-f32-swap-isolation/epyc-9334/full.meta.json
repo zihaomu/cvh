@@ -1,0 +1,63 @@
+{
+  "host": "epyc-9334",
+  "previous": "benchmark/opencv_compare/results/2026-12-26-p11-f32-swap/epyc-9334",
+  "sequential": true,
+  "baseline": "13902c23884d849bf4953f2049db012c7295ea7e",
+  "candidate": "1545feff58b0d90df3aad30d8f5740bf68894453",
+  "header_sha256": "c5c1ea17e66ed3ff173245eb57becc5550a18396258ecdb62002901d84fabc30",
+  "reference": "d48bf69f65444a13f8a34b8982b083c1b78fa0e8",
+  "driver": "full",
+  "flags": "--profile full --impl cvh_auto --threads 1 --warmup 2 --iters 10 --repeats 5",
+  "cpu": "40",
+  "order": [
+    "bca",
+    "acb",
+    "bac",
+    "cab",
+    "cba",
+    "abc"
+  ],
+  "binary_sha256": {
+    "a": "5553b5142429af8ed000018cfb5efe11be6e4471c9ee35892426d19ebe04404f",
+    "b": "5de7d75b941ed496b958fe622a98f1acd1146adc71431d149017ac1dabc23880",
+    "c": "5553b5142429af8ed000018cfb5efe11be6e4471c9ee35892426d19ebe04404f"
+  },
+  "limit": "0.08",
+  "results": {
+    "candidate": {
+      "valid": 369,
+      "unsupported": 1,
+      "comparisons": 2214,
+      "misses": 108,
+      "repeated": 1,
+      "previously_flagged": 42,
+      "flagged_now": 82,
+      "flagged_again": 15,
+      "misses_on_previously_flagged": 29,
+      "prior_min_3": 3,
+      "now_min_3": 4,
+      "both_min_3": 3,
+      "checksum": "not exported by full"
+    },
+    "control": {
+      "valid": 369,
+      "unsupported": 1,
+      "comparisons": 2214,
+      "misses": 71,
+      "repeated": 0,
+      "previously_flagged": 37,
+      "flagged_now": 66,
+      "flagged_again": 12,
+      "misses_on_previously_flagged": 12,
+      "prior_min_3": 0,
+      "now_min_3": 0,
+      "both_min_3": 0,
+      "checksum": "not exported by full"
+    }
+  },
+  "files": {
+    "full.zip": "7ec50e16465b453403817538e38c9e03ec74c1eb66dad6617b504023cb5dca31",
+    "full.csv": "0731498fdf4ad8f6bd37c0126f2ab6f0175f8f3ecbf3cfbc35a8f4f10e73c774",
+    "full-swap.csv": "91c2b4d0a073d2688650115c294efcc2e78efb696a250de554ec1bbbb08b6b70"
+  }
+}

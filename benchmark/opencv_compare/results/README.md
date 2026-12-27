@@ -31,6 +31,29 @@ The [GCC layout study](2026-12-25-p11-layout/README.md) checks which EPYC
 regressions persist when identical objects move to different addresses.
 The [independent controls](2026-12-25-p11-layout/README.md#odd-size-copy-and-decision)
 leave both product changes on hold.
+For the December 26–27 candidate studies use the [experimental tree](https://github.com/zihaomu/cvh/tree/f5612bb46a93b3b3053cbe152bc5f8f6ef21f7f8)
+and its [Accumulate test fixture](https://github.com/zihaomu/cvh/blob/f5612bb46a93b3b3053cbe152bc5f8f6ef21f7f8/test/imgproc/arithmetic/accumulate_test.cpp)
+when following links into candidate source files.
+The [December 26 F32 vector candidate](2026-12-26-p11-f32-swap/README.md) improved
+swap latency on both platforms. Its internal timing gates remain open.
+The [single-case checks](2026-12-26-p11-f32-swap-isolation/README.md)
+trace the EPYC adaptive threshold gap to box mean placement and document
+remaining M5 full-driver misses.
+The [timing attribution study](2026-12-26-p11-attribution/README.md)
+compares original binaries with scheduling and layout controls and tests
+how prior work, cache pressure and buffer reuse affect Bayer and Accumulate.
+See the [paired M5 medians](2026-12-26-p11-attribution/m5-original-summary.md) for the corrected Accumulate ratio.
+The [M5 per-call study](2026-12-26-p11-call-checks/m5.md) compares elapsed
+and thread CPU times, cycle counts and switch records for Bayer and Accumulate.
+The [M5 Accumulate study](2026-12-26-p11-accumulate/README.md) measures
+how the input type check and operation dispatch affect cycle counts.
+The [C++ Accumulate trials](2026-12-26-p11-accumulate-dispatch/README.md)
+compare the two changes on both hosts and preserve the rejected patches.
+The [EPYC sparse connected components check](2026-12-26-p11-call-checks/epyc.md)
+compares the original Release binaries and controlled kernel positions.
+The [merge review](2026-12-27-p11-merge-review/README.md) pairs each
+host's earlier F32 swap and Accumulate measurements with a second
+independent series and retains the original gate decisions.
 
 #### How to read the results
 

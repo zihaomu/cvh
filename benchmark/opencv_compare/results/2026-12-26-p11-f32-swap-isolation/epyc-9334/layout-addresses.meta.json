@@ -1,0 +1,31 @@
+{
+  "host": "epyc-9334",
+  "driver": "full",
+  "flags": "--profile full --impl cvh_auto --threads 1 --warmup 2 --iters 10 --repeats 5",
+  "cpu": 40,
+  "processes": 48,
+  "sessions_per_role_per_pad": 6,
+  "layout_replay_exit": 2,
+  "layout_replay_error": "Route or identity changed: candidate/L0/s1.csv",
+  "changed_fields": {
+    "suite=imgproc, op=CVTCOLOR, variant=BGR2RGB_f32, depth=CV_32F, channels=3, layout=continuous, shape=480x640": {
+      "dispatch_path": [
+        "scalar",
+        "avx2"
+      ],
+      "isa_observed": [
+        "unknown",
+        "avx2"
+      ],
+      "kernel_route": [
+        "scalar",
+        "cvtcolor_packed:reorder=avx2;tail=scalar"
+      ]
+    }
+  },
+  "within_revision_validation": "All 370 identities per run matched own serial baseline or candidate. No cross-version gate computed.",
+  "files": {
+    "layout-addresses.csv": "42e1a896330148af12074f038e62a3ceffda590f4850ae9428a68a2c29bb2b56",
+    "layout.zip": "c957e47d3d37bb86f60e70db06e98316abc56001ae59ea475d654a530cf3a6ad"
+  }
+}

@@ -1,0 +1,132 @@
+{
+  "host": "apple-m5",
+  "driver": "full",
+  "flags": "--profile full --impl cvh_auto --threads 1 --warmup 2 --iters 10 --repeats 5",
+  "order": [
+    "a0 b0 a52 b12",
+    "b12 a52 b0 a0",
+    "a52 b12 b0 a0",
+    "a0 b0 b12 a52",
+    "b0 a0 b12 a52",
+    "a52 b12 a0 b0"
+  ],
+  "mode": "original objects with arm64 NOP padding before opencv_compare_phase1_header_benchmark.cpp.o",
+  "probe": "__ZN3cvh11demosaicingERKNS_3MatERS0_ii",
+  "offset_mod": 64,
+  "links": {
+    "a0": {
+      "pad": 0,
+      "sha256": "816506a8b5fb9a95e89b7884a34293cce088e4235bdc659a4a09ce920588f6d8",
+      "start": 4296861900,
+      "size": 2532,
+      "offset": 12,
+      "objects": {
+        "libopencv_core.a": "92b40e279b3b5d4b57b7fa3de792be3d23b1118b5524c6f33f96d6145f0fa6b8",
+        "libzlib.a": "42473db5e3e424b35ce995f92037cfba19ce67e07d2f062d7c9f0a025e1a1c2b",
+        "opencv_compare_phase2_header_benchmark.cpp.o": "347b3f50977229e9342713d48bf08d888b782955fab55b58334d36c58f25ee82",
+        "libittnotify.a": "f79684b98aaf27150b87324797a2641c6a415f3b899cb2ec21a7b35ae759dc0b",
+        "libkleidicv_hal.a": "94bfe60c5e74b7f8d80e354726816b8c1b1c1cdd8759937f8b908dfef62c8444",
+        "opencv_compare_phase1_header_benchmark.cpp.o": "ba8affce0effd3bb7b3e5b1117023ed7794986c86ea3396978e9a0e4789a1c0e",
+        "libkleidicv_thread.a": "75211c461f5dff5383db6ed33fa4dffeb0c1ad2f4becc0e7d0613d439b6f16b9",
+        "opencv_compare_opencv_backend.cpp.o": "fa17024794b2518b964c7a9c054e54f716cc2fbbfd8a6ca4a0efb5f9af1ea892",
+        "opencv_compare_phase2_opencv_backend.cpp.o": "a41e36b5afaaa1ef93939d746d1d7ea73c72ffdb407c489adbd6f1e327986325",
+        "opencv_compare_header_benchmark.cpp.o": "8a811407c4c51aedbd910eac602b3bb52bd0d9edd92c1037d980afda56f0f0e6",
+        "libkleidicv.a": "5dc76f8169fb7225385d6c09ef914baf055251dc7159cb28dae6bb8fd02f2ace",
+        "libtegra_hal.a": "46789b20bbbbb087ebf21d6eae2436dec5f3aa20583734ef236c67647c492dde",
+        "libopencv_imgproc.a": "07aaec63417387242103e588d4f316f65b298c52676864985fb9ea73c8178d54",
+        "opencv_compare_phase1_opencv_backend.cpp.o": "d711160984d89ce34e2e8ebdaf88048f750e027573a2ea836e3423d0f7a50deb"
+      }
+    },
+    "b0": {
+      "pad": 0,
+      "sha256": "27a971325dcdd89dea88a7965421889d021ff55253499f7dba7ac9c152634a05",
+      "start": 4296862144,
+      "size": 2532,
+      "offset": 0,
+      "objects": {
+        "libopencv_core.a": "92b40e279b3b5d4b57b7fa3de792be3d23b1118b5524c6f33f96d6145f0fa6b8",
+        "libzlib.a": "42473db5e3e424b35ce995f92037cfba19ce67e07d2f062d7c9f0a025e1a1c2b",
+        "opencv_compare_phase2_header_benchmark.cpp.o": "acb4a9870cc28353af2902ad35094112f51621365fcecf7fac4b018a0422b939",
+        "libittnotify.a": "f79684b98aaf27150b87324797a2641c6a415f3b899cb2ec21a7b35ae759dc0b",
+        "libkleidicv_hal.a": "94bfe60c5e74b7f8d80e354726816b8c1b1c1cdd8759937f8b908dfef62c8444",
+        "opencv_compare_phase1_header_benchmark.cpp.o": "73d9c0f83734eb4bec598533c74924b790a7c65a7b618e81b01de4c345ff99c6",
+        "libkleidicv_thread.a": "75211c461f5dff5383db6ed33fa4dffeb0c1ad2f4becc0e7d0613d439b6f16b9",
+        "opencv_compare_opencv_backend.cpp.o": "fa17024794b2518b964c7a9c054e54f716cc2fbbfd8a6ca4a0efb5f9af1ea892",
+        "opencv_compare_phase2_opencv_backend.cpp.o": "a41e36b5afaaa1ef93939d746d1d7ea73c72ffdb407c489adbd6f1e327986325",
+        "opencv_compare_header_benchmark.cpp.o": "274092e0603afbea493987bbdc45e4916e5133a411465c7f6a3becc7b243060d",
+        "libkleidicv.a": "5dc76f8169fb7225385d6c09ef914baf055251dc7159cb28dae6bb8fd02f2ace",
+        "libtegra_hal.a": "46789b20bbbbb087ebf21d6eae2436dec5f3aa20583734ef236c67647c492dde",
+        "libopencv_imgproc.a": "07aaec63417387242103e588d4f316f65b298c52676864985fb9ea73c8178d54",
+        "opencv_compare_phase1_opencv_backend.cpp.o": "d711160984d89ce34e2e8ebdaf88048f750e027573a2ea836e3423d0f7a50deb"
+      }
+    },
+    "a52": {
+      "pad": 52,
+      "sha256": "47af1501d6e11ce37fc9dd57b86aeda856e17bf0cb9df0b85e4e254b4d895d77",
+      "start": 4296861952,
+      "size": 2532,
+      "offset": 0,
+      "objects": {
+        "libopencv_core.a": "92b40e279b3b5d4b57b7fa3de792be3d23b1118b5524c6f33f96d6145f0fa6b8",
+        "libzlib.a": "42473db5e3e424b35ce995f92037cfba19ce67e07d2f062d7c9f0a025e1a1c2b",
+        "opencv_compare_phase2_header_benchmark.cpp.o": "347b3f50977229e9342713d48bf08d888b782955fab55b58334d36c58f25ee82",
+        "libittnotify.a": "f79684b98aaf27150b87324797a2641c6a415f3b899cb2ec21a7b35ae759dc0b",
+        "libkleidicv_hal.a": "94bfe60c5e74b7f8d80e354726816b8c1b1c1cdd8759937f8b908dfef62c8444",
+        "opencv_compare_phase1_header_benchmark.cpp.o": "ba8affce0effd3bb7b3e5b1117023ed7794986c86ea3396978e9a0e4789a1c0e",
+        "libkleidicv_thread.a": "75211c461f5dff5383db6ed33fa4dffeb0c1ad2f4becc0e7d0613d439b6f16b9",
+        "opencv_compare_opencv_backend.cpp.o": "fa17024794b2518b964c7a9c054e54f716cc2fbbfd8a6ca4a0efb5f9af1ea892",
+        "opencv_compare_phase2_opencv_backend.cpp.o": "a41e36b5afaaa1ef93939d746d1d7ea73c72ffdb407c489adbd6f1e327986325",
+        "opencv_compare_header_benchmark.cpp.o": "8a811407c4c51aedbd910eac602b3bb52bd0d9edd92c1037d980afda56f0f0e6",
+        "libkleidicv.a": "5dc76f8169fb7225385d6c09ef914baf055251dc7159cb28dae6bb8fd02f2ace",
+        "libtegra_hal.a": "46789b20bbbbb087ebf21d6eae2436dec5f3aa20583734ef236c67647c492dde",
+        "libopencv_imgproc.a": "07aaec63417387242103e588d4f316f65b298c52676864985fb9ea73c8178d54",
+        "opencv_compare_phase1_opencv_backend.cpp.o": "d711160984d89ce34e2e8ebdaf88048f750e027573a2ea836e3423d0f7a50deb"
+      }
+    },
+    "b12": {
+      "pad": 12,
+      "sha256": "59ce441a5615912312ded71ab371f2df1050133666432b46e2e8d53c52d579fa",
+      "start": 4296862156,
+      "size": 2532,
+      "offset": 12,
+      "objects": {
+        "libopencv_core.a": "92b40e279b3b5d4b57b7fa3de792be3d23b1118b5524c6f33f96d6145f0fa6b8",
+        "libzlib.a": "42473db5e3e424b35ce995f92037cfba19ce67e07d2f062d7c9f0a025e1a1c2b",
+        "opencv_compare_phase2_header_benchmark.cpp.o": "acb4a9870cc28353af2902ad35094112f51621365fcecf7fac4b018a0422b939",
+        "libittnotify.a": "f79684b98aaf27150b87324797a2641c6a415f3b899cb2ec21a7b35ae759dc0b",
+        "libkleidicv_hal.a": "94bfe60c5e74b7f8d80e354726816b8c1b1c1cdd8759937f8b908dfef62c8444",
+        "opencv_compare_phase1_header_benchmark.cpp.o": "73d9c0f83734eb4bec598533c74924b790a7c65a7b618e81b01de4c345ff99c6",
+        "libkleidicv_thread.a": "75211c461f5dff5383db6ed33fa4dffeb0c1ad2f4becc0e7d0613d439b6f16b9",
+        "opencv_compare_opencv_backend.cpp.o": "fa17024794b2518b964c7a9c054e54f716cc2fbbfd8a6ca4a0efb5f9af1ea892",
+        "opencv_compare_phase2_opencv_backend.cpp.o": "a41e36b5afaaa1ef93939d746d1d7ea73c72ffdb407c489adbd6f1e327986325",
+        "opencv_compare_header_benchmark.cpp.o": "274092e0603afbea493987bbdc45e4916e5133a411465c7f6a3becc7b243060d",
+        "libkleidicv.a": "5dc76f8169fb7225385d6c09ef914baf055251dc7159cb28dae6bb8fd02f2ace",
+        "libtegra_hal.a": "46789b20bbbbb087ebf21d6eae2436dec5f3aa20583734ef236c67647c492dde",
+        "libopencv_imgproc.a": "07aaec63417387242103e588d4f316f65b298c52676864985fb9ea73c8178d54",
+        "opencv_compare_phase1_opencv_backend.cpp.o": "d711160984d89ce34e2e8ebdaf88048f750e027573a2ea836e3423d0f7a50deb"
+      }
+    }
+  },
+  "comparisons": {
+    "original": "b0 a0",
+    "swapped": "b12 a52",
+    "both0": "b0 a52",
+    "both12": "b12 a0",
+    "a0vs12": "a52 a0",
+    "b0vs12": "b0 b12"
+  },
+  "counts": {
+    "original": 129,
+    "swapped": 129,
+    "both0": 133,
+    "both12": 101,
+    "a0vs12": 96,
+    "b0vs12": 126
+  },
+  "pairs_per_comparison": 2214,
+  "limit": "0.08",
+  "files": {
+    "placement.csv": "2eaaf031e47bd5163bb0de6cfa33c0c48d2e0446c19805b684f60a22db04d0ca",
+    "placement.zip": "a98b646c498101c3c713c927a99436aab03b1dc528d21d7295c6d6bf56f2fd19"
+  }
+}

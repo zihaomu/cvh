@@ -153,6 +153,10 @@ and checks the distinction between a measured slowdown and invalid data.
 A green replay confirms the expected verdicts, including historical failures.
 The same job runs `python3 -B benchmark/common/test_gcc_layout.py` to
 verify address coverage, measurement order and the per-pair limit.
+It also tests the [merge review](../benchmark/readme.md#性能优化的合入裁决)
+against archived runs and a controlled test fixture. A successful test
+of the manual review path still requires the measured report to exit 1.
+CI neither signs off an exception nor clears a performance gate.
 Dedicated hosts measure [new timings](../benchmark/readme.md#配对验收)
 and [layout sensitivity](../benchmark/readme.md#gcc-链接布局对照).
 
