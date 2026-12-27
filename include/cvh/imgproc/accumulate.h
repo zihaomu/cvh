@@ -70,11 +70,11 @@ inline double read_source(const Mat& src,
                      reinterpret_cast<const float*>(row)[index]);
 }
 
+template<Operation operation>
 inline void run(const Mat& src1,
                 const Mat* src2,
                 Mat& dst,
                 const Mat& mask,
-                Operation operation,
                 double alpha)
 {
     const int rows = src1.size.p[0];
@@ -86,6 +86,7 @@ inline void run(const Mat& src1,
     if (cpu::opencv_ui_allowed() &&
         mask.empty())
     {
+        const bool input_u8 = src1.depth() == CV_8U;
         const cv::v_float32x4 alpha_vector =
             cv::v_setall_f32(static_cast<float>(alpha));
         const cv::v_float32x4 beta_vector =
@@ -106,7 +107,7 @@ inline void run(const Mat& src1,
             for (; index + 4 <= scalar_count; index += 4)
             {
                 const cv::v_float32x4 value1 =
-                    src1.depth() == CV_8U
+                    input_u8
                         ? cv::v_cvt_f32(
                               cv::v_reinterpret_as_s32(
                                   cv::v_load_expand_q(
@@ -130,7 +131,7 @@ inline void run(const Mat& src1,
                     case Operation::Product:
                     {
                         const cv::v_float32x4 value2 =
-                            src1.depth() == CV_8U
+                            input_u8
                                 ? cv::v_cvt_f32(
                                       cv::v_reinterpret_as_s32(
                                           cv::v_load_expand_q(
@@ -244,13 +245,8 @@ inline void accumulate(const Mat& src,
     accumulate_detail::validate_source(src, "accumulate");
     accumulate_detail::validate_destination(src, dst, "accumulate");
     accumulate_detail::validate_mask(src, mask, "accumulate");
-    accumulate_detail::run(
-        src,
-        nullptr,
-        dst,
-        mask,
-        accumulate_detail::Operation::Add,
-        0.0);
+    accumulate_detail::run<accumulate_detail::Operation::Add>(
+        src, nullptr, dst, mask, 0.0);
 }
 
 inline void accumulateSquare(const Mat& src,
@@ -261,13 +257,8 @@ inline void accumulateSquare(const Mat& src,
     accumulate_detail::validate_destination(
         src, dst, "accumulateSquare");
     accumulate_detail::validate_mask(src, mask, "accumulateSquare");
-    accumulate_detail::run(
-        src,
-        nullptr,
-        dst,
-        mask,
-        accumulate_detail::Operation::Square,
-        0.0);
+    accumulate_detail::run<accumulate_detail::Operation::Square>(
+        src, nullptr, dst, mask, 0.0);
 }
 
 inline void accumulateProduct(const Mat& src1,
@@ -289,13 +280,8 @@ inline void accumulateProduct(const Mat& src1,
         src1, dst, "accumulateProduct");
     accumulate_detail::validate_mask(
         src1, mask, "accumulateProduct");
-    accumulate_detail::run(
-        src1,
-        &src2,
-        dst,
-        mask,
-        accumulate_detail::Operation::Product,
-        0.0);
+    accumulate_detail::run<accumulate_detail::Operation::Product>(
+        src1, &src2, dst, mask, 0.0);
 }
 
 inline void accumulateWeighted(const Mat& src,
@@ -313,13 +299,8 @@ inline void accumulateWeighted(const Mat& src,
             Error::StsBadArg,
             "accumulateWeighted alpha must be finite");
     }
-    accumulate_detail::run(
-        src,
-        nullptr,
-        dst,
-        mask,
-        accumulate_detail::Operation::Weighted,
-        alpha);
+    accumulate_detail::run<accumulate_detail::Operation::Weighted>(
+        src, nullptr, dst, mask, alpha);
 }
 
 }  // namespace cvh
