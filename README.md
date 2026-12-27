@@ -1,48 +1,113 @@
-# cvh — cv-header-only
+# cvh — Lightweight computer vision for C++. Just headers.
 
-**An independent, header-only C++ computer vision library with familiar OpenCV-style APIs.**
+**OpenCV-style APIs, SIMD acceleration and fused AI preprocessing without an OpenCV binary dependency.**
 
-`cvh` stands for **cv-header-only**. It provides a focused set of `core`,
-`imgproc`, `pipeline`, `imgcodecs`, and optional `highgui` APIs for applications that want familiar
-OpenCV-style types and call patterns without linking the OpenCV libraries.
-Include the headers directly or link an interface CMake target—there is no
-required library build step.
+Use cvh when your C++17 application needs image operations or model inputs
+and you want to ship only the code you use. The compute library consists
+of headers. OpenCV serves as the compatibility reference for a
+[documented subset of operations](doc/opencv-core-imgproc-api-coverage.md).
 
-[Documentation](doc/README.md) · [0.1.0 release notes (unreleased)](doc/release-notes-0.1.0.md) · [Usage](#usage) · [API coverage](doc/opencv-core-imgproc-api-coverage.md) · [Tutorials](doc/tutorial/README.md)
+[Quick start](#quick-start) · [Integration](#usage) · [Deployment](#deployment-footprint) · [Object detection](doc/yolox.md) · [Performance](#performance-vs-opencv) · [Docs](doc/README.md)
+
+## Quick start
+
+From the repository root, build and run the [Mat example](examples/mat.cpp)
+with CMake 3.16+ and a C++17 compiler. No OpenCV, model or GUI is needed.
+
+```sh
+cmake -S examples -B build-quickstart -DCVH_SOURCE="$PWD" -DCMAKE_BUILD_TYPE=Release
+cmake --build build-quickstart --config Release --target mat
+(cd build-quickstart && ctest -C Release -V -R '^mat$')
+```
+
+Look for `parent=90 copy=20`. A view writes through to the original
+matrix. A clone owns its pixels.
+
+```cpp
+#include <cvh/core/mat.h>
+
+int main()
+{
+    cvh::Mat pixels({3, 4}, CV_8UC1);
+    pixels = 20;
+    auto view = pixels.colRange(1, 3);
+    auto copy = view.clone();
+    view.at<uchar>(1, 0) = 90;
+    return pixels.at<uchar>(1, 1) == 90 && copy.at<uchar>(1, 0) == 20 ? 0 : 1;
+}
+```
+
+For an existing CMake project, place the checkout in `third_party/cvh`
+and add these lines after defining your application target.
+
+```cmake
+add_subdirectory(third_party/cvh)
+target_link_libraries(app PRIVATE cvh::headers)
+```
+
+## Deployment footprint
+
+The [consumer benchmark](benchmark/deployment/README.md) builds the same
+two C++ programs with cvh, static OpenCV and shared OpenCV. It counts the
+executable and the libraries you need to ship. If the application already
+ships OpenCV, consider just the additional executable bytes. Header-only
+integration also moves compilation into your build.
+
+## Examples
+
+| Task | Run or inspect | Extra dependencies |
+| --- | --- | --- |
+| Read and write PNG files, resize and find edges and contours | [Image processing](examples/image.cpp) | None |
+| Turn an NV12 frame into an NCHW tensor | [Model input](examples/model_input.cpp) | None |
+| Classify an image or replay a recorded camera frame | [SqueezeNet walkthrough](doc/p9-model-input.md) | ONNX Runtime and model |
+| Detect objects and save an annotated PNG | [YOLOX-Nano walkthrough](doc/yolox.md) | ONNX Runtime and model |
+| Display a preview | [Interactive window](examples/preview.cpp) | Platform window libraries |
+
+Run the three dependency-free examples from the same build directory.
+
+```sh
+cmake --build build-quickstart --config Release --parallel 2
+(cd build-quickstart && ctest -C Release --output-on-failure)
+```
+
+## AI preprocessing
+
+Prepare an input recipe once, reuse its workspace across frames and
+write into a caller-owned tensor. The [Pipeline contract](doc/pipeline-module-design.md)
+covers color range, channel order, padding, layout and buffer lifetime.
+The [classifier](examples/onnx_classifier.cpp) writes directly to ONNX
+Runtime memory. [YOLOX](examples/onnx_yolox.cpp) uses top-left placement
+and unscaled BGR. Verify the preprocessing required by **your** model.
 
 ## Performance vs OpenCV
-
-On a synthetic 1920 × 1080 grayscale image, `Canny` took **5.48 ms** with
-cvh and **27.95 ms** with OpenCV on Apple M5. On AMD EPYC 9334 the same
-case took **4.69 ms** and **32.46 ms**, respectively.
 
 **OpenCV time ÷ cvh time** · Higher favors cvh. At **2×**, cvh takes half the time.
 
 | Selected operation and input | Cases | Apple M5 · macOS | EPYC 9334 · Linux |
 | :--- | ---: | ---: | ---: |
-| `Canny` · grayscale, 3×3, L1 | 4 | 5.10× | 6.76× |
-| `warpAffine` · bilinear translation | 9 | 3.02× | 2.14× |
-| `filter2D` · 3×3 cross kernel | 10 | 2.20× | 1.13× |
-| `remap` · float and fixed-point maps | 8 | 1.94× | 1.00× |
-| `warpPerspective` · bilinear, U8 C3 | 4 | 1.32× | 0.99× |
-| `Sobel` · 3×3 horizontal derivative | 6 | 1.32× | 1.65× |
-| `transpose` · U8 and F32 | 16 | 1.16× | 1.20× |
-| `divide` · U8 and F32 | 16 | 1.06× | 0.54× |
+| `Canny` · grayscale, 3×3, L1 | 4 | 5.25× | 6.92× |
+| `warpAffine` · bilinear translation | 9 | 3.04× | 1.97× |
+| `filter2D` · 3×3 cross kernel | 10 | 2.22× | 1.13× |
+| `remap` · float and fixed-point maps | 8 | 1.94× | 0.91× |
+| `warpPerspective` · bilinear, U8 C3 | 4 | 1.31× | 0.93× |
+| `Sobel` · 3×3 horizontal derivative | 6 | 1.31× | 1.65× |
+| `transpose` · U8 and F32 | 16 | 1.17× | 1.21× |
+| `divide` · U8 and F32 | 16 | 1.07× | 0.54× |
 | `resize` · bilinear and nearest | 10 | 0.78× | 0.73× |
-| `cvtColor` · packed color and YUV | 17 | 0.78× | 0.41× |
-| **All comparable cases** | 369 | **1.020×** | **0.817×** |
+| `cvtColor` · packed color and YUV | 17 | 0.79× | 0.44× |
+| **All comparable cases** | 369 | **1.032×** | **0.826×** |
 
-cvh was faster in **127 of 369** cases on Apple M5 and **114 of 369** on EPYC.
+cvh was faster in **127 of 369** cases on Apple M5 and **112 of 369** on EPYC.
 Each row includes all comparable variants for the selected operator.
 The total includes the rest of the suite. Color conversion and division
 remain significant gaps on EPYC.
 
-**2026-12-25** · cvh `5313fc2` · OpenCV 4.14.0-pre · Release · one thread · Auto.
+**2026-12-27** · cvh `7345410` · OpenCV 4.14.0-pre · Release · one thread · Auto.
 Each cell is the geometric mean of per-case median ratios from three runs.
 Compare each column against the OpenCV build on that host.
 
-**Latest performance report:** [Apple M5](benchmark/opencv_compare/results/2026-12-25-apple-m5-auto-opencv-upstream-performance.en.md) ·
-[AMD EPYC 9334](benchmark/opencv_compare/results/2026-12-25-epyc-9334-auto-opencv-upstream-performance.en.md) ·
+**Latest performance report:** [Apple M5](benchmark/opencv_compare/results/2026-12-27-apple-m5-auto-opencv-upstream-performance.en.md) ·
+[AMD EPYC 9334](benchmark/opencv_compare/results/2026-12-27-epyc-9334-auto-opencv-upstream-performance.en.md) ·
 [Method, build settings and raw data](benchmark/opencv_compare/results/README.md#current-snapshot)
 
 The [P10 results](doc/p10-performance.md) measure latency changes against
@@ -50,33 +115,12 @@ earlier cvh builds on the same two hosts.
 
 ## Status
 
-`cvh` is an independent project. OpenCV is the compatibility reference for API
-shape, naming and behavior. The OpenCV project has no affiliation with cvh
-and does not endorse it.
-
-- **Repository** [github.com/zihaomu/cvh](https://github.com/zihaomu/cvh)
-- **Project direction:** pure header-only
-- **Brand:** `cvh` (cv-header-only)
-- **Default target:** `cvh::headers`
-- **Display target:** `cvh::highgui`
-- **API scope:** an intentionally aligned subset of OpenCV `core`, `imgproc`,
-  and `imgcodecs`, not a drop-in replacement for every OpenCV module
-- **Product boundary:** no compiled `.cpp` backend; HighGUI is an explicit
-  header-only module with platform GUI link dependencies
-- **Default configure:** tests and benchmarks are opt-in, so the default build
-  contains only interface targets
-- **Performance goal:** benchmark-gated speedups on practical preprocessing/postprocessing hot paths
-
-## Why this project exists
-
-Many real-world deployments need a compact computer vision foundation:
-
-- common image processing operators
-- small dependency surface
-- simple integration in constrained build environments
-- predictable `Mat` memory/layout behavior
-- familiar OpenCV-style APIs that reduce migration and learning cost
-- fast AI vision preprocessing and postprocessing on selected hot paths
+**0.1.0 is unreleased.** See the [release notes](doc/release-notes-0.1.0.md)
+and [outstanding checks](doc/p11-release.md#p116-publication-decision).
+cvh (cv-header-only) is an independent project, unaffiliated with OpenCV.
+It supports 123 Core and Imgproc operation families. Check the supported
+types, overloads and border modes before migrating. Tests and benchmarks
+are opt-in. GUI integration is optional.
 
 ## CMake Targets
 
@@ -120,7 +164,7 @@ This example pins the source revision used for the full comparison.
 include(FetchContent)
 FetchContent_Declare(cvh
   GIT_REPOSITORY https://github.com/zihaomu/cvh.git
-  GIT_TAG 5313fc211f292899957a362a2f67ade99303a779)
+  GIT_TAG 734541064ff85540b724a2a0535fb7a2917bf916)
 FetchContent_MakeAvailable(cvh)
 target_link_libraries(app PRIVATE cvh::headers)
 ```
@@ -229,13 +273,10 @@ The support table above is tied to the header-only test path:
 
 ## WIP / Roadmap
 
-These are target areas, but they are not yet supported promises in the pure header-only contract:
-
-| Area | Candidate APIs / work | Current intent |
-|---|---|---|
-| Core SIMD | `add/subtract/multiply/divide/transpose/GEMM` | Extend coverage where the full comparison shows a material gain. |
-| SIMD expansion | general `resize`, broader `cvtColor`, YUV fast paths | Use direct OpenCV Universal Intrinsics style first; add platform-specific paths only when benchmark data justifies them. |
-| OpenCV compatibility | more flags, depths, borders, and edge cases | Expand only with explicit behavior contracts and regression tests. |
+[Release readiness](doc/p11-release.md) and [application integration](doc/p12-adoption.md)
+are the current priorities. Benchmark results guide work on end-to-end
+preprocessing costs. For implementation details, see the
+[tutorials](doc/tutorial/README.md).
 
 ## Running the benchmarks
 
