@@ -4,6 +4,7 @@
 
 | I want to… | Start here |
 | --- | --- |
+| Track adoption and integration work | [Deployment, build costs, quick start and detection](p12-adoption.md) |
 | Build an application | [Include the headers or use CMake](../README.md#usage) · [Examples](../examples/) |
 | Check operator support | [Core and Imgproc API coverage](opencv-core-imgproc-api-coverage.md) · [Core limits](../include/cvh/core/readme.md) · [Imgproc limits](../include/cvh/imgproc/readme.md) |
 | Work with image buffers | [Mat ownership, strides and ROI](mat-contract-v1.md) · [Image codecs](../include/cvh/imgcodecs/readme.md) · [Window display](../include/cvh/highgui/readme.md) |

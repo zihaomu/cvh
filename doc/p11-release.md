@@ -10,7 +10,7 @@ fixed during measurement. Revalidate any change to those inputs.
 | --- | --- | --- |
 | P11.1 · Scope | Complete | Consolidate docs, freeze API, pass the documentation checks. |
 | P11.2 · Full comparison | Complete | Three single-thread Release Auto runs on M5 and EPYC, matching metadata, raw data, reports and README. |
-| P11.3 · Regression review | Tools and F32 merged · release blocked | Check internal regressions, the 76 retained Core cases and PF1–PF6 in both cache modes. Keep failed gates visible. |
+| P11.3 · Regression review | Post-merge verification in progress · release blocked | Check internal regressions, the 76 retained Core cases and PF1–PF6 in both cache modes. Keep failed gates visible. |
 | P11.4 · Distribution | Preflight passed | Verify platform CI, sanitizers, upstream comparisons and external consumers of the source archive. |
 | P11.5 · Release materials | Preflight passed | Prepare CHANGELOG.md, CONTRIBUTING.md, SECURITY.md, release notes and a versioned archive with independent checksum verification. |
 | P11.6 · Publication | On hold | Resolve release blockers, verify the final revision and obtain publication approval before tagging or publishing. |
@@ -50,6 +50,7 @@ The switch from Xeon to EPYC prevents a direct Linux regression comparison.
 | O · Standalone timing tools | Merged · `e312dab` | Replay archived measurements without product or test inventory changes. Verify the tool suite, independent review and CI. |
 | P · F32 integration | Merged · `a287879` | Separate noise from recurring collateral losses. Review the exact product diff, retained evidence, risks and CI independently. |
 | Q · Accumulate candidate | Complete · #29 blocked | Check the four EPYC Weighted misses against original binaries and controls. Keep the measured patch separate for review. |
+| R · Post-merge readiness | In progress | Rebuild and measure the integrated headers on M5 and EPYC, verify Core stability, rerun the six Pipeline recipes and validate the package externally. Keep unresolved gates visible. |
 
 Keep the pre-P10 and frozen comparisons distinct. Use a same-binary control
 to characterize measurement scatter. Neither a noisy control nor a favorable
