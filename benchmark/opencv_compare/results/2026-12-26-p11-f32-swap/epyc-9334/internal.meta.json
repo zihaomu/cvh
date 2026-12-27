@@ -1,0 +1,49 @@
+{
+  "host": "epyc-9334",
+  "baseline": "13902c23884d849bf4953f2049db012c7295ea7e",
+  "candidate": "1545feff58b0d90df3aad30d8f5740bf68894453",
+  "header_sha256": "c5c1ea17e66ed3ff173245eb57becc5550a18396258ecdb62002901d84fabc30",
+  "reference": "d48bf69f65444a13f8a34b8982b083c1b78fa0e8",
+  "driver": "internal",
+  "flags": "--profile stable --warmup 2 --iters 20 --repeats 5",
+  "cpu": "24",
+  "order": [
+    "abc",
+    "cba",
+    "cab",
+    "bac",
+    "acb",
+    "bca"
+  ],
+  "binary_sha256": {
+    "a": "42c6915aca57e0417a9a00fef4069e401e494bcec6f74a09e819be925125db9a",
+    "b": "88344158e90edf903c89303aab62a7bcfc04680a99f5c4f722209df64b6ed772",
+    "c": "42c6915aca57e0417a9a00fef4069e401e494bcec6f74a09e819be925125db9a"
+  },
+  "limit": "0.08",
+  "results": {
+    "candidate": {
+      "valid": 204,
+      "unsupported": 1,
+      "comparisons": 1224,
+      "misses": 49,
+      "repeated": 0,
+      "exit_code": 1,
+      "checksum": "matched"
+    },
+    "control": {
+      "valid": 204,
+      "unsupported": 1,
+      "comparisons": 1224,
+      "misses": 26,
+      "repeated": 0,
+      "exit_code": 1,
+      "checksum": "matched"
+    }
+  },
+  "files": {
+    "internal.zip": "f72f66b9d927afee0780098d806f0a7e57342e724c3b188dacd0801e444cd262",
+    "internal.csv": "a5185522a1f6871a7b3e1e09ff04766dff52a17fb2f1ab484116ee4f00067a37",
+    "internal-swap.csv": "7e3400c265fa7314575a7c794f1fc1754a983949a24dcab7263af67d87e17ca4"
+  }
+}

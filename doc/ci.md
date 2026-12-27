@@ -42,10 +42,11 @@ CVH_ENABLE_OPTIMIZATION=ON
 7. explicit Core and Imgproc GoogleTest XML generation;
 8. architecture-aware test-count and zero-skip validation.
 
-Both architectures must execute exactly 234 Core tests and 236 Imgproc
+Both architectures must execute exactly 234 Core tests and 238 Imgproc
 tests with zero failures and zero skips. The [test inventory](../test/ci/header_gate_expectations.json)
-includes the in-place F32 color swap on a non-contiguous ROI. When adding a
-test, verify both architecture entries against the GoogleTest XML reports.
+includes the in-place F32 color swap, forced dispatch and tail cases, and
+all four Accumulate operations on strided ROIs with and without a mask. Verify both architecture entries against the
+GoogleTest XML reports when adding a test.
 
 The build covers `cvh::headers`, `cvh::highgui`, scalar fallback, OpenCV UI,
 and compiled specialized ISA paths applicable to the runner. It does not build
@@ -153,6 +154,10 @@ and checks the distinction between a measured slowdown and invalid data.
 A green replay confirms the expected verdicts, including historical failures.
 The same job runs `python3 -B benchmark/common/test_gcc_layout.py` to
 verify address coverage, measurement order and the per-pair limit.
+It also tests the [merge review](../benchmark/readme.md#性能优化的合入裁决)
+against archived runs and a controlled test fixture. A successful test
+of the manual review path still requires the measured report to exit 1.
+CI neither signs off an exception nor clears a performance gate.
 Dedicated hosts measure [new timings](../benchmark/readme.md#配对验收)
 and [layout sensitivity](../benchmark/readme.md#gcc-链接布局对照).
 

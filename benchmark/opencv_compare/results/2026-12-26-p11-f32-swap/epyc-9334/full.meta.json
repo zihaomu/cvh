@@ -1,0 +1,47 @@
+{
+  "host": "epyc-9334",
+  "baseline": "13902c23884d849bf4953f2049db012c7295ea7e",
+  "candidate": "1545feff58b0d90df3aad30d8f5740bf68894453",
+  "header_sha256": "c5c1ea17e66ed3ff173245eb57becc5550a18396258ecdb62002901d84fabc30",
+  "reference": "d48bf69f65444a13f8a34b8982b083c1b78fa0e8",
+  "driver": "full",
+  "flags": "--profile full --impl cvh_auto --threads 1 --warmup 2 --iters 10 --repeats 5",
+  "cpu": "40",
+  "order": [
+    "abc",
+    "cba",
+    "cab",
+    "bac",
+    "acb",
+    "bca"
+  ],
+  "binary_sha256": {
+    "a": "5553b5142429af8ed000018cfb5efe11be6e4471c9ee35892426d19ebe04404f",
+    "b": "5de7d75b941ed496b958fe622a98f1acd1146adc71431d149017ac1dabc23880",
+    "c": "5553b5142429af8ed000018cfb5efe11be6e4471c9ee35892426d19ebe04404f"
+  },
+  "limit": "0.08",
+  "results": {
+    "candidate": {
+      "valid": 369,
+      "unsupported": 1,
+      "comparisons": 2214,
+      "misses": 52,
+      "repeated": 0,
+      "checksum": "not exported by full"
+    },
+    "control": {
+      "valid": 369,
+      "unsupported": 1,
+      "comparisons": 2214,
+      "misses": 38,
+      "repeated": 0,
+      "checksum": "not exported by full"
+    }
+  },
+  "files": {
+    "full.zip": "dd9dbedf6e665d2ed503caab3c30cd23757cffebea1af1f760828c4772881bc2",
+    "full.csv": "4ca7fc6c4372a706d1c28d1068611edd11bfb0eeb780f0f6f0d31a355e9de024",
+    "full-swap.csv": "2aea6b88eebe1b3980b45da9c985e64e111a2a08be82c8216a7ca525be28e197"
+  }
+}
