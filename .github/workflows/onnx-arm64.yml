@@ -6,6 +6,8 @@ on:
       - .github/workflows/onnx-arm64.yml
       - examples/CMakeLists.txt
       - examples/onnx_classifier.cpp
+      - examples/onnx_yolox.cpp
+      - scripts/check_onnx_yolox.py
       - scripts/check_onnx_camera.py
       - include/cvh/**
       - test/imgproc/data/opencv_extra/cv/shared/fruits.png
@@ -62,3 +64,16 @@ jobs:
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/bear.nv12" https://raw.githubusercontent.com/chromium/chromium/ee69c5cc8f1b04eafe4b1a6e3c5a77b15b078df4/media/test/data/bear_320x192.nv12.yuv
           python3 scripts/check_onnx_camera.py "$RUNNER_TEMP/model.onnx" "$RUNNER_TEMP/bear.nv12" \
             build-ON/onnx_classifier build-OFF/onnx_classifier
+      - name: Verify YOLOX-Nano detections with optimization on and off
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -o yolox.onnx https://github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0/yolox_nano.onnx
+          curl -fsSL --retry 3 -o dog.jpg https://raw.githubusercontent.com/Megvii-BaseDetection/YOLOX/6ddff4824372906469a7fae2dc3206c7aa4bbaee/assets/dog.jpg
+          echo 'c789161ed43c8269fcd4e67c67eeeb4e80c622da2eb296a20bc6007bd18a0b7d  yolox.onnx' | sha256sum -c -
+          echo '5a9522051c3cec2bbd2f6323fccba32e8fbf3ddcc2b3e2fd46b04c720bc6f866  dog.jpg' | sha256sum -c -
+          cd "$GITHUB_WORKSPACE"
+          for opt in ON OFF; do
+            cmake --build "build-$opt" --target onnx_yolox --parallel 2
+          done
+          python3 scripts/check_onnx_yolox.py "$RUNNER_TEMP/yolox.onnx" "$RUNNER_TEMP/dog.jpg" \
+            "$RUNNER_TEMP/model.onnx" build-ON/onnx_yolox build-OFF/onnx_yolox

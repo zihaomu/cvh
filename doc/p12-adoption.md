@@ -10,7 +10,7 @@ already available to the application developer.
 | P12.1 · Deployment | [Harness verified on M5](../benchmark/deployment/README.md) · cross-host report pending | Compare identical applications built with cvh, static OpenCV and shared OpenCV. Verify outputs, inspect actual runtime dependencies and count bundled libraries once. |
 | P12.2 · Build and memory | [Runner implemented](../benchmark/deployment/README.md#build-cost-and-memory) · measurements pending | Measure clean and incremental consumer builds, compiler peak memory and runtime peak memory. Keep repeated raw samples and build metadata. |
 | P12.3 · Getting started | In progress | Run the documented example from a checkout without OpenCV. Lead with integration, deployment trade-offs and a runnable example. |
-| P12.4 · Object detection | In progress | Run a pinned YOLO model with optional ONNX Runtime, validate preprocessing, decode and suppress boxes, and save an annotated image. Keep the default build independent of both runtimes. |
+| P12.4 · Object detection | M5 inference verified · cross-platform tests pending | Run a pinned YOLO model with optional ONNX Runtime, validate preprocessing, decode and suppress boxes, and save an annotated image. Keep the default build independent of both runtimes. |
 
 ## P12.1 · Runtime payload
 
@@ -26,3 +26,10 @@ Collect three rotations on each host, after the performance suites finish.
 Validate exact target files and compiler settings, measure compiler and
 runtime RSS independently and verify each application after relinking.
 Keep the raw order alongside the medians. No threshold selects a winner.
+
+## P12.4 · Detection
+
+The [YOLOX-Nano example](yolox.md) runs independently of the classifier.
+Both optimization modes on M5 produced the same three classes, boxes and
+annotated PNG on the pinned input. It uses cvh resize and writes planar
+BGR values into the runtime tensor. No model files ship with the headers.
