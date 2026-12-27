@@ -54,6 +54,9 @@ compares the original Release binaries and controlled kernel positions.
 The [merge review](2026-12-27-p11-merge-review/README.md) pairs each
 host's earlier F32 swap and Accumulate measurements with a second
 independent series and retains the original gate decisions.
+The [F32 integration review](2026-12-27-p11-f32-review/README.md)
+covers the earlier target timing anomaly and M5 reverse controls.
+It quantifies the measured costs for EPYC sparse labeling and pyrUp.
 
 #### How to read the results
 
