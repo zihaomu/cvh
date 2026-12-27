@@ -9,8 +9,8 @@ fixed during measurement. Revalidate any change to those inputs.
 | Step | Status | Exit criteria |
 | --- | --- | --- |
 | P11.1 · Scope | Complete | Consolidate docs, freeze API, pass the documentation checks. |
-| P11.2 · Full comparison | Complete | Three single-thread Release Auto runs on M5 and EPYC, matching metadata, raw data, reports and README. |
-| P11.3 · Regression review | Post-merge verification in progress · release blocked | Check internal regressions, the 76 retained Core cases and PF1–PF6 in both cache modes. Keep failed gates visible. |
+| P11.2 · Full comparison | Refreshed · 7345410 | Three single-thread Release Auto runs on M5 and EPYC, matching metadata, raw data, reports and README. |
+| P11.3 · Regression review | Internal rerun in progress · release blocked | Check internal regressions, the 76 retained Core cases and PF1–PF6 in both cache modes. Keep failed gates visible. |
 | P11.4 · Distribution | Preflight passed | Verify platform CI, sanitizers, upstream comparisons and external consumers of the source archive. |
 | P11.5 · Release materials | Preflight passed | Prepare CHANGELOG.md, CONTRIBUTING.md, SECURITY.md, release notes and a versioned archive with independent checksum verification. |
 | P11.6 · Publication | On hold | Resolve release blockers, verify the final revision and obtain publication approval before tagging or publishing. |
@@ -23,7 +23,34 @@ release artifact. A passing operator comparison alone cannot authorize release.
 
 ## P11.2 measurements
 
-The [six full runs](../benchmark/opencv_compare/results/README.md#current-snapshot)
+### Post-merge checks
+
+The [new full runs](../benchmark/opencv_compare/results/README.md#current-snapshot)
+use 7345410 after the F32 integration. OpenCV time divided by cvh time
+averaged 1.0317× geometrically on M5 and 0.8258× on EPYC. The 578 inputs
+matched before and after collection. Every run had 369 comparable cases
+and one unsupported reference. The 76 [retained Core cases](../benchmark/opencv_compare/results/2026-12-27-product-auto/retained/stability.en.md)
+kept their checksums and NEON paths. On the shared M5, 35 still exceeded
+5% spread. The isolated ARM64 stability requirement remains open.
+
+Three new sessions per host used the [same settings](#pipeline-results).
+Every one of the 144 rows per host passed the scalar oracle. All 36
+fused Auto executions per host retained zero workspace, intermediate
+frames and allocations. No timing exception applies.
+
+| Source | Hot | Streaming | CV over 3% | Passing combinations |
+| --- | ---: | ---: | ---: | ---: |
+| [Apple M5](../benchmark/results/opencv/pipeline/stable/2026-12-27-p11/apple-m5/proof.en.md) | 1.415× | 1.318× | 93/144 | 0/12 |
+| [EPYC 9334](../benchmark/results/opencv/pipeline/stable/2026-12-27-p11/epyc-9334/proof.en.md) | 0.891× | 0.884× | 36/144 | 0/12 |
+
+The archived Pipeline metadata supplies the verified revision, OpenCV
+paths and host label for fields the executable left at their defaults.
+The aggregate CSVs reproduced the originals byte for byte on replay.
+The older P11.3 tables below describe earlier builds.
+
+### Initial comparison
+
+The [six full runs](../benchmark/opencv_compare/results/README.md#historical-snapshots)
 used cvh `5313fc2` and OpenCV `d48bf69`. Each host recorded 369 valid cases and
 one unsupported BGR-to-NV12 reference. The geometric mean of OpenCV time
 divided by cvh time was 1.0201× on M5 and 0.8175× on EPYC 9334.
@@ -50,7 +77,7 @@ The switch from Xeon to EPYC prevents a direct Linux regression comparison.
 | O · Standalone timing tools | Merged · `e312dab` | Replay archived measurements without product or test inventory changes. Verify the tool suite, independent review and CI. |
 | P · F32 integration | Merged · `a287879` | Separate noise from recurring collateral losses. Review the exact product diff, retained evidence, risks and CI independently. |
 | Q · Accumulate candidate | Complete · #29 blocked | Check the four EPYC Weighted misses against original binaries and controls. Keep the measured patch separate for review. |
-| R · Post-merge readiness | In progress | Rebuild and measure the integrated headers on M5 and EPYC, verify Core stability, rerun the six Pipeline recipes and validate the package externally. Keep unresolved gates visible. |
+| R · Post-merge readiness | Auto, Core stability and Pipeline measured · internal and packaging in progress | Rebuild and measure the integrated headers on M5 and EPYC, verify Core stability, rerun the six Pipeline recipes and validate the package externally. Keep unresolved gates visible. |
 
 Keep the pre-P10 and frozen comparisons distinct. Use a same-binary control
 to characterize measurement scatter. Neither a noisy control nor a favorable

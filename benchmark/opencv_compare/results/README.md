@@ -2,22 +2,26 @@
 
 ## Current Snapshot
 
-### 2026-12-25 · cvh vs OpenCV 4.14.0-pre
+### 2026-12-27 · cvh vs OpenCV 4.14.0-pre
 
-Both hosts compared [cvh `5313fc2`](https://github.com/zihaomu/cvh/commit/5313fc211f292899957a362a2f67ade99303a779)
+Both hosts compared [cvh `7345410`](https://github.com/zihaomu/cvh/commit/734541064ff85540b724a2a0535fb7a2917bf916)
 with [OpenCV `d48bf69`](https://github.com/opencv/opencv/commit/d48bf69f65444a13f8a34b8982b083c1b78fa0e8).
 The [README](../../../README.md#performance-vs-opencv) highlights selected
 operations. These totals include every valid case. Ratios above 1 favor cvh.
 
 | Full report | Geometric mean | Median | Core · 183 | Imgproc · 186 | cvh faster |
 | :--- | ---: | ---: | ---: | ---: | ---: |
-| [Apple M5 · macOS](2026-12-25-apple-m5-auto-opencv-upstream-performance.en.md) | 1.0201× | 0.8904× | 0.9384× | 1.1074× | 127/369 |
-| [EPYC 9334 · Linux](2026-12-25-epyc-9334-auto-opencv-upstream-performance.en.md) | 0.8175× | 0.8410× | 0.7581× | 0.8805× | 114/369 |
+| [Apple M5 · macOS](2026-12-27-apple-m5-auto-opencv-upstream-performance.en.md) | 1.0317× | 0.9019× | 0.9577× | 1.1101× | 127/369 |
+| [EPYC 9334 · Linux](2026-12-27-epyc-9334-auto-opencv-upstream-performance.en.md) | 0.8258× | 0.8353× | 0.7603× | 0.8958× | 112/369 |
 
 | Source runs | Geometric means for runs 1 · 2 · 3 | Paired summary |
 | :--- | :--- | :--- |
-| [Apple M5 · macOS](2026-12-25-product-auto/apple-m5/) | 1.0203× · 1.0222× · 1.0101× | [CSV](2026-12-25-apple-m5-auto-opencv-upstream-performance.csv) · [Metadata](2026-12-25-apple-m5-auto-opencv-upstream-performance.meta.json) |
-| [EPYC 9334 · Linux](2026-12-25-product-auto/epyc-9334/) | 0.8170× · 0.8177× · 0.8200× | [CSV](2026-12-25-epyc-9334-auto-opencv-upstream-performance.csv) · [Metadata](2026-12-25-epyc-9334-auto-opencv-upstream-performance.meta.json) |
+| [Apple M5 · macOS](2026-12-27-product-auto/apple-m5/) | 1.0238× · 1.0334× · 1.0290× | [CSV](2026-12-27-apple-m5-auto-opencv-upstream-performance.csv) · [Metadata](2026-12-27-apple-m5-auto-opencv-upstream-performance.meta.json) |
+| [EPYC 9334 · Linux](2026-12-27-product-auto/epyc-9334/) | 0.8240× · 0.8260× · 0.8259× | [CSV](2026-12-27-epyc-9334-auto-opencv-upstream-performance.csv) · [Metadata](2026-12-27-epyc-9334-auto-opencv-upstream-performance.meta.json) |
+
+The [post-merge retained Core runs](2026-12-27-product-auto/retained/stability.en.md)
+and [Pipeline results](../../../doc/p11-release.md#post-merge-checks)
+keep the publication decision separate from this comparison.
 
 See the [P11 regression review](2026-12-25-p11-regressions/README.md)
 for the pre-P10 comparison, M5 stability and the failed latency gates.
@@ -94,7 +98,7 @@ load. The proposal stays in draft.
   imgproc without LAPACK. IPP and OpenCL were off on both hosts. The Linux
   sources were exports. Git returned `unknown` for both revisions. The
   metadata records the pinned OpenCV export and the cvh revision verified
-  against [578 input hashes](2026-12-25-product-auto/compare-inputs.sha256)
+  against [578 input hashes](2026-12-27-product-auto/compare-inputs.sha256)
   before and after collection. The Linux dirty flags are runner defaults
   for exports. The December 23 Xeon figures use a different host and build.
 - [Reproduce or re-render the comparison](../README.md#reproduce-a-full-snapshot)
@@ -114,6 +118,23 @@ combinations. The [P10.5 retest](2026-12-24-p10/overlap.csv) and
 rows after the overlapping-ROI fix. These are latency reductions relative to cvh. The December 25 full suite above compares the same two hosts with OpenCV.
 
 ## Historical Snapshots
+
+### 2026-12-25 · cvh vs OpenCV 4.14.0-pre
+
+Both hosts compared [cvh `5313fc2`](https://github.com/zihaomu/cvh/commit/5313fc211f292899957a362a2f67ade99303a779)
+with [OpenCV `d48bf69`](https://github.com/opencv/opencv/commit/d48bf69f65444a13f8a34b8982b083c1b78fa0e8).
+These totals include every valid case. Ratios above 1 favor cvh.
+
+| Full report | Geometric mean | Median | Core · 183 | Imgproc · 186 | cvh faster |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| [Apple M5 · macOS](2026-12-25-apple-m5-auto-opencv-upstream-performance.en.md) | 1.0201× | 0.8904× | 0.9384× | 1.1074× | 127/369 |
+| [EPYC 9334 · Linux](2026-12-25-epyc-9334-auto-opencv-upstream-performance.en.md) | 0.8175× | 0.8410× | 0.7581× | 0.8805× | 114/369 |
+
+| Source runs | Geometric means for runs 1 · 2 · 3 | Paired summary |
+| :--- | :--- | :--- |
+| [Apple M5 · macOS](2026-12-25-product-auto/apple-m5/) | 1.0203× · 1.0222× · 1.0101× | [CSV](2026-12-25-apple-m5-auto-opencv-upstream-performance.csv) · [Metadata](2026-12-25-apple-m5-auto-opencv-upstream-performance.meta.json) |
+| [EPYC 9334 · Linux](2026-12-25-product-auto/epyc-9334/) | 0.8170× · 0.8177× · 0.8200× | [CSV](2026-12-25-epyc-9334-auto-opencv-upstream-performance.csv) · [Metadata](2026-12-25-epyc-9334-auto-opencv-upstream-performance.meta.json) |
+
 
 ### 2026-12-23 · cvh vs OpenCV 4.14.0-pre
 
