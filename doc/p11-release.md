@@ -10,7 +10,7 @@ fixed during measurement. Revalidate any change to those inputs.
 | --- | --- | --- |
 | P11.1 · Scope | Complete | Consolidate docs, freeze API, pass the documentation checks. |
 | P11.2 · Full comparison | Complete | Three single-thread Release Auto runs on M5 and EPYC, matching metadata, raw data, reports and README. |
-| P11.3 · Regression review | Review verified · timing blocked | Check internal regressions, the 76 retained Core cases and PF1–PF6 in both cache modes. Keep failed gates visible. |
+| P11.3 · Regression review | Separating tool and product reviews · release blocked | Check internal regressions, the 76 retained Core cases and PF1–PF6 in both cache modes. Keep failed gates visible. |
 | P11.4 · Distribution | Preflight passed | Verify platform CI, sanitizers, upstream comparisons and external consumers of the source archive. |
 | P11.5 · Release materials | Preflight passed | Prepare CHANGELOG.md, CONTRIBUTING.md, SECURITY.md, release notes and a versioned archive with independent checksum verification. |
 | P11.6 · Publication | On hold | Resolve release blockers, verify the final revision and obtain publication approval before tagging or publishing. |
@@ -47,6 +47,9 @@ The switch from Xeon to EPYC prevents a direct Linux regression comparison.
 | L · Review of confirmed layout effects | Complete · no waiver | Specify reproducible checks for matched placement, reversal and controls. Exercise the EPYC case and invalid evidence while retaining the original 8% verdict. |
 | M · C++ Accumulate dispatch | Complete · both patches withdrawn | Move operation selection outside the vector loop without duplicating kernels. Verify the four operations, scalar fallback, masks, tails and ROI. Check generated code and run six paired Release rounds on M5 and EPYC. Preserve the 8% gate and withdraw a failed candidate. |
 | N · Merge review for layout effects | Complete · no exception granted | Test an explicit decision for confirmed collateral placement effects against the F32 swap and Accumulate archives. Preserve every 8% comparison, reject incomplete evidence and keep publication separate. |
+| O · Standalone timing tools | 24 tests passed · pending review and CI | Replay archived measurements without product or test inventory changes. Verify the tool suite, independent review and CI. |
+| P · F32 integration | In progress | Separate noise from recurring collateral losses. Review the exact product diff, retained evidence, risks and CI independently. |
+| Q · Accumulate candidate | In progress | Check the four EPYC Weighted misses against original binaries and controls. Keep the measured patch separate for review. |
 
 Keep the pre-P10 and frozen comparisons distinct. Use a same-binary control
 to characterize measurement scatter. Neither a noisy control nor a favorable
@@ -123,6 +126,10 @@ The layout tool merged in [PR #25](https://github.com/zihaomu/cvh/pull/25)
 after [all six jobs passed](https://github.com/zihaomu/cvh/actions/runs/51744501285).
 
 ### F32 swap candidate
+
+Sections E through N describe the [experimental branch at f5612bb](https://github.com/zihaomu/cvh/tree/f5612bb46a93b3b3053cbe152bc5f8f6ef21f7f8). Use that revision for the
+candidate headers, tests and relative links in the dated studies.
+The standalone tooling change leaves the main product and test inventory intact.
 
 The [three-channel path](../include/cvh/imgproc/detail/cvtcolor_rgb_gray.hpp)
 uses the existing AVX2 runtime check for groups of eight pixels. Each
@@ -265,10 +272,9 @@ exact trial patches in the evidence archives.
 
 The [decision procedure](../benchmark/readme.md#性能优化的合入裁决)
 replays two independent six-round series, checks declared targets at
-all covered sizes and preserves every 8% failure. Only a confirmed
-non-target effect within the reproduced range can go to manual review.
-It still returns 1 and requires separate technical and maintainer
-sign-off for that revision. No release exception applies.
+all covered sizes and preserves every 8% failure. The original strict
+report is retained below. The subsequent integration review records
+controls, residual risk and a separate decision. No release exception applies.
 
 The [two-host review](../benchmark/opencv_compare/results/2026-12-27-p11-merge-review/README.md)
 found 0/24 default F32 swap misses across M5 and EPYC. Both hosts
@@ -277,6 +283,15 @@ and the observed loss exceeded the restored effect. Weighted had
 0/72 default misses across three sizes but 4/72 EPYC layout misses
 on the target itself. M5 also showed large same-binary variation.
 Keep PR #27 in draft and both Accumulate patches withdrawn.
+
+### Standalone timing tools
+
+Keep the linked studies as replay fixtures. The attribution and review
+commands and their tests run against the archived executables' measurements.
+They do not require either proposed optimization in the build. Verify the
+full comparison inventory, checksums, route notes and all historical
+exit codes. The two product decisions remain independent of this change.
+Only independent review and a green CI run authorize the tooling merge.
 
 ## P11.3 report validation
 

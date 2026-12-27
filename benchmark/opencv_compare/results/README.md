@@ -31,6 +31,9 @@ The [GCC layout study](2026-12-25-p11-layout/README.md) checks which EPYC
 regressions persist when identical objects move to different addresses.
 The [independent controls](2026-12-25-p11-layout/README.md#odd-size-copy-and-decision)
 leave both product changes on hold.
+For the December 26–27 candidate studies use the [experimental tree](https://github.com/zihaomu/cvh/tree/f5612bb46a93b3b3053cbe152bc5f8f6ef21f7f8)
+and its [Accumulate test fixture](https://github.com/zihaomu/cvh/blob/f5612bb46a93b3b3053cbe152bc5f8f6ef21f7f8/test/imgproc/arithmetic/accumulate_test.cpp)
+when following links into candidate source files.
 The [December 26 F32 vector candidate](2026-12-26-p11-f32-swap/README.md) improved
 swap latency on both platforms. Its internal timing gates remain open.
 The [single-case checks](2026-12-26-p11-f32-swap-isolation/README.md)
