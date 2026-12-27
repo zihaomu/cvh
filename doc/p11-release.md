@@ -10,7 +10,7 @@ fixed during measurement. Revalidate any change to those inputs.
 | --- | --- | --- |
 | P11.1 · Scope | Complete | Consolidate docs, freeze API, pass the documentation checks. |
 | P11.2 · Full comparison | Complete | Three single-thread Release Auto runs on M5 and EPYC, matching metadata, raw data, reports and README. |
-| P11.3 · Regression review | Separating tool and product reviews · release blocked | Check internal regressions, the 76 retained Core cases and PF1–PF6 in both cache modes. Keep failed gates visible. |
+| P11.3 · Regression review | Tools and F32 merged · release blocked | Check internal regressions, the 76 retained Core cases and PF1–PF6 in both cache modes. Keep failed gates visible. |
 | P11.4 · Distribution | Preflight passed | Verify platform CI, sanitizers, upstream comparisons and external consumers of the source archive. |
 | P11.5 · Release materials | Preflight passed | Prepare CHANGELOG.md, CONTRIBUTING.md, SECURITY.md, release notes and a versioned archive with independent checksum verification. |
 | P11.6 · Publication | On hold | Resolve release blockers, verify the final revision and obtain publication approval before tagging or publishing. |
@@ -37,7 +37,7 @@ The switch from Xeon to EPYC prevents a direct Linux regression comparison.
 | B · Repeated regressions | Rechecked · no product change accepted | Use identical inputs and alternating pairs to recheck the EPYC color, threshold and pyramid cases. Test in-place RGB swaps, tails and ROI. Reject collateral regressions. |
 | C · GCC layout | Complete · no compiler flag change | Relink identical objects, verify actual addresses and quantify timing changes without editing the kernels. Compare pre-P10 with the current headers independently. Preserve the 8% gate. |
 | D · Independent retest | Complete · neither edit accepted | Recheck the two-pixel F32 swap and the standalone shorter pyramid loop over all layouts with the same cases, checksums and dispatch. |
-| E · F32 BGR ↔ RGB | Correctness passed · timing blocked | Verify AVX2 and Universal Intrinsics with scalar fallback, unaligned and in-place ROI, tails and OpenCV. Compare default Release builds on EPYC and M5. Retain the 8% limit. |
+| E · F32 BGR ↔ RGB | Integrated in P · release gate open | Verify AVX2 and Universal Intrinsics with scalar fallback, unaligned and in-place ROI, tails and OpenCV. Compare default Release builds on EPYC and M5. Retain the 8% limit. |
 | F · Isolate timing misses | Complete · timing blocked | Recheck all cases with prior misses on the original binaries. Time cases with three or more misses separately. Verify inputs, routes and checksums and keep the 8% paired gate unchanged. |
 | G · Timing attribution | Verified · timing blocked | Separate persistent candidate losses, layout sensitivity and same-binary variation. Validate paired evidence and retain every 8% breach. |
 | H · M5 Bayer and accumulate | Complete · spikes unresolved | Hold Release binaries and inputs fixed across preceding workload, cache pressure and buffer reuse controls. Verify output hashes, routes and repeated paired results. |
@@ -47,9 +47,9 @@ The switch from Xeon to EPYC prevents a direct Linux regression comparison.
 | L · Review of confirmed layout effects | Complete · no waiver | Specify reproducible checks for matched placement, reversal and controls. Exercise the EPYC case and invalid evidence while retaining the original 8% verdict. |
 | M · C++ Accumulate dispatch | Complete · both patches withdrawn | Move operation selection outside the vector loop without duplicating kernels. Verify the four operations, scalar fallback, masks, tails and ROI. Check generated code and run six paired Release rounds on M5 and EPYC. Preserve the 8% gate and withdraw a failed candidate. |
 | N · Merge review for layout effects | Complete · no exception granted | Test an explicit decision for confirmed collateral placement effects against the F32 swap and Accumulate archives. Preserve every 8% comparison, reject incomplete evidence and keep publication separate. |
-| O · Standalone timing tools | Approved · CI required | Replay archived measurements without product or test inventory changes. Verify the tool suite, independent review and CI. |
-| P · F32 integration | Integration approved · CI required | Separate noise from recurring collateral losses. Review the exact product diff, retained evidence, risks and CI independently. |
-| Q · Accumulate candidate | EPYC controls running | Check the four EPYC Weighted misses against original binaries and controls. Keep the measured patch separate for review. |
+| O · Standalone timing tools | Merged · `e312dab` | Replay archived measurements without product or test inventory changes. Verify the tool suite, independent review and CI. |
+| P · F32 integration | Merged · `a287879` | Separate noise from recurring collateral losses. Review the exact product diff, retained evidence, risks and CI independently. |
+| Q · Accumulate candidate | Complete · #29 blocked | Check the four EPYC Weighted misses against original binaries and controls. Keep the measured patch separate for review. |
 
 Keep the pre-P10 and frozen comparisons distinct. Use a same-binary control
 to characterize measurement scatter. Neither a noisy control nor a favorable
@@ -151,8 +151,8 @@ checks with optimization off.
 The [paired F32 results](../benchmark/opencv_compare/results/2026-12-26-p11-f32-swap/README.md) show
 60.7% less full-driver latency on EPYC and 23.4% less on M5 at 640×480.
 The target improved in every pair. The internal suite still had 49/1,224
-misses on EPYC and 114/1,224 on M5. Keep the change on its own branch
-until the paired gate passes. No public comparison or tag changes.
+misses on EPYC and 114/1,224 on M5. The candidate remained on its own branch
+pending the later integration review. No public comparison or tag changes.
 
 ### Independent checks of other operators
 
@@ -167,7 +167,7 @@ On EPYC, moving only the box mean function reproduced about 30 µs of
 adaptive-threshold latency in either build. At matched positions all
 24 candidate comparisons stayed within 8%. The original cross-version
 GCC layout replay rejected the F32 dispatch change and remains invalid.
-Keep the PR in draft. The M5 experiments below check whether the
+The PR stayed in draft for further review. The M5 experiments below check whether the
 preceding workload and buffer reuse explain the full-driver results.
 
 ### Timing attribution
@@ -203,7 +203,7 @@ parity. All 612 instrumented measurements preserved target hashes.
 Accumulate still had two 1.96× spikes. The OpenCV reference also
 slowed by more than 8% in six of the seven Accumulate misses. Check per-call scheduling
 and CPU time on a quiet M5 before changing either kernel. Preserve the
-8% gate, the existing product code and the draft status of PR #27.
+8% gate, the existing product code and the original review record for PR #27.
 
 ### Per-call scheduling on M5
 
@@ -282,7 +282,18 @@ require further review. The EPYC sparse kernel missed 5/6 again
 and the observed loss exceeded the restored effect. Weighted had
 0/72 default misses across three sizes but 4/72 EPYC layout misses
 on the target itself. M5 also showed large same-binary variation.
-Keep PR #27 in draft and both Accumulate patches withdrawn.
+At that stage PR #27 stayed in draft and both Accumulate patches were withdrawn.
+
+### Integration status
+
+[PR #28](https://github.com/zihaomu/cvh/pull/28) merged after
+[all six CI checks](https://github.com/zihaomu/cvh/actions/runs/52082097255)
+passed. The main product tree was unchanged. [PR #27](https://github.com/zihaomu/cvh/pull/27)
+then merged after [all six CI checks](https://github.com/zihaomu/cvh/actions/runs/52083212575)
+and the [ARM64 classifier](https://github.com/zihaomu/cvh/actions/runs/52083212446)
+passed. Its merge tree matches the independently reviewed head `85d81b1`.
+The original 8% failures and release hold remain in effect. The
+[Accumulate proposal](https://github.com/zihaomu/cvh/pull/29) is separate.
 
 ### Standalone timing tools
 
@@ -292,6 +303,18 @@ They do not require either proposed optimization in the build. Verify the
 full comparison inventory, checksums, route notes and all historical
 exit codes. The two product decisions remain independent of this change.
 Only independent review and a green CI run authorize the tooling merge.
+
+### EPYC Accumulate controls
+
+[Four repeat series](../benchmark/opencv_compare/results/2026-12-27-p11-accumulate-controls/README.md)
+used the original 16- and 64-byte links. Weighted missed twice in
+36 forward comparisons, once at the same position and size as before.
+Both failures also exceeded the second baseline. Reverse comparisons
+had no target misses. With a companion on the sibling CPU, focused
+candidate latency reached 1.918–1.979 times the solo value. A second
+core had much less effect. The initial timing records cannot establish
+whether the sibling was active during the four original misses.
+Keep #29 in draft. No Accumulate header change is part of this decision.
 
 ### F32 integration review
 
