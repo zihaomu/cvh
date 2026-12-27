@@ -8,9 +8,9 @@ already available to the application developer.
 | Step | State | Exit criteria |
 | --- | --- | --- |
 | P12.1 · Deployment | [Harness verified on M5](../benchmark/deployment/README.md) · cross-host report pending | Compare identical applications built with cvh, static OpenCV and shared OpenCV. Verify outputs, inspect actual runtime dependencies and count bundled libraries once. |
-| P12.2 · Build and memory | [Runner implemented](../benchmark/deployment/README.md#build-cost-and-memory) · measurements pending | Measure clean and incremental consumer builds, compiler peak memory and runtime peak memory. Keep repeated raw samples and build metadata. |
-| P12.3 · Getting started | [Quick start](../README.md#quick-start) written · smoke tests pending | Run the documented example from a checkout without OpenCV. Lead with integration, deployment trade-offs and a runnable example. |
-| P12.4 · Object detection | M5 inference verified · cross-platform tests pending | Run a pinned YOLO model with optional ONNX Runtime, validate preprocessing, decode and suppress boxes, and save an annotated image. Keep the default build independent of both runtimes. |
+| P12.2 · Build and memory | [M5 measured](../benchmark/deployment/results/2026-12-27/apple-m5/) · Linux pending | Measure clean and incremental consumer builds, compiler peak memory and runtime peak memory. Keep repeated raw samples and build metadata. |
+| P12.3 · Getting started | [Quick start](../README.md#quick-start) passed on M5 · Linux pending | Run the documented example from a checkout without OpenCV. Lead with integration, deployment trade-offs and a runnable example. |
+| P12.4 · Object detection | M5 and Linux ARM64 passed · x86 pending | Run a pinned YOLO model with optional ONNX Runtime, validate preprocessing, decode and suppress boxes, and save an annotated image. Keep the default build independent of both runtimes. |
 
 ## P12.1 · Runtime payload
 
@@ -18,7 +18,13 @@ The first macOS arm64 Release check packaged six working programs. Both
 OpenCV builds matched the complete cvh crop. On the linear resize path,
 19,393 of 150,528 float inputs differed from cvh by one U8 level before
 scaling. Keep the byte comparison and the numerical contract separate.
-The deployment report below will use the same binaries as the cost study.
+[Deployment and output digests](../benchmark/deployment/results/2026-12-27/apple-m5/deployment.csv)
+cover the same builds as the [timing samples](../benchmark/deployment/results/2026-12-27/apple-m5/samples.csv).
+The [manifest](../benchmark/deployment/results/2026-12-27/apple-m5/manifest.json)
+identifies each package. Static OpenCV reports `d48bf69f65` and the shared
+build reports `d48bf69f65-dirty`. Both report 4.14.0 with Core and Imgproc.
+The exact historical local change in the shared build is unknown.
+The OpenCV outputs agree with each other on both workloads.
 
 ## P12.2 · Cost to build and run
 
@@ -33,11 +39,18 @@ within the same second. Wait 1.01 seconds before touching the source,
 outside timing, and still require one compiler RSS record. Discard the
 incomplete attempt.
 
+Apple M5, Apple Clang 21, Release, three rounds. The [medians](../benchmark/deployment/results/2026-12-27/apple-m5/medians.csv)
+show the preprocessing trade-off. cvh saved 54.3% of the payload relative
+to static OpenCV. The full consumer build took 4.05 s versus 0.86 s.
+Incremental builds of the preprocessing file took 3.68 s versus 0.54 s.
+
 ## P12.3 · Quick start
 
 Run the first README commands on a checkout without any optional dependency.
 The Mat consumer must print `parent=90 copy=20`. Then build all three examples
 and check `mat`, `image` and `model_input` from the same build directory.
+The M5 run produced the documented output and passed 3/3. The model
+input executable linked only the system C++ and OS libraries.
 
 ## P12.4 · Detection
 
@@ -50,3 +63,8 @@ The [first ARM64 check](https://github.com/zihaomu/cvh/actions/runs/52115975374)
 reproduced all three boxes. Its missing-image test exposed a platform
 difference in file equivalence checks. Validate input availability before
 testing aliases and preserve an existing PNG on both missing-input paths.
+
+The [fixed Linux ARM64 job](https://github.com/zihaomu/cvh/actions/runs/52116409826)
+passed on the hosted runner. Both modes produced the same three detections
+as the M5. The additional SqueezeNet and recorded camera checks also passed.
+Hosted ARM64 is a compatibility check. Edge device timing remains separate.

@@ -444,6 +444,22 @@ adjacent metadata. Both aggregate CSVs matched the original runs byte for byte.
 
 ## P11.4 distribution checks
 
+### External consumer retest
+
+The unpublished archive of `6669a85` included the optional detector fix.
+All 1,299 Git entries matched by content and executable bit. SHA-256
+`c2768b7b3733ab769a927496f04e561c8a3d61f9f1a2d885a17f0e650a3a3591`
+matched on both hosts. The subsequent `2f6cc09` changed the measurement
+harness and documentation only. This is preflight evidence. Regenerate
+the archive when a publication revision is selected.
+
+On M5 the installed, direct scalar and pinned FetchContent configurations
+each ran all three tests. The installed preview compiled. The checks
+verified include paths, the fetched commit and the absence of a dynamic
+OpenCV or cvh dependency.
+
+### Earlier preflight
+
 Use the [source archive procedure](ci.md#verify-a-local-source-archive).
 Run the examples outside the source tree with an installed package, direct
 headers with optimization disabled and FetchContent pinned to a full Git
