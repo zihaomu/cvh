@@ -57,6 +57,7 @@ independent series and retains the original gate decisions.
 The [F32 integration review](2026-12-27-p11-f32-review/README.md)
 covers the earlier target timing anomaly and M5 reverse controls.
 It quantifies the measured costs for EPYC sparse labeling and pyrUp.
+See the [integration decision and buildPyramid rounding note](../../../doc/p11-release.md#integration-decision--december-27).
 
 #### How to read the results
 

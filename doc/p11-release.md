@@ -47,8 +47,8 @@ The switch from Xeon to EPYC prevents a direct Linux regression comparison.
 | L · Review of confirmed layout effects | Complete · no waiver | Specify reproducible checks for matched placement, reversal and controls. Exercise the EPYC case and invalid evidence while retaining the original 8% verdict. |
 | M · C++ Accumulate dispatch | Complete · both patches withdrawn | Move operation selection outside the vector loop without duplicating kernels. Verify the four operations, scalar fallback, masks, tails and ROI. Check generated code and run six paired Release rounds on M5 and EPYC. Preserve the 8% gate and withdraw a failed candidate. |
 | N · Merge review for layout effects | Complete · no exception granted | Test an explicit decision for confirmed collateral placement effects against the F32 swap and Accumulate archives. Preserve every 8% comparison, reject incomplete evidence and keep publication separate. |
-| O · Standalone timing tools | 24 tests passed · pending review and CI | Replay archived measurements without product or test inventory changes. Verify the tool suite, independent review and CI. |
-| P · F32 integration | Evidence ready · pending approval and CI | Separate noise from recurring collateral losses. Review the exact product diff, retained evidence, risks and CI independently. |
+| O · Standalone timing tools | Approved · CI required | Replay archived measurements without product or test inventory changes. Verify the tool suite, independent review and CI. |
+| P · F32 integration | Integration approved · CI required | Separate noise from recurring collateral losses. Review the exact product diff, retained evidence, risks and CI independently. |
 | Q · Accumulate candidate | EPYC controls running | Check the four EPYC Weighted misses against original binaries and controls. Keep the measured patch separate for review. |
 
 Keep the pre-P10 and frozen comparisons distinct. Use a same-binary control
@@ -309,6 +309,23 @@ the F32-only test inventory of `bd92e58`. Both local optimization modes
 passed 237 Imgproc and 48 differential tests. The extra Accumulate ROI
 test belongs with its own candidate. Keep the strict timing report and
 release hold in force regardless of the merge decision.
+
+### Integration decision · December 27
+
+Independent review approved the [tools at 126e2c2](https://github.com/zihaomu/cvh/pull/28)
+and the separate [F32 product diff through 793bd47](https://github.com/zihaomu/cvh/pull/27),
+subject to passing CI in that order. The delegated review covered
+15 measured series, 408 stable and 738 full comparisons by case, the
+reverse controls and all eight normalized pyrUp disassemblies.
+It accepts the EPYC sparse and pyrUp costs above for this change only.
+The Imgproc maintainer should reopen or revert for a repeat target
+loss, a correctness or dispatch mismatch, or sustained algorithm loss
+at matched positions. The strict machine verdict remains `retest`.
+
+Reading note for the dated F32 review, the EPYC 1080p buildPyramid
+ratio in J was [1.118488×](../benchmark/opencv_compare/results/2026-12-27-p11-f32-review/review.csv).
+At three decimals it rounds to 1.118×. The prose rounded this up by
+0.001. No comparison, digest or decision changes.
 
 ## P11.3 report validation
 
