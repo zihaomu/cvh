@@ -10,7 +10,7 @@ fixed during measurement. Revalidate any change to those inputs.
 | --- | --- | --- |
 | P11.1 · Scope | Complete | Consolidate docs, freeze API, pass the documentation checks. |
 | P11.2 · Full comparison | Complete | Three single-thread Release Auto runs on M5 and EPYC, matching metadata, raw data, reports and README. |
-| P11.3 · Regression review | Separating tool and product reviews · release blocked | Check internal regressions, the 76 retained Core cases and PF1–PF6 in both cache modes. Keep failed gates visible. |
+| P11.3 · Regression review | Tools and F32 merged · release blocked | Check internal regressions, the 76 retained Core cases and PF1–PF6 in both cache modes. Keep failed gates visible. |
 | P11.4 · Distribution | Preflight passed | Verify platform CI, sanitizers, upstream comparisons and external consumers of the source archive. |
 | P11.5 · Release materials | Preflight passed | Prepare CHANGELOG.md, CONTRIBUTING.md, SECURITY.md, release notes and a versioned archive with independent checksum verification. |
 | P11.6 · Publication | On hold | Resolve release blockers, verify the final revision and obtain publication approval before tagging or publishing. |
@@ -37,7 +37,7 @@ The switch from Xeon to EPYC prevents a direct Linux regression comparison.
 | B · Repeated regressions | Rechecked · no product change accepted | Use identical inputs and alternating pairs to recheck the EPYC color, threshold and pyramid cases. Test in-place RGB swaps, tails and ROI. Reject collateral regressions. |
 | C · GCC layout | Complete · no compiler flag change | Relink identical objects, verify actual addresses and quantify timing changes without editing the kernels. Compare pre-P10 with the current headers independently. Preserve the 8% gate. |
 | D · Independent retest | Complete · neither edit accepted | Recheck the two-pixel F32 swap and the standalone shorter pyramid loop over all layouts with the same cases, checksums and dispatch. |
-| E · F32 BGR ↔ RGB | Correctness passed · timing blocked | Verify AVX2 and Universal Intrinsics with scalar fallback, unaligned and in-place ROI, tails and OpenCV. Compare default Release builds on EPYC and M5. Retain the 8% limit. |
+| E · F32 BGR ↔ RGB | Integrated in P · release gate open | Verify AVX2 and Universal Intrinsics with scalar fallback, unaligned and in-place ROI, tails and OpenCV. Compare default Release builds on EPYC and M5. Retain the 8% limit. |
 | F · Isolate timing misses | Complete · timing blocked | Recheck all cases with prior misses on the original binaries. Time cases with three or more misses separately. Verify inputs, routes and checksums and keep the 8% paired gate unchanged. |
 | G · Timing attribution | Verified · timing blocked | Separate persistent candidate losses, layout sensitivity and same-binary variation. Validate paired evidence and retain every 8% breach. |
 | H · M5 Bayer and accumulate | Complete · spikes unresolved | Hold Release binaries and inputs fixed across preceding workload, cache pressure and buffer reuse controls. Verify output hashes, routes and repeated paired results. |
@@ -47,9 +47,9 @@ The switch from Xeon to EPYC prevents a direct Linux regression comparison.
 | L · Review of confirmed layout effects | Complete · no waiver | Specify reproducible checks for matched placement, reversal and controls. Exercise the EPYC case and invalid evidence while retaining the original 8% verdict. |
 | M · C++ Accumulate dispatch | Complete · both patches withdrawn | Move operation selection outside the vector loop without duplicating kernels. Verify the four operations, scalar fallback, masks, tails and ROI. Check generated code and run six paired Release rounds on M5 and EPYC. Preserve the 8% gate and withdraw a failed candidate. |
 | N · Merge review for layout effects | Complete · no exception granted | Test an explicit decision for confirmed collateral placement effects against the F32 swap and Accumulate archives. Preserve every 8% comparison, reject incomplete evidence and keep publication separate. |
-| O · Standalone timing tools | Approved · CI required | Replay archived measurements without product or test inventory changes. Verify the tool suite, independent review and CI. |
-| P · F32 integration | Integration approved · CI required | Separate noise from recurring collateral losses. Review the exact product diff, retained evidence, risks and CI independently. |
-| Q · Accumulate candidate | Draft · EPYC controls running | Check the four EPYC Weighted misses against original binaries and controls. Keep the measured patch separate for review. |
+| O · Standalone timing tools | Merged · `e312dab` | Replay archived measurements without product or test inventory changes. Verify the tool suite, independent review and CI. |
+| P · F32 integration | Merged · `a287879` | Separate noise from recurring collateral losses. Review the exact product diff, retained evidence, risks and CI independently. |
+| Q · Accumulate candidate | Complete · #29 blocked | Check the four EPYC Weighted misses against original binaries and controls. Keep the measured patch separate for review. |
 
 Keep the pre-P10 and frozen comparisons distinct. Use a same-binary control
 to characterize measurement scatter. Neither a noisy control nor a favorable
@@ -340,11 +340,15 @@ along with 238 optimized Imgproc tests and 48 upstream contract tests.
 
 The [two-series review](../benchmark/opencv_compare/results/2026-12-27-p11-merge-review/README.md)
 recorded 0/72 default Weighted misses across both hosts. The 16- and
-64-byte EPYC links produced four misses. Repeat both original links
-on CPU 24 in both directions, including a same-candidate control.
-Keep Add, Product and Square in the full and focused review.
-The stable Weighted row cannot certify their paths. Keep this change
-out of main until the target misses and collateral losses are resolved.
+64-byte EPYC links produced four misses. In the [follow-up controls](https://github.com/zihaomu/cvh/blob/f3e2b668477241d98468cb00566ce42f4752a2fb/benchmark/opencv_compare/results/2026-12-27-p11-accumulate-controls/README.md)
+two of 36 forward comparisons exceeded both baseline processes.
+Reverse measurements did not repeat the loss. Same-core competition
+affected both builds. Its presence at the original misses is unknown.
+
+This exact candidate remains blocked. Test on an isolated physical
+core, then recheck Add, Product and Square alongside Weighted, Resize
+and Canny. Before promotion, review row-size arithmetic and dispatch
+reporting for short and scalar rows. Revalidate any new executable.
 
 ## P11.3 report validation
 
