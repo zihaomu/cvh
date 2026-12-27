@@ -82,3 +82,29 @@ or agreement with another decoder. The [Linux ARM64 check](../.github/workflows/
 runs with optimization on and off, checks three classes and positions
 and compares the two PNGs on that host. One image cannot establish
 dataset accuracy or edge-device speed.
+
+## Switching from OpenCV
+
+We ran the same model twice per host, changing only how the tensor was
+prepared. On the pinned photo, **both paths found the dog, bicycle and car**.
+One edge of one box moved on each host. The other eleven coordinates matched.
+
+| Host | Different values out of 519,168 | Box edge | OpenCV → cvh | Score for that object |
+| --- | ---: | --- | ---: | ---: |
+| Apple M5 | 63,403 | Dog, right | 326 → 327 | 0.855341 → 0.855511 |
+| EPYC 9334 | 46,805 | Bicycle, left | 55 → 59 | 0.800102 → 0.801380 |
+
+Every input difference was exactly one U8 level. The cvh tensors on the
+two hosts differed at four positions. The OpenCV tensors differed at
+83,568. All four inputs used the same decoded BGR bytes. Test your own
+validation set, especially detections near the score and overlap thresholds.
+
+To reproduce the comparison, use the [static OpenCV builds](../benchmark/deployment/results/2026-12-27/README.md#inputs-and-raw-results)
+and ONNX Runtime 1.32.0. Decode once with cvh. The SHA-256 of the packed
+768×576 BGR bytes is `80b1ead4a9bf9d8063c175f441e168b9300c0f8369cd6277dc81dde57e971563`.
+Compare `prepare` with a single-threaded reference using `cv::resize`
+to 416×312 with `INTER_LINEAR`, `cv::copyMakeBorder` with 104 rows of
+(114, 114, 114) below the image, and `cv::split` into BGR planes cast to
+float32. Compare all elements and run both tensors through the same
+session and box decoder. This separate check leaves the example free of
+an OpenCV dependency.

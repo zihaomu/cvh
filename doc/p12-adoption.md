@@ -73,3 +73,7 @@ The [fixed Linux ARM64 job](https://github.com/zihaomu/cvh/actions/runs/52116409
 passed on the hosted runner. Both modes produced the same three detections
 as the M5. The additional SqueezeNet and recorded camera checks also passed.
 Hosted ARM64 is a compatibility check. Edge device timing remains separate.
+
+The [OpenCV migration check](yolox.md#switching-from-opencv) reused the
+same decoded frame, model and postprocessing. A one-level resize difference
+changed one reported box edge by one pixel on M5 and four pixels on EPYC.

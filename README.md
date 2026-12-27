@@ -69,7 +69,9 @@ If your application already ships OpenCV, the shared version adds only
 
 Release · 2026-12-27 · prebuilt dependencies · one build job · three rounds.
 No inference runtime, model or codecs are included. Linear resize differed
-by up to one U8 level before scaling. Check your model inputs when migrating.
+by up to one U8 level before scaling. In a separate [YOLOX comparison](doc/yolox.md#switching-from-opencv),
+the same three objects were detected, with one box edge moving by up to
+four pixels. Check your model inputs when migrating.
 [Build and memory results](benchmark/deployment/results/2026-12-27/README.md)
 include incremental builds, compiler RSS, a smaller ROI example, output
 differences and reproduction steps.
