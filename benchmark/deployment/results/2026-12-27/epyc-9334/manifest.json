@@ -1,0 +1,173 @@
+{
+  "cpu": "AMD EPYC 9334 32-Core Processor",
+  "rounds": 3,
+  "build_type": "Release",
+  "jobs": 1,
+  "system": "Linux",
+  "arch": "x86_64",
+  "headers_sha256": "9eda70b2462b9f6671ad0871b1577ab3744af3967eab7b33ac4bc339f80e6775",
+  "cmake": "cmake version 4.4.2",
+  "inputs": {
+    "CMakeLists.txt": "d5d545330d8fbbc33d9fbd5c25a4dfefe328ec28775565b20b1df94a7f384f24",
+    "consumer.h": "2164c1249ed9fe25e37462c747666c892e5651b3744237964a2864cdaccdb27a",
+    "crop.cpp": "a3be8d69437ae245a2c9456366781dd040c644e659cf0cb6ab1d3625f0228be7",
+    "main.cpp": "ee297f78f2317d5e9905dc67d221336cf260b4f38f439a6ce83aae33620e786b",
+    "measure.py": "fabfec7aea5168dbef17535f248268cdc100787cecec98c94136eaff99852821",
+    "preprocess.cpp": "8284d30796c33147de24677ec799a9db5a56311e523094bc2979dfcfdfc04b98",
+    "test_measure.py": "710189930fa81ead89105b16618c9465d2fe13118345dbc3587a1d70a3c2733d"
+  },
+  "packages": {
+    "cvh/crop": {
+      "executable_bytes": 106592,
+      "deployed_bytes": 106592,
+      "files": {
+        "crop": {
+          "bytes": 106592,
+          "sha256": "602e3f46b4942e9af9d27333314a1e2abca18af4d39d311a45fadb00c5e9a6d3"
+        }
+      },
+      "system_libraries": [
+        "ld-linux-x86-64.so.2",
+        "libc.so.6",
+        "libgcc_s.so.1",
+        "libm.so.6",
+        "libstdc++.so.6.0.33"
+      ]
+    },
+    "cvh/preprocess": {
+      "executable_bytes": 165312,
+      "deployed_bytes": 165312,
+      "files": {
+        "preprocess": {
+          "bytes": 165312,
+          "sha256": "c0ad766a80db3fa11d6407591bef414435292317c70c0fd68e93207cd9313c6b"
+        }
+      },
+      "system_libraries": [
+        "ld-linux-x86-64.so.2",
+        "libc.so.6",
+        "libgcc_s.so.1",
+        "libm.so.6",
+        "libstdc++.so.6.0.33"
+      ]
+    },
+    "static/crop": {
+      "executable_bytes": 766880,
+      "deployed_bytes": 766880,
+      "files": {
+        "crop": {
+          "bytes": 766880,
+          "sha256": "41cd89f14baf0066b65401e94dbbd57ef68ad213a4ae5385e4555857e88c158f"
+        }
+      },
+      "system_libraries": [
+        "ld-linux-x86-64.so.2",
+        "libc.so.6",
+        "libgcc_s.so.1",
+        "libm.so.6",
+        "libstdc++.so.6.0.33"
+      ]
+    },
+    "static/preprocess": {
+      "executable_bytes": 2837976,
+      "deployed_bytes": 2837976,
+      "files": {
+        "preprocess": {
+          "bytes": 2837976,
+          "sha256": "b994fc813b0dc79646a0d8331a369c11b673d1d103fa8c48665174c7cc370c0b"
+        }
+      },
+      "system_libraries": [
+        "ld-linux-x86-64.so.2",
+        "libc.so.6",
+        "libgcc_s.so.1",
+        "libm.so.6",
+        "libstdc++.so.6.0.33"
+      ]
+    },
+    "shared/crop": {
+      "executable_bytes": 16728,
+      "deployed_bytes": 5673248,
+      "files": {
+        "crop": {
+          "bytes": 16728,
+          "sha256": "07d0bd8ed753173b414ff347db6ed1f4b8a29c38252a0e728448d08d7f8db5fd"
+        },
+        "libopencv_core.so.414": {
+          "bytes": 5656520,
+          "sha256": "72d4104fc05566c83e39b310cd4c8a05cebc26c2e35b632dad1025714dd55001"
+        }
+      },
+      "system_libraries": [
+        "ld-linux-x86-64.so.2",
+        "libc.so.6",
+        "libgcc_s.so.1",
+        "libm.so.6",
+        "libstdc++.so.6.0.33",
+        "libz.so.1.3"
+      ]
+    },
+    "shared/preprocess": {
+      "executable_bytes": 16864,
+      "deployed_bytes": 14536800,
+      "files": {
+        "libopencv_core.so.414": {
+          "bytes": 5656520,
+          "sha256": "72d4104fc05566c83e39b310cd4c8a05cebc26c2e35b632dad1025714dd55001"
+        },
+        "libopencv_imgproc.so.414": {
+          "bytes": 8863416,
+          "sha256": "3573a6ff97894955309f5fe77e15a14cd2f8ab5a7e544e581ba33a3ac99f1ab8"
+        },
+        "preprocess": {
+          "bytes": 16864,
+          "sha256": "e5b025fd60500df956c761d17e945a9abc42c19e6433e1558a50ac1ed4070417"
+        }
+      },
+      "system_libraries": [
+        "ld-linux-x86-64.so.2",
+        "libc.so.6",
+        "libgcc_s.so.1",
+        "libm.so.6",
+        "libstdc++.so.6.0.33",
+        "libz.so.1.3"
+      ]
+    }
+  },
+  "opencv": {
+    "static": {
+      "version": "4.14.0",
+      "settings": [
+        "Version control:               unknown",
+        "Baseline:                    SSE SSE2 SSE3",
+        "Dispatched code generation:  SSE4_1 SSE4_2 AVX FP16 AVX2 AVX512_SKX",
+        "To be built:                 core imgproc",
+        "Parallel framework:            pthreads"
+      ],
+      "targets": {
+        "libopencv_core.a": "8bc3e195e4208f66fbf4ca7fc28e93eb795541b73a397e28ec9ebd62868c76aa",
+        "libopencv_imgproc.a": "76eb1f418f3e976beff18980451b89105377daa32c6d455b2385e6af4e144ed3"
+      }
+    },
+    "shared": {
+      "version": "4.14.0",
+      "settings": [
+        "Version control:               unknown",
+        "Baseline:                    SSE SSE2 SSE3",
+        "Dispatched code generation:  SSE4_1 SSE4_2 AVX FP16 AVX2 AVX512_SKX",
+        "To be built:                 core imgproc",
+        "Parallel framework:            pthreads"
+      ],
+      "targets": {
+        "libopencv_core.so.4.14.0": "72d4104fc05566c83e39b310cd4c8a05cebc26c2e35b632dad1025714dd55001",
+        "libopencv_imgproc.so.4.14.0": "3573a6ff97894955309f5fe77e15a14cd2f8ab5a7e544e581ba33a3ac99f1ab8"
+      }
+    }
+  },
+  "compiler": "c++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+  "flags": [
+    "-O3",
+    "-DNDEBUG",
+    "-std=c++17"
+  ]
+}

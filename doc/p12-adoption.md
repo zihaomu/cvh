@@ -7,17 +7,15 @@ already available to the application developer.
 
 | Step | State | Exit criteria |
 | --- | --- | --- |
-| P12.1 · Deployment | [Harness verified on M5](../benchmark/deployment/README.md) · cross-host report pending | Compare identical applications built with cvh, static OpenCV and shared OpenCV. Verify outputs, inspect actual runtime dependencies and count bundled libraries once. |
-| P12.2 · Build and memory | [M5 measured](../benchmark/deployment/results/2026-12-27/apple-m5/) · Linux pending | Measure clean and incremental consumer builds, compiler peak memory and runtime peak memory. Keep repeated raw samples and build metadata. |
+| P12.1 · Deployment | [Complete · both hosts](../benchmark/deployment/results/2026-12-27/README.md) | Compare identical applications built with cvh, static OpenCV and shared OpenCV. Verify outputs, inspect actual runtime dependencies and count bundled libraries once. |
+| P12.2 · Build and memory | [Complete · 36 samples](../benchmark/deployment/results/2026-12-27/README.md#inputs-and-raw-results) | Measure clean and incremental consumer builds, compiler peak memory and runtime peak memory. Keep repeated raw samples and build metadata. |
 | P12.3 · Getting started | [Quick start](../README.md#quick-start) passed on M5 · Linux pending | Run the documented example from a checkout without OpenCV. Lead with integration, deployment trade-offs and a runnable example. |
 | P12.4 · Object detection | M5 and Linux ARM64 passed · x86 pending | Run a pinned YOLO model with optional ONNX Runtime, validate preprocessing, decode and suppress boxes, and save an annotated image. Keep the default build independent of both runtimes. |
 
 ## P12.1 · Runtime payload
 
-The first macOS arm64 Release check packaged six working programs. Both
-OpenCV builds matched the complete cvh crop. On the linear resize path,
-19,393 of 150,528 float inputs differed from cvh by one U8 level before
-scaling. Keep the byte comparison and the numerical contract separate.
+The macOS arm64 and Linux x86-64 checks packaged six working programs each. Both
+OpenCV builds matched the complete cvh crop. On the linear resize path, 19,393 of 150,528 float inputs differed from cvh on M5 and 19,395 on EPYC. Each differed by one U8 level before scaling. Keep the byte comparison and the numerical contract separate.
 [Deployment and output digests](../benchmark/deployment/results/2026-12-27/apple-m5/deployment.csv)
 cover the same builds as the [timing samples](../benchmark/deployment/results/2026-12-27/apple-m5/samples.csv).
 The [manifest](../benchmark/deployment/results/2026-12-27/apple-m5/manifest.json)
@@ -43,6 +41,11 @@ Apple M5, Apple Clang 21, Release, three rounds. The [medians](../benchmark/depl
 show the preprocessing trade-off. cvh saved 54.3% of the payload relative
 to static OpenCV. The full consumer build took 4.05 s versus 0.86 s.
 Incremental builds of the preprocessing file took 3.68 s versus 0.54 s.
+
+On [EPYC](../benchmark/deployment/results/2026-12-27/epyc-9334/medians.csv),
+the same program saved 94.2% versus static OpenCV and took 4.47 s versus
+1.39 s for a full build. Runtime peak RSS was 10 MiB versus 11 MiB.
+These measurements exclude the cost of building OpenCV.
 
 ## P12.3 · Quick start
 
