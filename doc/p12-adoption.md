@@ -39,3 +39,8 @@ The [YOLOX-Nano example](yolox.md) runs independently of the classifier.
 Both optimization modes on M5 produced the same three classes, boxes and
 annotated PNG on the pinned input. It uses cvh resize and writes planar
 BGR values into the runtime tensor. No model files ship with the headers.
+
+The [first ARM64 check](https://github.com/zihaomu/cvh/actions/runs/52115975374)
+reproduced all three boxes. Its missing-image test exposed a platform
+difference in file equivalence checks. Validate input availability before
+testing aliases and preserve an existing PNG on both missing-input paths.

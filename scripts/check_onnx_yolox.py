@@ -53,6 +53,7 @@ def main():
             run(exe, args.model, target, target, failure="separate output PNG")
             run(exe, args.classifier, args.image, target, failure="Expected YOLOX-Nano")
             run(exe, args.model, Path(d) / "missing.png", target, failure="Cannot decode image")
+            run(exe, Path(d) / "missing.onnx", args.image, target, failure="Cannot open model")
             if target.read_bytes() != png:
                 raise ValueError("Failed inference replaced the output")
         if rendered[0] != rendered[1]:

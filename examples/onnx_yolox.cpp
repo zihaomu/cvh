@@ -140,13 +140,15 @@ try
     }
     namespace fs = std::filesystem;
     const fs::path model(argv[1]), output(argv[3]);
+    auto image = cvh::imread(argv[2], cvh::IMREAD_COLOR);
+    if (image.empty())
+        throw std::runtime_error("Cannot decode image");
+    if (!fs::is_regular_file(model))
+        throw std::runtime_error("Cannot open model");
     if (output.extension() != ".png" || fs::is_symlink(output) ||
         (fs::exists(output) && (!fs::is_regular_file(output) ||
          fs::equivalent(output, model) || fs::equivalent(output, argv[2]))))
         throw std::runtime_error("Choose a separate output PNG");
-    auto image = cvh::imread(argv[2], cvh::IMREAD_COLOR);
-    if (image.empty())
-        throw std::runtime_error("Cannot decode image");
 
     Ort::Env env(ORT_LOGGING_LEVEL_WARNING, "cvh");
     Ort::SessionOptions options;
