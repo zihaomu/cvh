@@ -27,6 +27,12 @@ Validate exact target files and compiler settings, measure compiler and
 runtime RSS independently and verify each application after relinking.
 Keep the raw order alongside the medians. No threshold selects a winner.
 
+The first macOS run stopped when Make 3.81 skipped an incremental
+compilation. The copied source and object timestamps were 59 ms apart
+within the same second. Wait 1.01 seconds before touching the source,
+outside timing, and still require one compiler RSS record. Discard the
+incomplete attempt.
+
 ## P12.3 · Quick start
 
 Run the first README commands on a checkout without any optional dependency.

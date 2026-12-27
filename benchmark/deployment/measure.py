@@ -178,7 +178,9 @@ def sample(build, app, baseline):
     subprocess.run(command + ["clean"], env=ENV, check=True, stdout=subprocess.DEVNULL)
     full, full_rss, _ = measure(command + [app], 2)
     binary = build / "bin" / app / app
-    # Invalidate only the operation implementation in this private build.
+    # Older make compares whole seconds. Cross the timestamp boundary
+    # outside the timed interval so an incremental build cannot be a no-op.
+    time.sleep(1.01)
     (build / (app + ".cpp")).touch()
     incremental, inc_rss, _ = measure(command + [app], 1)
     _, run_rss, result = measure(TIMER + [binary], 1, runtime=True)

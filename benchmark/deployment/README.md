@@ -46,7 +46,8 @@ Use a multiple of three to extend the run.
   prebuild, inspect and verify each package. Then remove the consumer
   objects and time both compilations and the link. A warm OS filesystem
   cache is allowed. SDK preparation and CMake configuration are excluded.
-- Touch the private copy of the operation source and time one recompilation
+- Wait one second outside the timed interval for Make versions with
+  whole-second timestamps. Touch the private copy of the operation source and time one recompilation
   and relink. Both measurements include build-tool startup and, for shared
   OpenCV, CMake's copy-if-different check on staged libraries. The source
   checkout stays unchanged.
