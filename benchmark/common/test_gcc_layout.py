@@ -4,6 +4,7 @@ import csv
 from datetime import datetime, timedelta
 from decimal import Decimal
 from fractions import Fraction
+import itertools
 import json
 from pathlib import Path
 import subprocess
@@ -17,6 +18,7 @@ BENCH = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BENCH / "internal"))
 import attribution
 import gcc_layout as layout
+import merge_review
 
 PADS = ("0", "16", "32", "64")
 
@@ -297,6 +299,178 @@ class AttributionTest(unittest.TestCase):
         attribution.analyze(self.work / "internal", "internal", raw, original)
         self.assertEqual(json.loads(original.read_text()), report)
         self.assertEqual(layout.digest(original), json.loads((src / "epyc.meta.json").read_text())["joint_sha256"])
+
+    def test_merge_review_keeps_raw_failures_and_checks_repetition(self):
+        src, raw, page = self.unpack_placement()
+        with zipfile.ZipFile(src.parent / "2026-12-26-p11-attribution/epyc-internal.zip") as archive:
+            archive.extractall(self.work / "earlier")
+        original, repeat = self.work / "earlier/internal", self.work / "internal"
+        target = ["CVTCOLOR/BGR2RGB_F32"]
+        result = merge_review.review(original, repeat, target, raw, [page])
+        self.assertEqual((result["decision"], result["exit_code"]), ("retest", 1))
+        self.assertEqual([(result[k]["failures"], result[k]["control_failures"])
+                          for k in ("original", "repeat")], [(22, 35), (48, 41)])
+        self.assertEqual(result["original"]["layout_failures"], 183)
+        case, = (r for r in result["cases"] if r["placement_reproduced"])
+        self.assertIn("variant=SPARSE_8,", case["case"])
+        self.assertEqual(case["reason"], "control_loss")
+        swap, = (r for r in result["cases"] if r["target"])
+        self.assertTrue(swap["repeated_gain"])
+
+        with self.assertRaisesRegex(ValueError, "Reused"):
+            merge_review.review(original, original, target)
+        with self.assertRaisesRegex(ValueError, "follow"):
+            merge_review.review(repeat, original, target)
+        with self.assertRaisesRegex(ValueError, "Unknown"):
+            merge_review.review(original, repeat, ["CVTCOLOR/missing"])
+        stamp = page / "timing.json"
+        contents = stamp.read_text()
+        overlapping = json.loads(contents)
+        first_run = json.loads((original / "timing.json").read_text())["runs"][0]
+        delta = datetime.fromisoformat(first_run["utc"]) - datetime.fromisoformat(overlapping["runs"][0]["utc"])
+        for run in overlapping["runs"]:
+            for field in ("utc", "finish"):
+                run[field] = (datetime.fromisoformat(run[field]) + delta).isoformat()
+        stamp.write_text(json.dumps(overlapping))
+        with self.assertRaisesRegex(ValueError, "Overlapping"):
+            merge_review.review(original, repeat, target, raw, [page])
+        stamp.write_text(contents)
+        timing = repeat / "timing.json"
+        meta = json.loads(timing.read_text())
+        for edit in ({"cpu": "0"}, {"binary_sha256": dict(meta["binary_sha256"], b="a" * 64)}):
+            timing.write_text(json.dumps(dict(meta, **edit)))
+            with self.assertRaisesRegex(ValueError, "executable, CPU"):
+                merge_review.review(original, repeat, target)
+
+        path = repeat / "s1b.csv"
+        with path.open(newline="") as stream:
+            rows = list(csv.DictReader(stream))
+        next(row for row in rows if row["variant"] == "BGR2RGB_F32")["min_ms"] = "999"
+        with path.open("w", newline="") as stream:
+            writer = csv.DictWriter(stream, rows[0])
+            writer.writeheader()
+            writer.writerows(rows)
+        next(run for run in meta["runs"] if run["file"] == path.name)["sha256"] = layout.digest(path)
+        timing.write_text(json.dumps(meta))
+        with self.assertRaisesRegex(ValueError, "minimum"):
+            merge_review.review(original, repeat, target)
+
+    def test_merge_review_only_covers_confirmed_positions(self):
+        same = [Fraction(1)] * 6
+        boundary = [Fraction("1.08")] * 6
+        slow = [Fraction("1.09")] * 6
+        proof = dict(placement_reproduced=True, restored_max="109/100", restored_median="109/100")
+        first = attribution.signals(slow, same, ([same] * 4, [slow, same, same, same]))
+        second = attribution.signals(boundary, same)
+        for row in (first, second):
+            row.update(machine_overlap=[], changed_route=False)
+
+        def decision(initial=first, repeat=second, target=False, evidence=proof, observed=(slow, boundary, slow)):
+            return merge_review.disposition(initial, repeat, target, True, evidence, observed)[0]
+
+        self.assertEqual(decision(), "manual_review")
+        self.assertEqual(decision(target=True), "block")
+        self.assertEqual(decision(dict(first, changed_route=True)), "block")
+        self.assertEqual(decision(dict(first, evidence="persistent_loss")), "block")
+        self.assertEqual(decision(evidence=None), "retest")
+        self.assertEqual(decision(evidence=dict(proof, placement_reproduced=False)), "retest")
+        self.assertEqual(decision(repeat=dict(second, machine_overlap=[1])), "retest")
+        self.assertEqual(decision(repeat=dict(second, control_failures=[1])), "retest")
+        self.assertEqual(decision(dict(first, layout_failed_pairs=[[1], [2], [], []])), "retest")
+        self.assertEqual(decision(observed=[[slow[0] + Fraction(1, 10**18)] + same[1:]]), "retest")
+        outlier = dict(proof, restored_max="201/100")
+        self.assertEqual(decision(evidence=outlier, observed=[slow, [Fraction(2)] * 6, slow]), "retest")
+        self.assertEqual(decision(initial=second, repeat=dict(second, control_scatter=[2]), target=True), "retest")
+        self.assertEqual(decision(initial=second, target=True), "clear")
+        self.assertEqual(merge_review.disposition(second, second, True, False, None, []),
+                         ("retest", "gain_unconfirmed"))
+        self.assertEqual(decision(initial=second, repeat=dict(second, failed_pairs=[6]), target=True), "block")
+
+    def test_single_proven_collateral_case_requires_manual_review(self):
+        # Synthetic timings only in the temporary test tree. Use the real inventory,
+        # address reversal and schedule to exercise the complete CLI.
+        src, raw, page = self.unpack_placement()
+        with zipfile.ZipFile(src.parent / "2026-12-26-p11-attribution/epyc-internal.zip") as archive:
+            archive.extractall(self.work / "earlier")
+        sequence = itertools.count()
+
+        def fixture(path, candidate, original=True, change_kernel=False):
+            with path.open(newline="") as stream:
+                rows = list(csv.DictReader(stream))
+            tick = next(sequence)
+            for row in rows:
+                if row["status"] != "OK":
+                    continue
+                if change_kernel and row["op"] == "BOXFILTER" and "rolling_u16" in row["note"]:
+                    row["note"] = row["note"].replace("rolling_u16", "generic_u32")
+                micros = 1000
+                if candidate and row["variant"] == "BGR2RGB_F32":
+                    micros = 600
+                if candidate and original and row["op"] == "CONNECTED_COMPONENTS" and row["variant"] == "SPARSE_8":
+                    micros = 1085
+                row["min_ms"] = row["median_ms"] = f"0.{micros:04d}{tick:04d}"
+            with path.open("w", newline="") as stream:
+                writer = csv.DictWriter(stream, rows[0])
+                writer.writeheader()
+                writer.writerows(rows)
+            return layout.digest(path)
+
+        earlier, later = self.work / "earlier/internal", self.work / "internal"
+        for folder in (earlier, later):
+            timing = folder / "timing.json"
+            series = json.loads(timing.read_text())
+            for run in series["runs"]:
+                run["sha256"] = fixture(folder / run["file"], run["file"][2] == "b")
+            timing.write_text(json.dumps(series))
+        log = raw / "sessions.csv"
+        with log.open(newline="") as stream:
+            rows = list(csv.DictReader(stream))
+        for row in rows:
+            path = raw / row["role"] / ("L" + row["pad"]) / ("s" + row["session"] + ".csv")
+            row["csv_sha256"] = fixture(path, row["role"] == "candidate", row["pad"] == "0")
+        with log.open("w", newline="") as stream:
+            writer = csv.DictWriter(stream, rows[0])
+            writer.writeheader()
+            writer.writerows(rows)
+
+        output = self.work / "review.json"
+        cli = [sys.executable, "-B", merge_review.__file__, "--runs", earlier, "--repeat", later,
+               "--target", "CVTCOLOR/BGR2RGB_F32", "--layout", raw, "--placement", page, "--output", output]
+        run = subprocess.run(cli, text=True, capture_output=True)
+        self.assertEqual(run.returncode, 1, run.stderr)
+        report = json.loads(output.read_text())
+        self.assertEqual(report["decision"], "manual_review")
+        self.assertEqual(report["counts"], {"confirmed_collateral": 1, "within_limit": 203})
+        self.assertEqual((report["original"]["failures"], report["repeat"]["failures"],
+                          report["original"]["layout_failures"]), (6, 6, 6))
+        invalid = self.work / "invalid.json"
+        run = subprocess.run([*cli[:-1], invalid, "--placement", page], text=True, capture_output=True)
+        self.assertEqual(run.returncode, 2, run.stderr)
+        self.assertFalse(invalid.exists())
+
+        # Both complete series are required even for a clean result.
+        def update(folder, change_kernel):
+            timing = folder / "timing.json"
+            series = json.loads(timing.read_text())
+            for run in series["runs"]:
+                if run["file"][2] == "b":
+                    run["sha256"] = fixture(folder / run["file"], True, False, change_kernel)
+            timing.write_text(json.dumps(series))
+
+        target = ["CVTCOLOR/BGR2RGB_F32"]
+        for folder in (earlier, later):
+            update(folder, False)
+        clean = merge_review.review(earlier, later, target)
+        self.assertEqual((clean["decision"], clean["exit_code"]), ("clear", 0))
+
+        # A fixed dispatch label can still hide a kernel change.
+        update(later, True)
+        with self.assertRaisesRegex(ValueError, "route note"):
+            merge_review.review(earlier, later, target)
+        update(earlier, True)
+        changed = merge_review.review(earlier, later, target)
+        self.assertEqual(changed["decision"], "block")
+        self.assertGreater(changed["counts"]["undeclared_route"], 0)
 
     def test_invalid_placements(self):
         _, raw, page = self.unpack_placement()

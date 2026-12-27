@@ -170,6 +170,13 @@ def measure(args):
 
 
 
+def check_internal_pair(ref, row, driver):
+    report.check_pair(ref, row, [ref, ref])
+    # Imgproc records finer kernel selection in note even for a fixed dispatch.
+    if driver == "internal" and ref["note"] != row["note"]:
+        raise ValueError(f"Changed route note for {report.short_case(row)}")
+
+
 def load_times(path, driver, reference):
     if driver in ("internal", "core_mat"):
         suite = "imgproc" if driver == "internal" else "core_mat"
@@ -180,8 +187,11 @@ def load_times(path, driver, reference):
             raise ValueError(errors[0])
         for key, row in rows.items():
             if row["status"] == "OK":
+                minimum, median_ms = Decimal(row["min_ms"]), Decimal(row["median_ms"])
+                if not minimum.is_finite() or not median_ms.is_finite() or not 0 < minimum <= median_ms:
+                    raise ValueError(f"Invalid minimum or median timing: {path}")
                 ref = reference[key] if reference else row
-                report.check_pair(ref, row, [ref, ref])
+                check_internal_pair(ref, row, driver)
         field = "median_ms"
     else:
         keys = "suite op variant depth channels layout shape status".split()

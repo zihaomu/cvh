@@ -258,12 +258,14 @@ def review_placement(raw, links, anchors, serial, cases):
         raise ValueError("Placement review requires a measured candidate miss")
     eligible = (target["layout_sensitive"] and not target["changed_route"] and not target["machine_overlap"]
                 and target["evidence"] != "persistent_loss" and median(ratios) > LIMIT)
-    return dict(case=case, symbol=meta["symbol"], positions=positions, timing_sha256=layout.digest(raw / "timing.json"),
-                **placement_contrasts(times, positions, eligible))
+    result = placement_contrasts(times, positions, eligible)
+    result.update(case=case, symbol=meta["symbol"], positions=positions, timing_sha256=layout.digest(raw / "timing.json"))
+    return result, times
 
 
-def analyze(raw, driver, layouts, out, placement=None):
-    seen = set()
+def evaluate(raw, driver, layouts, seen):
+    """Replay raw data with a shared set of run fingerprints across experiments."""
+    data = None
     anchors, times, loads, usage = read_series(raw, driver, seen)
     base, trial = anchors["baseline"], anchors["candidate"]
     info = dict(driver=driver, limit=layout.STABLE["max_slowdown"], cpu=base[1],
@@ -310,23 +312,32 @@ def analyze(raw, driver, layouts, out, placement=None):
                 failures=failures, control_failures=controls,
                 layout_failures=other if layouts else None, cases=table, candidate_exit=int(bool(failures)),
                 exit_code=int(bool(failures or controls or other)))
+    return info, anchors, times, data
+
+
+def checked_links(layouts, info):
+    if layout.digest(layouts / "links.json") != info["layout"]["files"]["links.json"]:
+        raise ValueError("Changed suite link manifest")
+    return json.loads((layouts / "links.json").read_text())
+
+
+def analyze(raw, driver, layouts, out, placement=None):
+    info, anchors, times, _ = evaluate(raw, driver, layouts, set())
     if placement:
-        if layout.digest(layouts / "links.json") != info["layout"]["files"]["links.json"]:
-            raise ValueError("Changed suite link manifest")
-        links = json.loads((layouts / "links.json").read_text())
-        info["placement_review"] = review_placement(placement, links, anchors, times, table)
+        info["placement_review"], _ = review_placement(
+            placement, checked_links(layouts, info), anchors, times, info["cases"])
     out.parent.mkdir(parents=True, exist_ok=True)
     with out.open("x") as stream:
         json.dump(info, stream, sort_keys=True, allow_nan=False, indent=2)
         stream.write("\n")
-    print(f"{driver}: {failures}/{info['compared']} over limit, control={controls}, "
+    print(f"{driver}: {info['failures']}/{info['compared']} over limit, control={info['control_failures']}, "
           f"layout={info['layout_failures']}, exit={info['exit_code']}")
-    print("Broad same-binary slowdowns:", unstable)
+    print("Broad same-binary slowdowns:", info["unstable_control_pairs"])
     if placement:
         print("placement_reproduced", info["placement_review"]["placement_reproduced"])
     if layouts:
         for signal in ("layout_sensitive", "operator_candidate"):
-            print(signal, sum(r[signal] for r in table))
+            print(signal, sum(r[signal] for r in info["cases"]))
     return info["exit_code"]
 
 

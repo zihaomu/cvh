@@ -1,0 +1,124 @@
+{
+  "driver": "internal",
+  "files": {
+    "apple-m5-depth.zip": "1a48b5b91690df47fef6cd0c5f71f133ec55373339cafaffb75485180309b5ee",
+    "apple-m5-swap.zip": "89c57b5c9fc936aa584bf2c71aa18878d607f08170115613e87d423e01ec9efa",
+    "epyc-9334-depth.zip": "c01f48b88d91aae3a87b13c1029ff172bc26d9c06c44832323e4290a48698245",
+    "epyc-9334-swap.zip": "f5eb7d62571bbb0f744dfdf33b1b1740fa0b93da73de8c6cc7c5026b555e97e7",
+    "summary.csv": "ccfeaf01e72a79207acce8febe91267ed6817552013fb65c45cbf0299a8c57e9",
+    "targets.csv": "473ce86f9bb63df6d766da179619f4051c66fe087fc3fe5c09887bc178c60683"
+  },
+  "limit": "0.08",
+  "measurements": [
+    {
+      "baseline": "13902c23884d849bf4953f2049db012c7295ea7e",
+      "binary_sha256": {
+        "a": "6865e3f087089aece6b722d230831179212b09b3aa3b69a2fcbab6a71076f776",
+        "b": "9b9de16c61bcf3aba1b07e94131ecfb49d846255cac556973b433de6b6a6c8b8",
+        "c": "6865e3f087089aece6b722d230831179212b09b3aa3b69a2fcbab6a71076f776"
+      },
+      "candidate_source": "1545feff58b0d90df3aad30d8f5740bf68894453",
+      "compiler": "Apple clang version 21.0.0 (clang-2100.5.3.3)",
+      "cpu": "auto",
+      "decision": "retest",
+      "exit_code": 1,
+      "file": "apple-m5-swap.zip",
+      "flags": "--profile stable --warmup 2 --iters 20 --repeats 5",
+      "host": "apple-m5",
+      "inputs": {
+        "2026-12-26-p11-f32-swap-isolation/apple-m5/internal.zip": "26c11fb7decff8359ce037a2af2935ad4adb05bbb7facb30f9357738c9df2342"
+      },
+      "patch_sha256": null,
+      "repeat_end": "2026-12-27T06:41:03.470970+00:00",
+      "repeat_start": "2026-12-27T06:36:22.462359+00:00",
+      "target": "CVTCOLOR/BGR2RGB_F32",
+      "trial": "swap"
+    },
+    {
+      "baseline": "1545feff58b0d90df3aad30d8f5740bf68894453",
+      "binary_sha256": {
+        "a": "9b9de16c61bcf3aba1b07e94131ecfb49d846255cac556973b433de6b6a6c8b8",
+        "b": "50c11e56474c5b0aa10416f661add40ccb4ead58c8b31df4baf7f2fa849ac43d",
+        "c": "9b9de16c61bcf3aba1b07e94131ecfb49d846255cac556973b433de6b6a6c8b8"
+      },
+      "candidate_source": "2e3ab5db3438a3e6261196bcf23b5bb83af739e2",
+      "compiler": "Apple clang version 21.0.0 (clang-2100.5.3.3)",
+      "cpu": "auto",
+      "decision": "retest",
+      "exit_code": 1,
+      "file": "apple-m5-depth.zip",
+      "flags": "--profile stable --warmup 2 --iters 20 --repeats 5",
+      "host": "apple-m5",
+      "inputs": {
+        "2026-12-26-p11-accumulate-dispatch/apple-m5-depth.zip": "d55105dcb2294d82c50ea63235251ab83838d9853bed93c251d5df917810cb2c"
+      },
+      "patch_sha256": "574fe68fb6e5aed1efb1b9cd0a4622ccba4729b2f899f463f1735914bc35f4c9",
+      "repeat_end": "2026-12-27T06:46:06.246844+00:00",
+      "repeat_start": "2026-12-27T06:41:03.618986+00:00",
+      "target": "ACCUMULATE_WEIGHTED/ALPHA_0.125_U8C1_TO_F32",
+      "trial": "depth"
+    },
+    {
+      "baseline": "13902c23884d849bf4953f2049db012c7295ea7e",
+      "binary_sha256": {
+        "a": "42c6915aca57e0417a9a00fef4069e401e494bcec6f74a09e819be925125db9a",
+        "b": "88344158e90edf903c89303aab62a7bcfc04680a99f5c4f722209df64b6ed772",
+        "c": "42c6915aca57e0417a9a00fef4069e401e494bcec6f74a09e819be925125db9a"
+      },
+      "candidate_source": "1545feff58b0d90df3aad30d8f5740bf68894453",
+      "compiler": "c++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+      "cpu": "24",
+      "decision": "retest",
+      "exit_code": 1,
+      "file": "epyc-9334-swap.zip",
+      "flags": "--profile stable --warmup 2 --iters 20 --repeats 5",
+      "host": "epyc-9334",
+      "inputs": {
+        "2026-12-26-p11-call-checks/epyc-internal.zip": "065d89148878facaa4109dc54c2687b5c87ab64208f452055c5fd4b0eee1da8e",
+        "2026-12-26-p11-call-checks/epyc-layout.zip": "f307d7ad7f88f4c92e2bbc19c3e0fd1a708af2699d8f398522fb18fb277ed4ac",
+        "2026-12-26-p11-call-checks/epyc-page.zip": "f68a4673fa262bf17858164b2c17aa976428d98cf1ad0faf555a5ffbf503374e"
+      },
+      "patch_sha256": null,
+      "repeat_end": "2026-12-27T06:48:22.386155+00:00",
+      "repeat_start": "2026-12-27T06:36:23.624424+00:00",
+      "target": "CVTCOLOR/BGR2RGB_F32",
+      "trial": "swap"
+    },
+    {
+      "baseline": "1545feff58b0d90df3aad30d8f5740bf68894453",
+      "binary_sha256": {
+        "a": "88344158e90edf903c89303aab62a7bcfc04680a99f5c4f722209df64b6ed772",
+        "b": "4f7586e79bf5d1b5ecb1e5769dd0f97cd0efe26ceb98de8d69b0ded691532880",
+        "c": "88344158e90edf903c89303aab62a7bcfc04680a99f5c4f722209df64b6ed772"
+      },
+      "candidate_source": "2e3ab5db3438a3e6261196bcf23b5bb83af739e2",
+      "compiler": "c++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+      "cpu": "24",
+      "decision": "block",
+      "exit_code": 1,
+      "file": "epyc-9334-depth.zip",
+      "flags": "--profile stable --warmup 2 --iters 20 --repeats 5",
+      "host": "epyc-9334",
+      "inputs": {
+        "2026-12-26-p11-accumulate-dispatch/epyc-9334-depth.zip": "cd80a9f58f8cb258e5998bc79067d24fa4d4c2ffb4800668ae518f31477cc1ed",
+        "2026-12-26-p11-accumulate-dispatch/epyc-9334-layout.zip": "b0f717f72e70779592cf531a842606d0eed57ccb4b5c04dd735a39ca6d3d5f2e"
+      },
+      "patch_sha256": "574fe68fb6e5aed1efb1b9cd0a4622ccba4729b2f899f463f1735914bc35f4c9",
+      "repeat_end": "2026-12-27T07:00:21.119378+00:00",
+      "repeat_start": "2026-12-27T06:48:22.558299+00:00",
+      "target": "ACCUMULATE_WEIGHTED/ALPHA_0.125_U8C1_TO_F32",
+      "trial": "depth"
+    }
+  ],
+  "profile": "stable",
+  "runs_per_series": 18,
+  "suite": "imgproc",
+  "threads": 1,
+  "tools": {
+    "benchmark/common/benchmark_report.py": "877a93b9d382ba296b585ac5777f206d9ab20456d0196fdcb9635ee4c101af41",
+    "benchmark/gate_policy.json": "b89b32409e09a178544785e1cff51b69de5775d984b86f3c30b000098dfdd9be",
+    "benchmark/internal/attribution.py": "801cdb450ed39cc615add26a266917f460c523f411026349771c8c28325a589a",
+    "benchmark/internal/gcc_layout.py": "022a369a76b570d911e7775eede504a5e9c011ff6b18fa5d8174c6683fbe3177",
+    "benchmark/internal/merge_review.py": "d627b6002d15d9ab36c729a5ced9eba70d2acf2048429c1c8257ca8af13ce96e"
+  }
+}

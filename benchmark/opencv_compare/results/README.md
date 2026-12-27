@@ -48,6 +48,9 @@ The [C++ Accumulate trials](2026-12-26-p11-accumulate-dispatch/README.md)
 compare the two changes on both hosts and preserve the rejected patches.
 The [EPYC sparse connected components check](2026-12-26-p11-call-checks/epyc.md)
 compares the original Release binaries and controlled kernel positions.
+The [merge review](2026-12-27-p11-merge-review/README.md) pairs each
+host's earlier F32 swap and Accumulate measurements with a second
+independent series and retains the original gate decisions.
 
 #### How to read the results
 
