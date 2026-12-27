@@ -25,6 +25,7 @@ jobs:
 
       - name: Replay benchmark acceptance tests
         run: |
+          python3 -B benchmark/deployment/test_measure.py
           python3 -B benchmark/common/test_benchmark_report.py
           python3 -B benchmark/common/test_gcc_layout.py
 

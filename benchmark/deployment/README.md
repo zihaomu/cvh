@@ -33,3 +33,35 @@ toolchains, the model and inference runtime. These figures apply to a new
 deployment. If OpenCV already ships with the host application, consider
 the executable column separately. Different applications may use more
 modules, and their costs will differ.
+
+## Build cost and memory
+
+Use a dedicated `--build` tree. The runner cleans its private consumer
+targets between rounds. It never cleans or rebuilds either OpenCV package.
+Install GNU time at `/usr/bin/time` on Linux. macOS uses the system time
+utility. The default `--rounds 3` rotates the backend order for each app.
+Use a multiple of three to extend the run.
+
+- Build with C++17, Release, `-O3 -DNDEBUG` and one job. Configure once,
+  prebuild, inspect and verify each package. Then remove the consumer
+  objects and time both compilations and the link. A warm OS filesystem
+  cache is allowed. SDK preparation and CMake configuration are excluded.
+- Touch the private copy of the operation source and time one recompilation
+  and relink. Both measurements include build-tool startup and, for shared
+  OpenCV, CMake's copy-if-different check on staged libraries. The source
+  checkout stays unchanged.
+- Use CMake's compiler launcher with `/usr/bin/time`. Count exactly two
+  compiler invocations for a full build and one for an incremental build.
+  Report the maximum compiler RSS per build, excluding the linker. RSS
+  refers to the largest observed process, not summed concurrent memory.
+- Run the rebuilt application in a fresh process. Runtime RSS covers
+  startup, frame generation, processing and writing all output bytes.
+  Each run must match its own prebuilt output byte for byte. After all
+  rounds, rebuild missing targets and match every packaged file digest.
+
+`deployment.csv` records payload sizes and output checks. `samples.csv`
+preserves collection order. `medians.csv` reports wall milliseconds
+and peak bytes. macOS reports bytes and GNU time reports KiB, converted
+to bytes here. `manifest.json` includes toolchain, comparison inputs,
+OpenCV target hashes, package files and system dependencies. Use
+`python3 -B benchmark/deployment/test_measure.py` for the checker tests.

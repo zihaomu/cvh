@@ -26,6 +26,22 @@ class DeploymentTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     measure.compare("preprocess", a, encode(value))
 
+    def test_reject_package_fallback(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "reference.txt").write_text("4.14.0\n")
+            with self.assertRaises(ValueError):
+                measure.reference(root, root)
+
+    def test_compiler_count_and_peak(self):
+        proc = measure.subprocess.CompletedProcess([], 0, b"", b"  42 maximum resident set size\n"
+                                                          b"  19 maximum resident set size\n")
+        with patch("measure.subprocess.run", return_value=proc):
+            unit = 1 if measure.sys.platform == "darwin" else 1024
+            self.assertEqual(measure.measure([], 2)[1], 42 * unit)
+            with self.assertRaises(ValueError):
+                measure.measure([], 1)
+
     def test_bundle_counts_dependencies_once_and_fails_on_missing_files(self):
         with tempfile.TemporaryDirectory() as d:
             app = Path(d) / "crop"
