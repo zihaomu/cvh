@@ -60,6 +60,9 @@ any weights or example images.
 | Bicycle (1) | 0.801 | 59, 137, 573, 424 |
 | Car (2) | 0.797 | 466, 78, 693, 172 |
 
+Linux x86-64 (EPYC 9334) and the [Linux ARM64 runner](https://github.com/zihaomu/cvh/actions/runs/52116409826)
+returned the same three boxes. Scores agreed to the precision shown.
+
 The [example](../examples/onnx_yolox.cpp) follows the [YOLOX input convention](https://github.com/Megvii-BaseDetection/YOLOX/blob/6ddff4824372906469a7fae2dc3206c7aa4bbaee/yolox/data/data_augment.py).
 It preserves aspect ratio, uses bilinear U8 resize and places the image
 at the top left, padding the bottom and right with 114. Values remain

@@ -9,8 +9,8 @@ already available to the application developer.
 | --- | --- | --- |
 | P12.1 · Deployment | [Complete · both hosts](../benchmark/deployment/results/2026-12-27/README.md) | Compare identical applications built with cvh, static OpenCV and shared OpenCV. Verify outputs, inspect actual runtime dependencies and count bundled libraries once. |
 | P12.2 · Build and memory | [Complete · 36 samples](../benchmark/deployment/results/2026-12-27/README.md#inputs-and-raw-results) | Measure clean and incremental consumer builds, compiler peak memory and runtime peak memory. Keep repeated raw samples and build metadata. |
-| P12.3 · Getting started | [Quick start](../README.md#quick-start) passed on M5 · Linux pending | Run the documented example from a checkout without OpenCV. Lead with integration, deployment trade-offs and a runnable example. |
-| P12.4 · Object detection | M5 and Linux ARM64 passed · x86 pending | Run a pinned YOLO model with optional ONNX Runtime, validate preprocessing, decode and suppress boxes, and save an annotated image. Keep the default build independent of both runtimes. |
+| P12.3 · Getting started | [Complete · M5 and EPYC](../README.md#quick-start) | Run the documented example from a checkout without OpenCV. Lead with integration, deployment trade-offs and a runnable example. |
+| P12.4 · Object detection | [Complete · M5, EPYC and Linux ARM64](yolox.md) | Run a pinned YOLO model with optional ONNX Runtime, validate preprocessing, decode and suppress boxes, and save an annotated image. Keep the default build independent of both runtimes. |
 
 ## P12.1 · Runtime payload
 
@@ -52,14 +52,16 @@ These measurements exclude the cost of building OpenCV.
 Run the first README commands on a checkout without any optional dependency.
 The Mat consumer must print `parent=90 copy=20`. Then build all three examples
 and check `mat`, `image` and `model_input` from the same build directory.
-The M5 run produced the documented output and passed 3/3. The model
-input executable linked only the system C++ and OS libraries.
+Both M5 and EPYC printed the documented output and passed 3/3. The
+[external archive tests](p11-release.md#external-consumer-retest) also
+verified which headers the compiler used and which libraries the programs loaded.
 
 ## P12.4 · Detection
 
 The [YOLOX-Nano example](yolox.md) runs independently of the classifier.
-Both optimization modes on M5 produced the same three classes, boxes and
-annotated PNG on the pinned input. It uses cvh resize and writes planar
+On M5 and EPYC, switching optimization on and off produced identical
+annotated PNGs on each host. Both detected the same three objects with
+the same box coordinates. The detector uses cvh resize and writes planar
 BGR values into the runtime tensor. No model files ship with the headers.
 
 The [first ARM64 check](https://github.com/zihaomu/cvh/actions/runs/52115975374)

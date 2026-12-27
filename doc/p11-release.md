@@ -83,7 +83,7 @@ The switch from Xeon to EPYC prevents a direct Linux regression comparison.
 | O · Standalone timing tools | Merged · `e312dab` | Replay archived measurements without product or test inventory changes. Verify the tool suite, independent review and CI. |
 | P · F32 integration | Merged · `a287879` | Separate noise from recurring collateral losses. Review the exact product diff, retained evidence, risks and CI independently. |
 | Q · Accumulate candidate | Complete · #29 blocked | Check the four EPYC Weighted misses against original binaries and controls. Keep the measured patch separate for review. |
-| R · Post-merge readiness | Timing review complete · package verification in progress | Rebuild and measure the integrated headers on M5 and EPYC, verify Core stability, rerun the six Pipeline recipes and validate the package externally. Keep unresolved gates visible. |
+| R · Post-merge readiness | Review complete · release blocked | Rebuild and measure the integrated headers on M5 and EPYC, verify Core stability, rerun the six Pipeline recipes and validate the package externally. Keep unresolved gates visible. |
 
 Keep the pre-P10 and frozen comparisons distinct. Use a same-binary control
 to characterize measurement scatter. Neither a noisy control nor a favorable
@@ -459,10 +459,12 @@ matched on both hosts. The subsequent `2f6cc09` changed the measurement
 harness and documentation only. This is preflight evidence. Regenerate
 the archive when a publication revision is selected.
 
-On M5 the installed, direct scalar and pinned FetchContent configurations
-each ran all three tests. The installed preview compiled. The checks
-verified include paths, the fetched commit and the absence of a dynamic
-OpenCV or cvh dependency.
+On M5 and EPYC the installed, direct scalar and pinned FetchContent
+configurations passed all 18 tests across the two hosts. The installed
+preview compiled on both. Compiler dependency files resolved to the intended
+headers for every executable under test. Both FetchContent builds used a
+local Git mirror pinned to the archive commit. Neither `otool -L` nor
+`ldd` showed a dynamic OpenCV or cvh dependency.
 
 ### Earlier preflight
 
@@ -515,9 +517,10 @@ later source revision needs a new archive and a new checksum.
 Distribution preflight passed, but the internal, retained Core and
 Pipeline checks above are still open.
 
-1. Resolve the repeated EPYC regressions. Keep the updated convexity
-   sampling and recheck Core on an isolated ARM64 host with per-case
-   output checksums.
+1. Start with the [cases over 8% in all six pairs](../benchmark/opencv_compare/results/2026-12-27-p11-postmerge/README.md#results).
+   Check their impact in representative applications and repeat the
+   same-binary controls before changing kernels. Keep the updated convexity
+   sampling and recheck Core on an isolated ARM64 host with per-case checksums.
 2. Repeat the affected suites and PF1–PF6 against the frozen criteria.
    Refresh the full comparison if any measured inputs change. Keep each
    superseded measurement available for review.
