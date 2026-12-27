@@ -28,13 +28,13 @@ when configuring cvh.
 ## Performance and limits
 
 The [full comparison](../benchmark/opencv_compare/results/README.md#current-snapshot)
-measured cvh `5313fc2` against OpenCV `d48bf69` with one thread. Across 369
+measured cvh `7345410` against OpenCV `d48bf69` with one thread. Across 369
 comparable cases per host, the geometric mean of OpenCV time divided by cvh
-time was 1.0201× on Apple M5 and 0.8175× on AMD EPYC 9334. cvh was faster
-in 127 and 114 cases respectively. Check the per-operation results for
+time was 1.0317× on Apple M5 and 0.8258× on AMD EPYC 9334. cvh was faster
+in 127 and 112 cases respectively. Check the per-operation results for
 your inputs. The remaining BGR-to-NV12 comparison lacked a reference.
 
-The [Pipeline measurements](p11-release.md#pipeline-results) distinguish
+The [Pipeline measurements](p11-release.md#post-merge-checks) distinguish
 temporary storage from latency. On both hosts the fused runs used one
 execution group, zero full-frame intermediates and zero workspace bytes.
 None of the twelve recipe and cache mode combinations on either host met
