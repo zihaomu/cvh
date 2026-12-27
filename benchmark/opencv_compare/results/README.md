@@ -59,6 +59,10 @@ covers the earlier target timing anomaly and M5 reverse controls.
 It quantifies the measured costs for EPYC sparse labeling and pyrUp.
 See the [integration decision and buildPyramid rounding note](../../../doc/p11-release.md#integration-decision--december-27).
 
+The [Accumulate controls](2026-12-27-p11-accumulate-controls/README.md)
+recheck the four EPYC layout misses and compare same-core and separate-core
+load. The proposal stays in draft.
+
 #### How to read the results
 
 - Each host ran the full profile three times with Release builds, one thread
