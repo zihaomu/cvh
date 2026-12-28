@@ -5,6 +5,8 @@ The [compilation study](results/2026-12-28-compile/README.md) covers
 header selection, Clang traces, PCH and initial integration from source.
 The [GCC inlining study](results/2026-12-28-gcc-inlining/README.md)
 compares consumer compile costs and runtime for the draft patch.
+The [PR review](results/2026-12-29-pr35/README.md) checks the remaining
+Resize and Core findings.
 
 Use existing Release builds of the same OpenCV revision, with core and
 imgproc built as static archives and shared libraries respectively. Pass

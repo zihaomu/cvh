@@ -14,6 +14,10 @@ already available to the application developer.
 | P12.5 · Compilation | [Complete · both hosts](../benchmark/deployment/results/2026-12-28-compile/README.md) | Rank public includes, trace the real preprocessing file, scale the consumer to 1/10/50 files with and without PCH, test narrower includes and time first integration from source. |
 | P12.6 · Compile hotspots | [Draft · Core and resize findings remain](../benchmark/deployment/results/2026-12-28-gcc-inlining/README.md#runtime-checks) | Isolate basic_op.h instantiations and constant versus runtime cvtColor dispatch. Retain only measured improvements with unchanged APIs, scalar and optimized results, and ODR checks. |
 | P12.7 · GCC inlining | [Five persistent losses resolved · overall gate open](../benchmark/deployment/results/2026-12-28-gcc-inlining/README.md) | Recover the two interleaved U8 YUV and three F32 Gaussian paths under GCC while keeping the P12.6 compile savings. Compare generated calls, paired runtimes and consumer builds. |
+| P12.8.1 · Resize | [Placement reproduced for nearest · exact awaits repeat](../benchmark/deployment/results/2026-12-29-pr35/README.md) | Check both F32 C1 nearest paths, compare instructions and isolate placement. |
+| P12.8.2 · Core | In progress | Recheck all 13 prior six-round losses, retaining the full Core suite and same-binary controls. |
+| P12.8.3 · Repairs | Pending diagnosis | Keep only minimal measured fixes that preserve correctness and compile savings. |
+| P12.8.4 · Decision | Pending evidence | Review both hosts, CI and all outstanding findings independently before deciding on #35. |
 
 ## P12.1 · Runtime payload
 
@@ -218,3 +222,15 @@ gave different coverage. GCC bare include and fixed BGR to RGB times
 were 1.52 s and 2.62 s, compared with 1.53 s and 2.61 s in P12.6.
 Keep #35 in draft. Two F32 C1 resize cases missed all six original
 pairs, and this Imgproc change did not re-evaluate the Core findings.
+
+## P12.8 · Review of PR #35
+
+Compare the product in `1125fa8` against `07e5882` (same headers as
+`6b2da53`). Keep the original 8% checks, controls and all measured
+positions. Reuse the P12.7 Imgproc series where the binaries match.
+Separate evidence for code generation, placement and timing variation.
+Keep release approval separate from the [product review](../benchmark/readme.md#性能优化的合入裁决).
+
+The two F32 nearest cases used identical normalized instructions.
+Exchanging the function positions reversed both losses. A matched-pair
+outlier kept nearest exact open. Retain the first series and repeat both.
