@@ -118,10 +118,13 @@ object and relink. The timestamp wait is excluded. Check the entire output
 after every link against that backend's first run, then apply the normal
 cross-backend tensor check. Peak bytes refer to one compiler process.
 Use Unix Makefiles and CMake 3.16+ with GCC or Clang.
+The runner checks the cached compiler, Release flags and optimization
+mode in each configuration and verifies the inputs again after timing.
 
 ### First use from source
 
-Use trusted, single-root source archives for both projects and the same
+Use a native compiler without custom CXXFLAGS, LDFLAGS, toolchain files
+or launchers. Use trusted, single-root source archives and the same
 consumer files as the benchmark in your checkout. The following commands
 pin the inputs of the December 28 comparison.
 
@@ -138,7 +141,9 @@ Time three fresh extractions through first successful run with two build
 jobs and the original two-file application. Each result includes extraction,
 SDK configuration and compilation if needed, application configuration,
 compilation, link and execution. The application uses the OpenCV build tree
-directly. Only static Core, Imgproc and their dependencies are built. The
+directly. Execution includes process startup, input creation and output.
+Use the operator suite for kernel latency. Only static Core, Imgproc and
+their dependencies are built. The
 JSON records the archive identities, option list and toolchain. Allow warm
 filesystem caches. Network transfer and toolchain installation are separate.
 Compare with the prebuilt results above when the SDK is already available.

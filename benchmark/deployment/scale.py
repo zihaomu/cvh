@@ -19,8 +19,47 @@ def configure(build, backend, mode, units, static):
     if backend == "static":
         command.append(f"-DOpenCV_DIR={static}")
     subprocess.run(command, check=True, env=ENV, stdout=subprocess.DEVNULL)
-    if backend == "static":
-        return reference(build, static)
+
+
+def toolchain(build, backend):
+    cache = {}
+    for line in (build / "CMakeCache.txt").read_text().splitlines():
+        if line and not line.startswith(("#", "//")) and "=" in line:
+            key, value = line.split("=", 1)
+            cache[key.split(":")[0]] = value
+    expected = dict(CMAKE_BUILD_TYPE="Release", CMAKE_CXX_FLAGS="", CMAKE_CXX_FLAGS_RELEASE="-O3 -DNDEBUG",
+                    CMAKE_EXE_LINKER_FLAGS="", CMAKE_EXE_LINKER_FLAGS_RELEASE="",
+                    CMAKE_CXX_COMPILER_LAUNCHER=";".join(TIMER), CMAKE_GENERATOR="Unix Makefiles")
+    if backend == "cvh":
+        expected["CVH_ENABLE_OPTIMIZATION"] = "ON"
+    for key, value in expected.items():
+        if cache.get(key) != value:
+            raise ValueError(f"Unexpected {key} in {build}")
+    compiler = cache["CMAKE_CXX_COMPILER"]
+    if cache.get("CMAKE_TOOLCHAIN_FILE") or any(k.startswith("CMAKE_INTERPROCEDURAL_OPTIMIZATION")
+                                              and v not in ("", "OFF", "0") for k, v in cache.items()):
+        raise ValueError("Use a native build without LTO")
+    return dict(expected, compiler=compiler, version=read(compiler, "--version").splitlines()[0],
+                arch=cache.get("CMAKE_OSX_ARCHITECTURES"), sdk=cache.get("CMAKE_OSX_SYSROOT"))
+
+
+def inputs(builds, static):
+    meta = dict(platform=platform.platform(), cmake=read("cmake", "--version").splitlines()[0],
+                jobs=1, include_sha256=include_digest(),
+                inputs={str(f.relative_to(SOURCE)): digest(f) for f in
+                        [Path(__file__).resolve(), SOURCE / "measure.py", SOURCE / "main.cpp",
+                         SOURCE / "preprocess.cpp", SOURCE / "consumer.h", *sorted((SOURCE / "scale").glob("*"))]})
+    for (_, backend, _), build in builds.items():
+        identity = toolchain(build, backend)
+        identity.pop("CVH_ENABLE_OPTIMIZATION", None)
+        if meta.setdefault("toolchain", identity) != identity:
+            raise ValueError("Mixed consumer toolchains")
+        if backend == "static":
+            sdk = reference(build, static)
+            if meta.setdefault("opencv", sdk) != sdk:
+                raise ValueError("Mixed static SDKs")
+    meta["cvh_optimization"] = "ON"
+    return meta
 
 
 def artifacts(build):
@@ -78,17 +117,11 @@ def main():
                for m in (["plain", "pch", "narrow"] if n > 1 else ["plain", "pch"])]
     outputs, rows = {}, []
     builds = {}
-    meta = dict(platform=platform.platform(), compiler=read(ENV.get("CXX", "c++"), "--version").splitlines()[0],
-                cmake=read("cmake", "--version").splitlines()[0], jobs=1, include_sha256=include_digest(),
-                inputs={str(f.relative_to(SOURCE)): digest(f) for f in
-                        [Path(__file__).resolve(), SOURCE / "main.cpp", SOURCE / "preprocess.cpp",
-                         SOURCE / "consumer.h", *sorted((SOURCE / "scale").glob("*"))]})
     for n, b, m in configs:
         build = args.build / f"{b}-{m}-{n}"
         builds[n, b, m] = build
-        sdk = configure(build, b, m, n, args.static.resolve())
-        if sdk and meta.setdefault("opencv", sdk) != sdk:
-            raise ValueError("Mixed static SDKs")
+        configure(build, b, m, n, args.static.resolve())
+    meta = inputs(builds, args.static.resolve())
     (args.out / "scale.json").write_text(json.dumps(meta, indent=2) + "\n")
     for run in range(1, 4):
         order = [*configs[run-1:], *configs[:run-1]]
@@ -101,6 +134,8 @@ def main():
             rows.append(dict(run=run, units=n, backend=b, mode=m, **row))
             print(run, n, b, m, row, flush=True)
         print("Tensor differences and max error:", compare("preprocess", outputs["cvh"], outputs["static"]), flush=True)
+    if meta != inputs(builds, args.static.resolve()):
+        raise ValueError("Consumer inputs changed during collection")
     write_table(args.out / "scale.csv", rows)
 
 
