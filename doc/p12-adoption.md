@@ -11,6 +11,7 @@ already available to the application developer.
 | P12.2 · Build and memory | [Complete · 36 samples](../benchmark/deployment/results/2026-12-27/README.md#inputs-and-raw-results) | Measure clean and incremental consumer builds, compiler peak memory and runtime peak memory. Keep repeated raw samples and build metadata. |
 | P12.3 · Getting started | [Complete · M5 and EPYC](../README.md#quick-start) | Run the documented example from a checkout without OpenCV. Lead with integration, deployment trade-offs and a runnable example. |
 | P12.4 · Object detection | [Complete · M5, EPYC and Linux ARM64](yolox.md) | Run a pinned YOLO model with optional ONNX Runtime, validate preprocessing, decode and suppress boxes, and save an annotated image. Keep the default build independent of both runtimes. |
+| P12.5 · Compilation | Header and trace complete · consumer tests in progress | Rank public includes, trace the real preprocessing file, scale the consumer to 1/10/50 files with and without PCH, test narrower includes and time first integration from source. |
 
 ## P12.1 · Runtime payload
 
@@ -77,3 +78,60 @@ Hosted ARM64 is a compatibility check. Edge device timing remains separate.
 The [OpenCV migration check](yolox.md#switching-from-opencv) reused the
 same decoded frame, model and postprocessing. A one-level resize difference
 changed one reported box edge by one pixel on M5 and four pixels on EPYC.
+
+## P12.5 · Compilation
+
+Use Release and the existing preprocessing workload. Keep timings without
+instrumentation separate from Clang traces. Include PCH creation in a full
+build and check actual compiler invocations on edit and no-op builds.
+Record source preparation separately from the cost with a prebuilt SDK.
+Check complete outputs before accepting a change. Preserve the public
+header and ODR contracts.
+
+### Public includes and compiler trace
+
+[68 public includes on M5](../benchmark/deployment/results/2026-12-28-compile/apple-m5/ranking.csv)
+and [the same 68 on EPYC](../benchmark/deployment/results/2026-12-28-compile/epyc-9334/ranking.csv)
+were compiled three times each at `a67171d`. The umbrella header took
+1.88 s on M5 and 6.57 s on EPYC, compared with 0.24 s and 0.40 s for
+`cvh/core/mat.h`. The [Clang trace](../benchmark/deployment/results/2026-12-28-compile/apple-m5/phases.csv)
+of the real preprocessing source put about 80% of compiler time in the
+back end. The largest recorded `OptFunction` event in each run involved
+a YUV conversion despite the application requesting only BGR to RGB.
+This records compiler work. It does not show which kernel ran at runtime.
+
+### Consumer measurements
+
+The [scale runner](../benchmark/deployment/README.md#build-size-and-precompiled-headers)
+checks exact compiler counts, PCH reuse and outputs for 1, 10 and 50 files.
+The [first-use runner](../benchmark/deployment/README.md#first-use-from-source)
+separates application builds from SDK preparation and verifies the
+untouched two-file benchmark against the downloaded cvh archive.
+
+### Include changes
+
+Pipeline operations use two interpolation constants. Including Imgproc's
+common implementation also pulled in Core array functions. Share the
+existing interpolation enums in a small header, keeping names and values.
+The image and preview examples now include the APIs they call directly.
+Applications relying on unrelated declarations through the Pipeline header
+should include those operations explicitly.
+
+| File | M5 before → after, ms | EPYC before → after, ms |
+| --- | ---: | ---: |
+| Pipeline operations | 535 → 307 | 961 → 240 |
+| Pipeline | 501 → 416 | 1,055 → 859 |
+| Model input recipe | 507 → 387 | 1,062 → 866 |
+| Image example | 7,068 → 5,911 | 20,274 → 14,864 |
+| Preview example | 3,381 → 1,628 | 8,867 → 2,969 |
+| Model input example | 1,459 → 1,264 | 3,364 → 3,162 |
+
+Compare [M5](../benchmark/deployment/results/2026-12-28-compile/apple-m5/includes.csv)
+and [EPYC](../benchmark/deployment/results/2026-12-28-compile/epyc-9334/includes.csv)
+using `a67171d` and this change. Compile header-only sources as in the
+ranking and examples as individual translation units. Use `-MMD -MF entry.d`
+in both builds to count include dependencies. Alternate before/after,
+after/before, before/after. The table shows medians without linking.
+Compare each pair within this experiment. The earlier ranking ran under
+different load and without dependency output. Both Linux optimization
+settings passed the three example tests with the same two PNGs as before.

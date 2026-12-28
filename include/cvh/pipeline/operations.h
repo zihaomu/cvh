@@ -2,7 +2,7 @@
 #define CVH_PIPELINE_OPERATIONS_H
 
 #include "types.h"
-#include "../imgproc/detail/common.h"
+#include "../detail/interpolation.h"
 
 #include <array>
 #include <cstddef>

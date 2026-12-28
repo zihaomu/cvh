@@ -68,3 +68,82 @@ and peak bytes. macOS reports bytes and GNU time reports KiB, converted
 to bytes here. `manifest.json` includes toolchain, comparison inputs,
 OpenCV target hashes, package files and system dependencies. Use
 `python3 -B benchmark/deployment/test_measure.py` for the checker tests.
+
+## Compilation experiments
+
+Run these consumers from the repository root with the system C++17
+compiler on macOS or Linux. Choose new result paths for each collection.
+
+```sh
+python3 -B benchmark/deployment/headers.py --out build-compile-cost-release/headers --trace
+```
+
+Omit `--trace` for GCC. The runner compiles each public smoke-test
+header and the model input recipe in isolation. It writes a single
+include directive, then measures an object compile with Release flags.
+Three shuffled passes give minimum, median and maximum wall times.
+They include compiler startup and exclude link time. No operator is called.
+
+With Clang the runner also compiles the real P12.2 `preprocess.cpp`
+three times with `-ftime-trace`. Open the local JSON files in a trace
+viewer for event details. The CSV keeps Clang's inclusive counters in
+milliseconds. Class and function parsing can overlap instantiation.
+Optimizer and code generation passes are inside the back end. Do not
+add nested counters or compare trace time directly to a build time.
+
+### Build size and precompiled headers
+
+```sh
+python3 -B benchmark/deployment/scale.py --static ../opencv/build-slim \
+  --build build-compile-cost-release/scale-build --out build-compile-cost-release/scale
+```
+
+Supply a prebuilt static Core and Imgproc. Use a dedicated directory.
+The runner reuses its CMake configurations and cleans only those consumer
+targets between rounds. It builds each configuration serially three times,
+including the link. There is one translation unit combining the existing
+main and transform, plus 0, 9 or 49 files that each check the input frame.
+All checks run before preprocessing. Only one file calls resize and
+color conversion. This models a shared header reaching many light users.
+
+- `plain` includes the operation headers in all files.
+- `pch` precompiles the same headers privately on the application target.
+  The initial compile includes PCH creation. Subsequent edits keep it.
+- `narrow` includes just the matrix header in the helper files, with PCH off.
+
+The runner counts compiler invocations and inspects object, executable and
+PCH timestamps. A no-op build must leave those files untouched. The active
+and leaf measurements touch one private source file, recompile exactly one
+object and relink. The timestamp wait is excluded. Check the entire output
+after every link against that backend's first run, then apply the normal
+cross-backend tensor check. Peak bytes refer to one compiler process.
+Use Unix Makefiles and CMake 3.16+ with GCC or Clang.
+The runner checks the cached compiler, Release flags and optimization
+mode in each configuration and verifies the inputs again after timing.
+
+### First use from source
+
+Use a native compiler without custom CXXFLAGS, LDFLAGS, toolchain files
+or launchers. Use trusted, single-root source archives and the same
+consumer files as the benchmark in your checkout. The following commands
+pin the inputs of the December 28 comparison.
+
+```sh
+dir=build-compile-cost-release
+mkdir -p "$dir"
+curl -fL https://codeload.github.com/zihaomu/cvh/tar.gz/a67171d7d462486376c452c146339c863d014918 -o "$dir/cvh.tar.gz"
+curl -fL https://codeload.github.com/opencv/opencv/tar.gz/d48bf69f65444a13f8a34b8982b083c1b78fa0e8 -o "$dir/opencv.tar.gz"
+python3 -B benchmark/deployment/first_use.py --cvh "$dir/cvh.tar.gz" \
+  --opencv "$dir/opencv.tar.gz" --out "$dir/first" --jobs 2
+```
+
+Time three fresh extractions through first successful run with two build
+jobs and the original two-file application. Each result includes extraction,
+SDK configuration and compilation if needed, application configuration,
+compilation, link and execution. The application uses the OpenCV build tree
+directly. Execution includes process startup, input creation and output.
+Use the operator suite for kernel latency. Only static Core, Imgproc and
+their dependencies are built. The
+JSON records the archive identities, option list and toolchain. Allow warm
+filesystem caches. Network transfer and toolchain installation are separate.
+Compare with the prebuilt results above when the SDK is already available.
