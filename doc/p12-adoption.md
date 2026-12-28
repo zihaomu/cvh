@@ -171,3 +171,19 @@ U8 and F32 kernels and the same dispatch checks. Compare constant and runtime
 calls on strided inputs, including in-place conversion. An initial split
 between packed and multi-plane conversions still emitted YUV routines for
 a constant BGR-to-RGB call on Clang and was discarded.
+
+### Matrix expressions
+
+The include-only object retained virtual tables for expression operations,
+which also pulled arithmetic kernels into GCC optimization. Declaring the
+existing inline virtuals at the class definition and constructing each
+stateless operation on first use removes that work. Neither change in
+isolation solved the problem. Keep one identity per operation across
+source files, including during static destruction.
+
+The arithmetic functions are bound once by the first MatOp constructor.
+This preserves compound assignment for a file that includes only mat.h
+and receives an expression from another file. Each such assignment now
+uses an indirect call after evaluating the right-hand side. The ODR test
+covers both header combinations and late evaluation. Both optimized and
+scalar builds passed the 35 focused expression and color tests on M5.
