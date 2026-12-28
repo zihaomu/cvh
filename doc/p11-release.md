@@ -21,6 +21,11 @@ Performance thresholds and numerical tolerances stay fixed. Record the exact
 revision for each run and check for changes between that revision and any
 release artifact. A passing operator comparison alone cannot authorize release.
 
+The [P12.5 include changes](p12-adoption.md#include-changes) postdate
+the measurements below. The compilation results do not refresh operator
+timings. Recheck the measured inputs and rebuild the archive for the
+chosen release commit.
+
 ## P11.2 measurements
 
 ### Post-merge checks

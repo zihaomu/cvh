@@ -1,6 +1,8 @@
 # Cost of a C++17 consumer
 
 See the [Apple M5 and EPYC results](results/2026-12-27/README.md).
+The [compilation study](results/2026-12-28-compile/README.md) covers
+header selection, Clang traces, PCH and initial integration from source.
 
 Use existing Release builds of the same OpenCV revision, with core and
 imgproc built as static archives and shared libraries respectively. Pass
@@ -147,3 +149,29 @@ their dependencies are built. The
 JSON records the archive identities, option list and toolchain. Allow warm
 filesystem caches. Network transfer and toolchain installation are separate.
 Compare with the prebuilt results above when the SDK is already available.
+
+### Isolating the color conversion call
+
+The [Apple](results/2026-12-28-compile/apple-m5/color.csv) and
+[EPYC](results/2026-12-28-compile/epyc-9334/color.csv) controls use
+the original `preprocess.cpp` from this directory. Work on a private copy
+in a build directory. Use the same header search paths as `headers.py`
+with `-DUSE_CVH` and this directory on the include path.
+
+1. Compile the original as `generic`.
+2. For `pack`, keep all includes, remove the temporary `rgb` matrix
+   and the `cvtColor` call. In the existing planar output loop replace
+   `rgb.data[3 * i + c]` with `resized.data[3 * i + (2 - c)]`.
+3. For `pack_narrow`, also drop the unused `cvh/imgproc/cvtcolor.h` include.
+
+Use `c++ -std=c++17 -O3 -DNDEBUG`. Compile `main.cpp` once. Time only
+the single operation file with `-c`, rotating the starting variant in
+each of three rounds. Link each object with the same main object and
+compare all 602,112 output bytes. The fixed example produces a new
+continuous U8 BGR image. For strided data use row pointers and step.
+
+The single-file medians were 3.865, 1.273 and 1.158 s on M5 and 3.510,
+2.669 and 2.166 s on EPYC. Link time and execution are excluded. This
+specialized packing loop changes the work submitted to the compiler.
+It is a diagnostic control. The deployment comparison continues to use
+the same resize and color conversion APIs on both backends.

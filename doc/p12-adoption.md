@@ -11,7 +11,7 @@ already available to the application developer.
 | P12.2 · Build and memory | [Complete · 36 samples](../benchmark/deployment/results/2026-12-27/README.md#inputs-and-raw-results) | Measure clean and incremental consumer builds, compiler peak memory and runtime peak memory. Keep repeated raw samples and build metadata. |
 | P12.3 · Getting started | [Complete · M5 and EPYC](../README.md#quick-start) | Run the documented example from a checkout without OpenCV. Lead with integration, deployment trade-offs and a runnable example. |
 | P12.4 · Object detection | [Complete · M5, EPYC and Linux ARM64](yolox.md) | Run a pinned YOLO model with optional ONNX Runtime, validate preprocessing, decode and suppress boxes, and save an annotated image. Keep the default build independent of both runtimes. |
-| P12.5 · Compilation | Header and trace complete · consumer tests in progress | Rank public includes, trace the real preprocessing file, scale the consumer to 1/10/50 files with and without PCH, test narrower includes and time first integration from source. |
+| P12.5 · Compilation | [Complete · both hosts](../benchmark/deployment/results/2026-12-28-compile/README.md) | Rank public includes, trace the real preprocessing file, scale the consumer to 1/10/50 files with and without PCH, test narrower includes and time first integration from source. |
 
 ## P12.1 · Runtime payload
 
@@ -108,6 +108,14 @@ The [first-use runner](../benchmark/deployment/README.md#first-use-from-source)
 separates application builds from SDK preparation and verifies the
 untouched two-file benchmark against the downloaded cvh archive.
 
+The [96 scale builds](../benchmark/deployment/results/2026-12-28-compile/README.md#editing-application-code)
+showed that limiting the operator headers to the file using them saved
+50.6% on M5 and 64.3% on EPYC for 50 files. A private PCH with the same
+headers in all files saved 40.6% and 53.0% respectively. No project-wide
+PCH is enabled. The [color control](../benchmark/deployment/README.md#isolating-the-color-conversion-call)
+also separated header inclusion from the cost of compiling the generic
+call. All three variants reproduced each host's full tensor.
+
 ### Include changes
 
 Pipeline operations use two interpolation constants. Including Imgproc's
@@ -135,3 +143,13 @@ after/before, before/after. The table shows medians without linking.
 Compare each pair within this experiment. The earlier ranking ran under
 different load and without dependency output. Both Linux optimization
 settings passed the three example tests with the same two PNGs as before.
+
+### Source integration
+
+The original two-file application reached its first successful output in
+5.76 s with cvh and 122.80 s with static OpenCV on [M5](../benchmark/deployment/results/2026-12-28-compile/apple-m5/first-use.csv).
+The [EPYC measurements](../benchmark/deployment/results/2026-12-28-compile/epyc-9334/first-use.csv)
+were 4.79 s and 191.33 s. These are medians of three totals starting from
+local archives. Building OpenCV Core and Imgproc from source accounted
+for most of the difference. Use the [prebuilt comparison](../benchmark/deployment/results/2026-12-27/README.md)
+for an application with the SDK already available.
