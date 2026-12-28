@@ -11,7 +11,7 @@ already available to the application developer.
 | P12.2 · Build and memory | [Complete · 36 samples](../benchmark/deployment/results/2026-12-27/README.md#inputs-and-raw-results) | Measure clean and incremental consumer builds, compiler peak memory and runtime peak memory. Keep repeated raw samples and build metadata. |
 | P12.3 · Getting started | [Complete · M5 and EPYC](../README.md#quick-start) | Run the documented example from a checkout without OpenCV. Lead with integration, deployment trade-offs and a runnable example. |
 | P12.4 · Object detection | [Complete · M5, EPYC and Linux ARM64](yolox.md) | Run a pinned YOLO model with optional ONNX Runtime, validate preprocessing, decode and suppress boxes, and save an annotated image. Keep the default build independent of both runtimes. |
-| P12.5 · Compilation | In progress · baseline | Rank public includes, trace the real preprocessing file, scale the consumer to 1/10/50 files with and without PCH, test narrower includes and time first integration from source. |
+| P12.5 · Compilation | Header and trace complete · consumer tests in progress | Rank public includes, trace the real preprocessing file, scale the consumer to 1/10/50 files with and without PCH, test narrower includes and time first integration from source. |
 
 ## P12.1 · Runtime payload
 
@@ -99,3 +99,11 @@ of the real preprocessing source put about 80% of compiler time in the
 back end. The largest recorded `OptFunction` event in each run involved
 a YUV conversion despite the application requesting only BGR to RGB.
 This records compiler work. It does not show which kernel ran at runtime.
+
+### Consumer measurements
+
+The [scale runner](../benchmark/deployment/README.md#build-size-and-precompiled-headers)
+checks exact compiler counts, PCH reuse and outputs for 1, 10 and 50 files.
+The [first-use runner](../benchmark/deployment/README.md#first-use-from-source)
+separates application builds from SDK preparation and verifies the
+untouched two-file benchmark against the downloaded cvh archive.
