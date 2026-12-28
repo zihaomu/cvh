@@ -1,4 +1,8 @@
-#include <cvh/cvh.h>
+#include <cvh/imgcodecs/imgcodecs.h>
+#include <cvh/imgproc/canny.h>
+#include <cvh/imgproc/contours.h>
+#include <cvh/imgproc/cvtcolor.h>
+#include <cvh/imgproc/resize.h>
 #include <iostream>
 #include <vector>
 

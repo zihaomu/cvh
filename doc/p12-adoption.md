@@ -107,3 +107,31 @@ checks exact compiler counts, PCH reuse and outputs for 1, 10 and 50 files.
 The [first-use runner](../benchmark/deployment/README.md#first-use-from-source)
 separates application builds from SDK preparation and verifies the
 untouched two-file benchmark against the downloaded cvh archive.
+
+### Include changes
+
+Pipeline operations use two interpolation constants. Including Imgproc's
+common implementation also pulled in Core array functions. Share the
+existing interpolation enums in a small header, keeping names and values.
+The image and preview examples now include the APIs they call directly.
+Applications relying on unrelated declarations through the Pipeline header
+should include those operations explicitly.
+
+| File | M5 before → after, ms | EPYC before → after, ms |
+| --- | ---: | ---: |
+| Pipeline operations | 535 → 307 | 961 → 240 |
+| Pipeline | 501 → 416 | 1,055 → 859 |
+| Model input recipe | 507 → 387 | 1,062 → 866 |
+| Image example | 7,068 → 5,911 | 20,274 → 14,864 |
+| Preview example | 3,381 → 1,628 | 8,867 → 2,969 |
+| Model input example | 1,459 → 1,264 | 3,364 → 3,162 |
+
+Compare [M5](../benchmark/deployment/results/2026-12-28-compile/apple-m5/includes.csv)
+and [EPYC](../benchmark/deployment/results/2026-12-28-compile/epyc-9334/includes.csv)
+using `a67171d` and this change. Compile header-only sources as in the
+ranking and examples as individual translation units. Use `-MMD -MF entry.d`
+in both builds to count include dependencies. Alternate before/after,
+after/before, before/after. The table shows medians without linking.
+Compare each pair within this experiment. The earlier ranking ran under
+different load and without dependency output. Both Linux optimization
+settings passed the three example tests with the same two PNGs as before.
