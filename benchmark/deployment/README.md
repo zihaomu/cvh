@@ -73,6 +73,10 @@ OpenCV target hashes, package files and system dependencies. Use
 
 ## Compilation experiments
 
+The [arithmetic and color study](results/2026-12-28-hotspots/README.md)
+compares a bare include, direct arithmetic, matrix expressions and constant
+versus runtime color conversions on two revisions with identical flags.
+
 Run these consumers from the repository root with the system C++17
 compiler on macOS or Linux. Choose new result paths for each collection.
 
