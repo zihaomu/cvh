@@ -11,6 +11,7 @@ already available to the application developer.
 | P12.2 · Build and memory | [Complete · 36 samples](../benchmark/deployment/results/2026-12-27/README.md#inputs-and-raw-results) | Measure clean and incremental consumer builds, compiler peak memory and runtime peak memory. Keep repeated raw samples and build metadata. |
 | P12.3 · Getting started | [Complete · M5 and EPYC](../README.md#quick-start) | Run the documented example from a checkout without OpenCV. Lead with integration, deployment trade-offs and a runnable example. |
 | P12.4 · Object detection | [Complete · M5, EPYC and Linux ARM64](yolox.md) | Run a pinned YOLO model with optional ONNX Runtime, validate preprocessing, decode and suppress boxes, and save an annotated image. Keep the default build independent of both runtimes. |
+| P12.5 · Compilation | In progress · baseline | Rank public includes, trace the real preprocessing file, scale the consumer to 1/10/50 files with and without PCH, test narrower includes and time first integration from source. |
 
 ## P12.1 · Runtime payload
 
@@ -77,3 +78,12 @@ Hosted ARM64 is a compatibility check. Edge device timing remains separate.
 The [OpenCV migration check](yolox.md#switching-from-opencv) reused the
 same decoded frame, model and postprocessing. A one-level resize difference
 changed one reported box edge by one pixel on M5 and four pixels on EPYC.
+
+## P12.5 · Compilation
+
+Use Release and the existing preprocessing workload. Keep timings without
+instrumentation separate from Clang traces. Include PCH creation in a full
+build and check actual compiler invocations on edit and no-op builds.
+Record source preparation separately from the cost with a prebuilt SDK.
+Check complete outputs before accepting a change. Preserve the public
+header and ODR contracts.
