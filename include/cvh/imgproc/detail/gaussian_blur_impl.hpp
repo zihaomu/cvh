@@ -532,33 +532,33 @@ inline bool try_gaussian5x5_fixed_f32(const Mat& src,
         if (use_ui)
         {
             const cv::v_float32x4 scale = cv::v_setall_f32(1.0f / 16.0f);
-            const auto accumulate = [&](int lane) {
+            const auto accumulate = [&](int index) {
                 const cv::v_float32x4 center =
-                    cv::v_load(source_rows[2] + offset + lane);
+                    cv::v_load(source_rows[2] + index);
                 return cv::v_mul(
                     cv::v_add(
                         cv::v_add(
-                            cv::v_load(source_rows[0] + offset + lane),
-                            cv::v_load(source_rows[4] + offset + lane)),
+                            cv::v_load(source_rows[0] + index),
+                            cv::v_load(source_rows[4] + index)),
                         cv::v_add(
                             cv::v_mul(
                                 cv::v_add(
                                     cv::v_load(
-                                        source_rows[1] + offset + lane),
+                                        source_rows[1] + index),
                                     cv::v_load(
-                                        source_rows[3] + offset + lane)),
+                                        source_rows[3] + index)),
                                 cv::v_setall_f32(4.0f)),
                             cv::v_mul(center, cv::v_setall_f32(6.0f)))),
                     scale);
             };
             for (; offset + 8 <= row_stride; offset += 8)
             {
-                cv::v_store(output + offset, accumulate(0));
-                cv::v_store(output + offset + 4, accumulate(4));
+                cv::v_store(output + offset, accumulate(offset));
+                cv::v_store(output + offset + 4, accumulate(offset + 4));
             }
             for (; offset + 4 <= row_stride; offset += 4)
             {
-                cv::v_store(output + offset, accumulate(0));
+                cv::v_store(output + offset, accumulate(offset));
             }
         }
 #endif

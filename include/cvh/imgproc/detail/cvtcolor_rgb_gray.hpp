@@ -415,8 +415,8 @@ inline void cvtcolor_3ch_to_yuv(const uchar* src_data,
                     yuv_ui::Bytes a, g, b;
                     const auto offset = static_cast<size_t>(x) * 3;
                     cv::v_load_deinterleave(src_row + offset, a, g, b);
-                    yuv_ui::transform(dst_row + offset, rgb_order ? b : a, g, rgb_order ? a : b,
-                                      false, yuv_ui::encode);
+                    yuv_ui::transform<yuv_ui::encode>(
+                        dst_row + offset, rgb_order ? b : a, g, rgb_order ? a : b, false);
                 }
         }
 #endif

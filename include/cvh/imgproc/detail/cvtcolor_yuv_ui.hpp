@@ -80,16 +80,17 @@ inline Bytes pack(const Ints& a, const Ints& b, const Ints& c, const Ints& d)
     return cv::v_pack(cv::v_pack_u(a, b), cv::v_pack_u(c, d));
 }
 
-template<class Convert>
-inline void transform(uchar* dst, const Bytes& y, const Bytes& u, const Bytes& v, bool rgb, Convert convert)
+// Make the conversion known even when GCC does not inline the whole row.
+template<auto Convert>
+inline void transform(uchar* dst, const Bytes& y, const Bytes& u, const Bytes& v, bool rgb)
 {
     const auto yl = cv::v_expand_low(y), yh = cv::v_expand_high(y);
     const auto ul = cv::v_expand_low(u), uh = cv::v_expand_high(u);
     const auto vl = cv::v_expand_low(v), vh = cv::v_expand_high(v);
-    const auto a = convert(cv::v_expand_low(yl), cv::v_expand_low(ul), cv::v_expand_low(vl));
-    const auto b = convert(cv::v_expand_high(yl), cv::v_expand_high(ul), cv::v_expand_high(vl));
-    const auto c = convert(cv::v_expand_low(yh), cv::v_expand_low(uh), cv::v_expand_low(vh));
-    const auto d = convert(cv::v_expand_high(yh), cv::v_expand_high(uh), cv::v_expand_high(vh));
+    const auto a = Convert(cv::v_expand_low(yl), cv::v_expand_low(ul), cv::v_expand_low(vl));
+    const auto b = Convert(cv::v_expand_high(yl), cv::v_expand_high(ul), cv::v_expand_high(vl));
+    const auto c = Convert(cv::v_expand_low(yh), cv::v_expand_low(uh), cv::v_expand_low(vh));
+    const auto d = Convert(cv::v_expand_high(yh), cv::v_expand_high(uh), cv::v_expand_high(vh));
     const auto blue = pack(a.b, b.b, c.b, d.b);
     const auto green = pack(a.g, b.g, c.g, d.g);
     const auto red = pack(a.r, b.r, c.r, d.r);
@@ -99,7 +100,7 @@ inline void transform(uchar* dst, const Bytes& y, const Bytes& u, const Bytes& v
 template<bool Limited>
 inline void store(uchar* dst, const Bytes& y, const Bytes& u, const Bytes& v, bool rgb)
 {
-    transform(dst, y, u, v, rgb, convert<Limited>);
+    transform<convert<Limited>>(dst, y, u, v, rgb);
 }
 
 inline Channels encode(const cv::v_uint32x4& blue, const cv::v_uint32x4& green,
