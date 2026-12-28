@@ -87,3 +87,15 @@ build and check actual compiler invocations on edit and no-op builds.
 Record source preparation separately from the cost with a prebuilt SDK.
 Check complete outputs before accepting a change. Preserve the public
 header and ODR contracts.
+
+### Public includes and compiler trace
+
+[68 public includes on M5](../benchmark/deployment/results/2026-12-28-compile/apple-m5/ranking.csv)
+and [the same 68 on EPYC](../benchmark/deployment/results/2026-12-28-compile/epyc-9334/ranking.csv)
+were compiled three times each at `a67171d`. The umbrella header took
+1.88 s on M5 and 6.57 s on EPYC, compared with 0.24 s and 0.40 s for
+`cvh/core/mat.h`. The [Clang trace](../benchmark/deployment/results/2026-12-28-compile/apple-m5/phases.csv)
+of the real preprocessing source put about 80% of compiler time in the
+back end. The largest recorded `OptFunction` event in each run involved
+a YUV conversion despite the application requesting only BGR to RGB.
+This records compiler work. It does not show which kernel ran at runtime.

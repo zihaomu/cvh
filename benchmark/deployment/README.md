@@ -68,3 +68,25 @@ and peak bytes. macOS reports bytes and GNU time reports KiB, converted
 to bytes here. `manifest.json` includes toolchain, comparison inputs,
 OpenCV target hashes, package files and system dependencies. Use
 `python3 -B benchmark/deployment/test_measure.py` for the checker tests.
+
+## Compilation experiments
+
+Run these consumers from the repository root with the system C++17
+compiler on macOS or Linux. Choose new result paths for each collection.
+
+```sh
+python3 -B benchmark/deployment/headers.py --out build-compile-cost-release/headers --trace
+```
+
+Omit `--trace` for GCC. The runner compiles each public smoke-test
+header and the model input recipe in isolation. It writes a single
+include directive, then measures an object compile with Release flags.
+Three shuffled passes give minimum, median and maximum wall times.
+They include compiler startup and exclude link time. No operator is called.
+
+With Clang the runner also compiles the real P12.2 `preprocess.cpp`
+three times with `-ftime-trace`. Open the local JSON files in a trace
+viewer for event details. The CSV keeps Clang's inclusive counters in
+milliseconds. Class and function parsing can overlap instantiation.
+Optimizer and code generation passes are inside the back end. Do not
+add nested counters or compare trace time directly to a build time.
