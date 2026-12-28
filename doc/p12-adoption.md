@@ -12,8 +12,8 @@ already available to the application developer.
 | P12.3 · Getting started | [Complete · M5 and EPYC](../README.md#quick-start) | Run the documented example from a checkout without OpenCV. Lead with integration, deployment trade-offs and a runnable example. |
 | P12.4 · Object detection | [Complete · M5, EPYC and Linux ARM64](yolox.md) | Run a pinned YOLO model with optional ONNX Runtime, validate preprocessing, decode and suppress boxes, and save an annotated image. Keep the default build independent of both runtimes. |
 | P12.5 · Compilation | [Complete · both hosts](../benchmark/deployment/results/2026-12-28-compile/README.md) | Rank public includes, trace the real preprocessing file, scale the consumer to 1/10/50 files with and without PCH, test narrower includes and time first integration from source. |
-| P12.6 · Compile hotspots | [On hold · five persistent Imgproc losses](../benchmark/deployment/results/2026-12-28-hotspots-layout/README.md) | Isolate basic_op.h instantiations and constant versus runtime cvtColor dispatch. Retain only measured improvements with unchanged APIs, scalar and optimized results, and ODR checks. |
-| P12.7 · GCC inlining | In progress · four builds checked, paired validation underway | Recover the two interleaved U8 YUV and three F32 Gaussian paths under GCC while keeping the P12.6 compile savings. Compare generated calls, paired runtimes and consumer builds. |
+| P12.6 · Compile hotspots | [Draft · Core and resize findings remain](../benchmark/deployment/results/2026-12-28-gcc-inlining/README.md#runtime-checks) | Isolate basic_op.h instantiations and constant versus runtime cvtColor dispatch. Retain only measured improvements with unchanged APIs, scalar and optimized results, and ODR checks. |
+| P12.7 · GCC inlining | [Five persistent losses resolved · overall gate open](../benchmark/deployment/results/2026-12-28-gcc-inlining/README.md) | Recover the two interleaved U8 YUV and three F32 Gaussian paths under GCC while keeping the P12.6 compile savings. Compare generated calls, paired runtimes and consumer builds. |
 
 ## P12.1 · Runtime payload
 
@@ -169,7 +169,7 @@ The [EPYC follow-up](../benchmark/deployment/results/2026-12-28-hotspots-layout/
 recorded 24/24 misses for each interleaved YUV direction and three F32
 Gaussian cases across four placements. Separate builds reproduced four
 losses with the color change alone and five with the Core change alone.
-Keep both changes in draft. The 13 repeated Core losses also remain open.
+P12.7 revisited these five cases. The 13 repeated Core losses remain open.
 
 ### Constant color conversions
 
@@ -196,7 +196,6 @@ uses an indirect call after evaluating the right-hand side. The ODR test
 covers both header combinations and late evaluation. Both optimized and
 scalar builds passed the 35 focused tests on M5 and EPYC.
 
-
 ## P12.7 · GCC inlining
 
 The x86 YUV transform now takes its conversion function as a C++17
@@ -209,5 +208,13 @@ four Release builds with different combinations of the P12.6 changes.
 The smaller pack helper still varies. Two trials forcing inlining with
 and without pack gave initial YUV decode time ratios of 1.003 and 1.007
 relative to the original build. The standard version gave 1.009.
-Keep the standard C++ changes and validate with the full paired
-checks. The draft still requires review of unrelated Core findings.
+
+[Paired validation](../benchmark/deployment/results/2026-12-28-gcc-inlining/README.md)
+of `290c6ef` recorded 2/30 EPYC misses for the five cases at the original
+link and 5/120 across four relative positions. No case missed all six
+original pairs or all 24 layout pairs among those five. The positional
+diagnostic matched actual address movements because identical padding
+gave different coverage. GCC bare include and fixed BGR to RGB times
+were 1.52 s and 2.62 s, compared with 1.53 s and 2.61 s in P12.6.
+Keep #35 in draft. Two F32 C1 resize cases missed all six original
+pairs, and this Imgproc change did not re-evaluate the Core findings.
