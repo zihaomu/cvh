@@ -75,6 +75,8 @@ four pixels. Check your model inputs when migrating.
 [Build and memory results](benchmark/deployment/results/2026-12-27/README.md)
 include incremental builds, compiler RSS, a smaller ROI example, output
 differences and reproduction steps.
+The [compilation study](benchmark/deployment/results/2026-12-28-compile/README.md)
+also measures setup from source and edits in 1, 10 and 50-file projects.
 
 ## Examples
 
@@ -181,13 +183,13 @@ target_link_libraries(app PRIVATE cvh::headers)
 
 ### Fetch a pinned revision
 
-This example pins the source revision used for the full comparison.
+This example pins the revision used in the [1/10/50-file build study](benchmark/deployment/results/2026-12-28-compile/README.md#editing-application-code).
 
 ```cmake
 include(FetchContent)
 FetchContent_Declare(cvh
   GIT_REPOSITORY https://github.com/zihaomu/cvh.git
-  GIT_TAG 734541064ff85540b724a2a0535fb7a2917bf916)
+  GIT_TAG 53091b49bc57d10c9468b5c1bba3c35fdd0c468b)
 FetchContent_MakeAvailable(cvh)
 target_link_libraries(app PRIVATE cvh::headers)
 ```
@@ -198,8 +200,30 @@ Add both `include/` and `include/cvh/3rdparty/opencv_intrin/` to the
 compiler include path. The CMake target supplies both paths automatically.
 
 ```cpp
-#include <cvh/cvh.h>
+#include <cvh/core/mat.h>
+#include <cvh/imgproc/resize.h>
 ```
+
+### Keeping builds fast
+
+Use `<cvh/cvh.h>` for convenience in a small program. In a larger project,
+include `<cvh/core/mat.h>` where you only pass matrices around and keep
+operator headers in the source files that call them. In our
+[50-file build](benchmark/deployment/results/2026-12-28-compile/README.md#editing-application-code)
+this cut full build time from 36.01 to 17.79 s on M5 and from 66.99 to
+23.93 s on EPYC. Only one file needed resize and color conversion.
+
+If many files use the same operations, try a private precompiled
+header on your C++ target with CMake 3.16 or newer.
+
+```cmake
+target_precompile_headers(app PRIVATE
+    <cvh/core/mat.h> <cvh/imgproc/cvtcolor.h> <cvh/imgproc/resize.h>)
+```
+
+Measure a clean build and an edit. Creating the PCH can cost more than it
+saves for a single file. Keep normal includes so the sources also build
+with precompilation disabled.
 
 ### CPU optimization and display
 

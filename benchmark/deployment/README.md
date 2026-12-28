@@ -1,6 +1,8 @@
 # Cost of a C++17 consumer
 
 See the [Apple M5 and EPYC results](results/2026-12-27/README.md).
+The [compilation study](results/2026-12-28-compile/README.md) covers
+header selection, Clang traces, PCH and initial integration from source.
 
 Use existing Release builds of the same OpenCV revision, with core and
 imgproc built as static archives and shared libraries respectively. Pass
