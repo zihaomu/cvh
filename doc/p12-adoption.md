@@ -135,3 +135,13 @@ after/before, before/after. The table shows medians without linking.
 Compare each pair within this experiment. The earlier ranking ran under
 different load and without dependency output. Both Linux optimization
 settings passed the three example tests with the same two PNGs as before.
+
+### Source integration
+
+The original two-file application reached its first successful output in
+5.76 s with cvh and 122.80 s with static OpenCV on [M5](../benchmark/deployment/results/2026-12-28-compile/apple-m5/first-use.csv).
+The [EPYC measurements](../benchmark/deployment/results/2026-12-28-compile/epyc-9334/first-use.csv)
+were 4.79 s and 191.33 s. These are medians of three totals starting from
+local archives. Building OpenCV Core and Imgproc from source accounted
+for most of the difference. Use the [prebuilt comparison](../benchmark/deployment/results/2026-12-27/README.md)
+for an application with the SDK already available.
