@@ -12,6 +12,7 @@ already available to the application developer.
 | P12.3 · Getting started | [Complete · M5 and EPYC](../README.md#quick-start) | Run the documented example from a checkout without OpenCV. Lead with integration, deployment trade-offs and a runnable example. |
 | P12.4 · Object detection | [Complete · M5, EPYC and Linux ARM64](yolox.md) | Run a pinned YOLO model with optional ONNX Runtime, validate preprocessing, decode and suppress boxes, and save an annotated image. Keep the default build independent of both runtimes. |
 | P12.5 · Compilation | [Complete · both hosts](../benchmark/deployment/results/2026-12-28-compile/README.md) | Rank public includes, trace the real preprocessing file, scale the consumer to 1/10/50 files with and without PCH, test narrower includes and time first integration from source. |
+| P12.6 · Compile hotspots | [Candidate on hold · EPYC review](../benchmark/deployment/results/2026-12-28-hotspots/README.md) | Isolate basic_op.h instantiations and constant versus runtime cvtColor dispatch. Retain only measured improvements with unchanged APIs, scalar and optimized results, and ODR checks. |
 
 ## P12.1 · Runtime payload
 
@@ -153,3 +154,42 @@ were 4.79 s and 191.33 s. These are medians of three totals starting from
 local archives. Building OpenCV Core and Imgproc from source accounted
 for most of the difference. Use the [prebuilt comparison](../benchmark/deployment/results/2026-12-27/README.md)
 for an application with the SDK already available.
+
+## P12.6 · Compile hotspots
+
+[PR #35](https://github.com/zihaomu/cvh/pull/35) compares `a093bcf` with
+`07e5882`. The [paired builds](../benchmark/deployment/results/2026-12-28-hotspots/README.md)
+measure compiler wall time and peak RSS separately from compiler diagnostics.
+GCC include-only time fell from 5.01 s to 1.52 s. Fixed-code preprocessing
+fell from 3.64 s to 2.06 s on M5 and from 3.52 s to 3.31 s on EPYC.
+The 32 tensor outputs matched the corresponding host's reference.
+
+Keep the product change separate pending review of 13 EPYC Core and seven Imgproc
+cases exceeding the 8% limit in all six rounds. The two YUV directions
+pass through the general color dispatcher. Preserve the candidate and
+test placement effects without modifying unrelated kernels.
+
+### Constant color conversions
+
+The candidate uses a three-way switch to select BGR/RGB exchange,
+three-channel grayscale or the general dispatcher before alias handling.
+It keeps the U8 and F32 kernels and their dispatch checks. The new test compares
+constant and runtime calls on strided inputs, including in-place conversion. An initial split
+between packed and multi-plane conversions still emitted YUV routines for
+a constant BGR-to-RGB call on Clang and was discarded.
+
+### Matrix expressions
+
+The include-only object retained virtual tables for expression operations,
+which also pulled arithmetic kernels into GCC optimization. Declaring the
+existing inline virtuals at the class definition and constructing each
+stateless operation on first use removes that work. Neither change in
+isolation solved the problem. Keep one identity per operation across
+source files, including during static destruction.
+
+The candidate binds arithmetic functions once in the first MatOp constructor.
+This preserves compound assignment for a file that includes only mat.h
+and receives an expression from another file. Each such assignment now
+uses an indirect call after evaluating the right-hand side. The ODR test
+covers both header combinations and late evaluation. Both optimized and
+scalar builds passed the 35 focused tests on M5 and EPYC.
