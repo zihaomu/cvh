@@ -1,6 +1,7 @@
 # PR 35 · Resize and Core review
 
 [Draft PR](https://github.com/zihaomu/cvh/pull/35) · [Original compiler and timing evidence](../2026-12-28-gcc-inlining/README.md)
+· [Core results and placement experiments](core.md)
 
 The original build uses `07e5882` (same product as `6b2da53`). The draft
 uses the headers of `290c6ef`, still current at `1125fa8`. The first
