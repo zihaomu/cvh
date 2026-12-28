@@ -13,6 +13,7 @@ already available to the application developer.
 | P12.4 · Object detection | [Complete · M5, EPYC and Linux ARM64](yolox.md) | Run a pinned YOLO model with optional ONNX Runtime, validate preprocessing, decode and suppress boxes, and save an annotated image. Keep the default build independent of both runtimes. |
 | P12.5 · Compilation | [Complete · both hosts](../benchmark/deployment/results/2026-12-28-compile/README.md) | Rank public includes, trace the real preprocessing file, scale the consumer to 1/10/50 files with and without PCH, test narrower includes and time first integration from source. |
 | P12.6 · Compile hotspots | [On hold · five persistent Imgproc losses](../benchmark/deployment/results/2026-12-28-hotspots-layout/README.md) | Isolate basic_op.h instantiations and constant versus runtime cvtColor dispatch. Retain only measured improvements with unchanged APIs, scalar and optimized results, and ODR checks. |
+| P12.7 · GCC inlining | In progress · isolating call sites | Recover the two interleaved U8 YUV and three F32 Gaussian paths under GCC while keeping the P12.6 compile savings. Compare generated calls, paired runtimes and consumer builds. |
 
 ## P12.1 · Runtime payload
 
@@ -194,3 +195,13 @@ and receives an expression from another file. Each such assignment now
 uses an indirect call after evaluating the right-hand side. The ODR test
 covers both header combinations and late evaluation. Both optimized and
 scalar builds passed the 35 focused tests on M5 and EPYC.
+
+
+## P12.7 · GCC inlining
+
+Use the P12.6 draft at `a200023` and the original `07e5882` as separate
+controls. Inspect the two YUV conversion functions and the vertical
+Gaussian accumulation in the actual Imgproc benchmark. Test local changes
+without global compiler options. Check matching dispatch, checksums,
+scalar fallback and tails. Repeat the same consumer build measurements.
+Record every 8% miss and leave release and unrelated Core findings open.
