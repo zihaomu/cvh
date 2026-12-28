@@ -12,7 +12,7 @@ already available to the application developer.
 | P12.3 · Getting started | [Complete · M5 and EPYC](../README.md#quick-start) | Run the documented example from a checkout without OpenCV. Lead with integration, deployment trade-offs and a runnable example. |
 | P12.4 · Object detection | [Complete · M5, EPYC and Linux ARM64](yolox.md) | Run a pinned YOLO model with optional ONNX Runtime, validate preprocessing, decode and suppress boxes, and save an annotated image. Keep the default build independent of both runtimes. |
 | P12.5 · Compilation | [Complete · both hosts](../benchmark/deployment/results/2026-12-28-compile/README.md) | Rank public includes, trace the real preprocessing file, scale the consumer to 1/10/50 files with and without PCH, test narrower includes and time first integration from source. |
-| P12.6 · Compile hotspots | [Candidate on hold · EPYC review](../benchmark/deployment/results/2026-12-28-hotspots/README.md) | Isolate basic_op.h instantiations and constant versus runtime cvtColor dispatch. Retain only measured improvements with unchanged APIs, scalar and optimized results, and ODR checks. |
+| P12.6 · Compile hotspots | [On hold · five persistent Imgproc losses](../benchmark/deployment/results/2026-12-28-hotspots-layout/README.md) | Isolate basic_op.h instantiations and constant versus runtime cvtColor dispatch. Retain only measured improvements with unchanged APIs, scalar and optimized results, and ODR checks. |
 
 ## P12.1 · Runtime payload
 
@@ -164,10 +164,11 @@ GCC include-only time fell from 5.01 s to 1.52 s. Fixed-code preprocessing
 fell from 3.64 s to 2.06 s on M5 and from 3.52 s to 3.31 s on EPYC.
 The 32 tensor outputs matched the corresponding host's reference.
 
-Keep the product change separate pending review of 13 EPYC Core and seven Imgproc
-cases exceeding the 8% limit in all six rounds. The two YUV directions
-pass through the general color dispatcher. Preserve the candidate and
-test placement effects without modifying unrelated kernels.
+The [EPYC follow-up](../benchmark/deployment/results/2026-12-28-hotspots-layout/README.md)
+recorded 24/24 misses for each interleaved YUV direction and three F32
+Gaussian cases across four placements. Separate builds reproduced four
+losses with the color change alone and five with the Core change alone.
+Keep both changes in draft. The 13 repeated Core losses also remain open.
 
 ### Constant color conversions
 
