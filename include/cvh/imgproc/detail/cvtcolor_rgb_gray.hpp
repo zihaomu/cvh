@@ -629,18 +629,6 @@ inline bool try_cvtcolor_fastpath_u8_rgb_gray(const Mat& src, Mat& dst, int code
     const int cols = src.size[1];
     const size_t src_step = src.step(0);
 
-    if (code == COLOR_BGR2GRAY)
-    {
-        if (src.channels() != 3)
-        {
-            return false;
-        }
-
-        dst.create(std::vector<int>{rows, cols}, CV_8UC1);
-        cvtcolor_bgr2gray_u8(src.data, src_step, dst.data, dst.step(0), rows, cols);
-        return true;
-    }
-
     if (code == COLOR_GRAY2BGR)
     {
         if (src.channels() != 1)
@@ -662,18 +650,6 @@ inline bool try_cvtcolor_fastpath_u8_rgb_gray(const Mat& src, Mat& dst, int code
 
         dst.create(std::vector<int>{rows, cols}, CV_8UC4);
         cvtcolor_gray_to_4ch_alpha<uchar>(src.data, src_step, dst.data, dst.step(0), rows, cols, static_cast<uchar>(255));
-        return true;
-    }
-
-    if (code == COLOR_BGR2RGB || code == COLOR_RGB2BGR)
-    {
-        if (src.channels() != 3)
-        {
-            return false;
-        }
-
-        dst.create(std::vector<int>{rows, cols}, CV_8UC3);
-        reorder_three<uchar, 3>(src, dst, true, 0);
         return true;
     }
 
@@ -771,18 +747,6 @@ inline bool try_cvtcolor_fastpath_f32_rgb_gray(const Mat& src, Mat& dst, int cod
     const int cols = src.size[1];
     const size_t src_step = src.step(0);
 
-    if (code == COLOR_BGR2GRAY)
-    {
-        if (src.channels() != 3)
-        {
-            return false;
-        }
-
-        dst.create(std::vector<int>{rows, cols}, CV_32FC1);
-        cvtcolor_bgr2gray_f32(src.data, src_step, dst.data, dst.step(0), rows, cols);
-        return true;
-    }
-
     if (code == COLOR_GRAY2BGR)
     {
         if (src.channels() != 1)
@@ -804,18 +768,6 @@ inline bool try_cvtcolor_fastpath_f32_rgb_gray(const Mat& src, Mat& dst, int cod
 
         dst.create(std::vector<int>{rows, cols}, CV_32FC4);
         cvtcolor_gray_to_4ch_alpha<float>(src.data, src_step, dst.data, dst.step(0), rows, cols, 1.0f);
-        return true;
-    }
-
-    if (code == COLOR_BGR2RGB || code == COLOR_RGB2BGR)
-    {
-        if (src.channels() != 3)
-        {
-            return false;
-        }
-
-        dst.create(std::vector<int>{rows, cols}, CV_32FC3);
-        reorder_three<float, 3>(src, dst, true, 0);
         return true;
     }
 

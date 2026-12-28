@@ -12,7 +12,7 @@ already available to the application developer.
 | P12.3 · Getting started | [Complete · M5 and EPYC](../README.md#quick-start) | Run the documented example from a checkout without OpenCV. Lead with integration, deployment trade-offs and a runnable example. |
 | P12.4 · Object detection | [Complete · M5, EPYC and Linux ARM64](yolox.md) | Run a pinned YOLO model with optional ONNX Runtime, validate preprocessing, decode and suppress boxes, and save an annotated image. Keep the default build independent of both runtimes. |
 | P12.5 · Compilation | [Complete · both hosts](../benchmark/deployment/results/2026-12-28-compile/README.md) | Rank public includes, trace the real preprocessing file, scale the consumer to 1/10/50 files with and without PCH, test narrower includes and time first integration from source. |
-| P12.6 · Compile hotspots | In progress · profiling | Isolate basic_op.h instantiations and constant versus runtime cvtColor dispatch. Retain only measured improvements with unchanged APIs, scalar and optimized results, and ODR checks. |
+| P12.6 · Compile hotspots | In progress · validation | Isolate basic_op.h instantiations and constant versus runtime cvtColor dispatch. Retain only measured improvements with unchanged APIs, scalar and optimized results, and ODR checks. |
 
 ## P12.1 · Runtime payload
 
@@ -162,3 +162,12 @@ Release timings. Compare a bare include and a real arithmetic call,
 then the unchanged two-file preprocessor with constant and runtime
 conversion codes. Check complete output, compile times and compiler RSS
 on M5 and EPYC. Keep the original runtime and correctness criteria.
+
+### Constant color conversions
+
+A three-way switch lets the compiler select BGR/RGB exchange, three-channel
+grayscale or the general dispatcher before alias handling. Keep the same
+U8 and F32 kernels and the same dispatch checks. Compare constant and runtime
+calls on strided inputs, including in-place conversion. An initial split
+between packed and multi-plane conversions still emitted YUV routines for
+a constant BGR-to-RGB call on Clang and was discarded.

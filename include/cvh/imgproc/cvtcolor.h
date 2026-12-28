@@ -279,32 +279,6 @@ inline void cvtcolor_gray2bgra_fallback_impl(const Mat& src, Mat& dst)
 }
 
 template <typename T>
-inline void cvtcolor_swap_rb_fallback_impl(const Mat& src, Mat& dst)
-{
-    CV_Assert(src.channels() == 3 && "cvtColor(BGR<->RGB): source must have 3 channels");
-
-    const int rows = src.size[0];
-    const int cols = src.size[1];
-    const size_t src_step = src.step(0);
-    const int dst_type = std::is_same_v<T, uchar> ? CV_8UC3 : CV_32FC3;
-
-    dst.create(std::vector<int>{rows, cols}, dst_type);
-    const size_t dst_step = dst.step(0);
-    for (int y = 0; y < rows; ++y)
-    {
-        const T* src_row = reinterpret_cast<const T*>(src.data + static_cast<size_t>(y) * src_step);
-        T* dst_row = reinterpret_cast<T*>(dst.data + static_cast<size_t>(y) * dst_step);
-        for (int x = 0; x < cols; ++x)
-        {
-            const int sx = x * 3;
-            dst_row[sx + 0] = src_row[sx + 2];
-            dst_row[sx + 1] = src_row[sx + 1];
-            dst_row[sx + 2] = src_row[sx + 0];
-        }
-    }
-}
-
-template <typename T>
 inline void cvtcolor_4ch2gray_fallback_impl(const Mat& src, Mat& dst, bool rgba_order)
 {
     CV_Assert(src.channels() == 4 && "cvtColor(BGRA/RGBA2GRAY): source must have 4 channels");
@@ -1164,38 +1138,6 @@ inline void cvtcolor_yuv444p_to_3ch_fallback_impl(const Mat& src, Mat& dst, bool
 
 inline void cvtColor_fallback(const Mat& src, Mat& dst, int code)
 {
-    CV_Assert(!src.empty() && "cvtColor: source image can not be empty");
-    CV_Assert(src.dims == 2 && "cvtColor: only 2D Mat is supported");
-    CV_Assert((src.depth() == CV_8U || src.depth() == CV_32F) && "cvtColor: supports CV_8U/CV_32F");
-
-    if (code == COLOR_BGR2GRAY || code == COLOR_RGB2GRAY)
-    {
-        const bool rgb_order = (code == COLOR_RGB2GRAY);
-        if (src.depth() == CV_8U)
-        {
-            if (rgb_order)
-            {
-                cvtcolor_color3_to_gray_fallback_impl<uchar, true>(src, dst);
-            }
-            else
-            {
-                cvtcolor_color3_to_gray_fallback_impl<uchar, false>(src, dst);
-            }
-        }
-        else
-        {
-            if (rgb_order)
-            {
-                cvtcolor_color3_to_gray_fallback_impl<float, true>(src, dst);
-            }
-            else
-            {
-                cvtcolor_color3_to_gray_fallback_impl<float, false>(src, dst);
-            }
-        }
-        return;
-    }
-
     if (code == COLOR_GRAY2BGR)
     {
         if (src.depth() == CV_8U)
@@ -1218,19 +1160,6 @@ inline void cvtColor_fallback(const Mat& src, Mat& dst, int code)
         else
         {
             cvtcolor_gray2bgra_fallback_impl<float>(src, dst);
-        }
-        return;
-    }
-
-    if (code == COLOR_BGR2RGB || code == COLOR_RGB2BGR)
-    {
-        if (src.depth() == CV_8U)
-        {
-            cvtcolor_swap_rb_fallback_impl<uchar>(src, dst);
-        }
-        else
-        {
-            cvtcolor_swap_rb_fallback_impl<float>(src, dst);
         }
         return;
     }
@@ -1497,14 +1426,19 @@ namespace cvh {
 
 inline void cvtColor(const Mat& src, Mat& dst, int code)
 {
-    if (&src == &dst)
+    // Select the conversion before the alias guard so constant codes can
+    // discard the general dispatcher and its unrelated kernels.
+    switch (code)
     {
-        // Keep the old allocation alive if changing the channel count recreates dst.
-        const Mat input = src;
-        detail::cvtColor_fast_impl(input, dst, code);
-        return;
+    case COLOR_BGR2RGB:
+    case COLOR_RGB2BGR:
+        return detail::cvtColor_impl<detail::cvtColor_swap_rb>(src, dst, code);
+    case COLOR_BGR2GRAY:
+    case COLOR_RGB2GRAY:
+        return detail::cvtColor_impl<detail::cvtColor_to_gray>(src, dst, code);
+    default:
+        return detail::cvtColor_impl<detail::cvtColor_general>(src, dst, code);
     }
-    detail::cvtColor_fast_impl(src, dst, code);
 }
 
 }  // namespace cvh
