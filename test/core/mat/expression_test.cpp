@@ -3,6 +3,23 @@
 
 using namespace cvh;
 
+TEST(MatExpressionTest, compound_assignment_evaluates_rhs_before_modifying_mat)
+{
+    Mat value({1, 3}, CV_32FC1);
+    Mat step({1, 3}, CV_32FC1);
+    value = 6.0f;
+    step = 2.0f;
+
+    value += value + step;
+    EXPECT_FLOAT_EQ(value.at<float>(0, 0), 14.0f);
+    value -= value - step;
+    EXPECT_FLOAT_EQ(value.at<float>(0, 0), 2.0f);
+    value *= value + step;
+    EXPECT_FLOAT_EQ(value.at<float>(0, 0), 8.0f);
+    value /= value - step;
+    EXPECT_FLOAT_EQ(value.at<float>(0, 0), 8.0f / 6.0f);
+}
+
 TEST(MatExpressionTest, scalar_arithmetic_overloads_for_mat_and_matexpr)
 {
     Mat a({1, 2}, CV_32SC3);

@@ -1,6 +1,8 @@
 #ifndef CVH_CORE_DETAIL_MAT_EXPR_IMPL_HPP
 #define CVH_CORE_DETAIL_MAT_EXPR_IMPL_HPP
 
+#include <new>
+
 namespace cvh {
 
 // This and its overload below are used in various MatExpr operator overloads
@@ -51,6 +53,21 @@ static MatExpr makeCmpExprWithScalar(const Mat& a, const Scalar& s, int cmpop, b
     return MatExpr(out);
 }
 
+namespace detail
+{
+// Construct only the operations used by this program. Expression matching
+// below relies on one shared address across translation units.
+template<class Op>
+inline const Op* mat_op_instance()
+{
+    // Stored expressions can be evaluated in static destructors. Keep
+    // the stateless operator alive until its static storage is released.
+    alignas(Op) static unsigned char storage[sizeof(Op)];
+    static const Op* const instance = ::new (storage) Op;
+    return instance;
+}
+} // namespace detail
+
 class MatOp_Identity : public MatOp
 {
 public:
@@ -59,12 +76,10 @@ public:
 
     bool elementWise(const MatExpr& ) const override {return true;}
 
-    void assign(const MatExpr& expr, Mat& m, int type = -1) const override;
+    inline void assign(const MatExpr& expr, Mat& m, int type = -1) const override;
 
     static void makeExpr(MatExpr& res, const Mat& a);
 };
-
-static MatOp_Identity g_MatOp_Identity;
 
 // Cover add and subtract operator
 class MatOp_AddEx : public MatOp
@@ -75,25 +90,20 @@ public:
 
     bool elementWise(const MatExpr& ) const override {return true;}
 
-    void assign(const MatExpr& expr, Mat& m, int type = -1) const override;
+    inline void assign(const MatExpr& expr, Mat& m, int type = -1) const override;
 
     static void makeExpr(MatExpr& res, const Mat& a, const Mat& b, double alpha, double beta);
 };
-
-static MatOp_AddEx g_MatOp_AddEx;
 
 class MatOp_Bin : public MatOp
 {
 public:
     MatOp_Bin() {};
     virtual ~MatOp_Bin() {};
-    void assign(const MatExpr& expr, Mat& m, int type = -1) const override;
+    inline void assign(const MatExpr& expr, Mat& m, int type = -1) const override;
 
     static void makeExpr(MatExpr& res, char op, const Mat& a, const Mat& b);
 };
-
-static MatOp_Bin g_MatOp_Bin;
-
 
 class MatOp_Cmp : public MatOp
 {
@@ -103,13 +113,11 @@ public:
 
     bool elementWise(const MatExpr& ) const override {return true;}
 
-    void assign(const MatExpr& expr, Mat& m, int type = -1) const override;
-    int type(const MatExpr& expr) const override;
+    inline void assign(const MatExpr& expr, Mat& m, int type = -1) const override;
+    inline int type(const MatExpr& expr) const override;
 
     static void makeExpr(MatExpr& res, int cmpop, const Mat& a, const Mat& b);
 };
-
-static MatOp_Cmp g_MatOp_Cmp;
 
 ///////////// MatOp Implementation //////////////
 
@@ -123,7 +131,7 @@ inline void MatOp_Identity::assign(const MatExpr &e, Mat &m, int _type) const
 
 inline void MatOp_Identity::makeExpr(MatExpr &res, const Mat &a)
 {
-    res = MatExpr(&g_MatOp_Identity, 0, a, Mat(), Mat(), 1, 0);
+    res = MatExpr(detail::mat_op_instance<MatOp_Identity>(), 0, a, Mat(), Mat(), 1, 0);
 }
 
 inline void MatOp_AddEx::assign(const MatExpr &e, Mat &m, int _type) const
@@ -157,7 +165,7 @@ inline void MatOp_AddEx::assign(const MatExpr &e, Mat &m, int _type) const
 
 inline void MatOp_AddEx::makeExpr(MatExpr &res, const Mat &a, const Mat &b, double alpha, double beta)
 {
-    res = MatExpr(&g_MatOp_AddEx, 0, a, b, Mat(), alpha, beta);
+    res = MatExpr(detail::mat_op_instance<MatOp_AddEx>(), 0, a, b, Mat(), alpha, beta);
 }
 
 inline void MatOp_Bin::assign(const MatExpr &e, Mat &m, int _type) const
@@ -178,7 +186,7 @@ inline void MatOp_Bin::assign(const MatExpr &e, Mat &m, int _type) const
 
 inline void MatOp_Bin::makeExpr(MatExpr& res, char op, const Mat& a, const Mat& b)
 {
-    res = MatExpr(&g_MatOp_Bin, op, a, b, Mat());
+    res = MatExpr(detail::mat_op_instance<MatOp_Bin>(), op, a, b, Mat());
 }
 
 inline void MatOp_Cmp::assign(const MatExpr &expr, Mat &m, int _type) const
@@ -204,12 +212,16 @@ inline int MatOp_Cmp::type(const MatExpr &expr) const
 
 inline void MatOp_Cmp::makeExpr(MatExpr &res, int cmpop, const Mat &a, const Mat &b)
 {
-    res = MatExpr(&g_MatOp_Cmp, cmpop, a, b, Mat());
+    res = MatExpr(detail::mat_op_instance<MatOp_Cmp>(), cmpop, a, b, Mat());
 }
 
 ////////////// Implementation ////////////
 
-inline MatOp::MatOp() {}
+inline MatOp::MatOp()
+{
+    static constexpr Arithmetic ops{cvh::add, cvh::subtract, cvh::multiply, cvh::divide};
+    arithmetic(&ops);
+}
 
 inline MatOp::~MatOp() {}
 
@@ -218,42 +230,14 @@ inline bool MatOp::elementWise(const MatExpr&) const
     return false;
 }
 
-inline void MatOp::augAssginAdd(const MatExpr &expr, Mat &m) const
-{
-    Mat temp;
-    expr.op->assign(expr, temp);
-    m += temp;
-}
-
-inline void MatOp::augAssginSubtract(const MatExpr &expr, Mat &m) const
-{
-    Mat temp;
-    expr.op->assign(expr, temp);
-    m -= temp;
-}
-
-inline void MatOp::augAssginMultiply(const MatExpr &expr, Mat &m) const
-{
-    Mat temp;
-    expr.op->assign(expr, temp);
-    m *= temp;
-}
-
-inline void MatOp::augAssginDivide(const MatExpr &expr, Mat &m) const
-{
-    Mat temp;
-    expr.op->assign(expr, temp);
-    m /= temp;
-}
-
 inline int MatOp::type(const MatExpr &expr) const
 {
     return !expr.a.empty() ? expr.a.type() : expr.b.empty() ? expr.b.type() : expr.c.type();
 }
 
-static inline bool isAddEx(const MatExpr& e) {return e.op == & g_MatOp_AddEx; }
-static inline bool isBin(const MatExpr& e, char c) {return e.op == &g_MatOp_Bin && e.flags == c; }
-static inline bool isReciprocal(const MatExpr& e) {return isBin(e, '/') && (!e.b.data || e.beta == 0);}
+inline bool isAddEx(const MatExpr& e) {return e.op == detail::mat_op_instance<MatOp_AddEx>(); }
+inline bool isBin(const MatExpr& e, char c) {return e.op == detail::mat_op_instance<MatOp_Bin>() && e.flags == c; }
+inline bool isReciprocal(const MatExpr& e) {return isBin(e, '/') && (!e.b.data || e.beta == 0);}
 
 inline void MatOp::add(const MatExpr &e1, const MatExpr &e2, MatExpr &res) const
 {
@@ -377,7 +361,7 @@ inline void MatOp::divide(const MatExpr &e1, const MatExpr &e2, MatExpr &res) co
 //////////// MatExpr implementation /////////////
 
 inline MatExpr::MatExpr(const Mat &m)
-        : op(&g_MatOp_Identity), flags(0), a(m), b(Mat()), c(Mat()), alpha(1), beta(0)
+        : op(detail::mat_op_instance<MatOp_Identity>()), flags(0), a(m), b(Mat()), c(Mat()), alpha(1), beta(0)
 {
 
 }
