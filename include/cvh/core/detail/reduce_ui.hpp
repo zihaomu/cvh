@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <limits>
 #include <type_traits>
 
@@ -522,6 +523,36 @@ inline bool mask_lane_is_set(
            static_cast<typename cv::VTraits<Vector>::lane_type>(0);
 }
 
+template<typename T, typename Vector>
+inline T row_extreme(const T* src_row, int cols, int rtype)
+{
+    const int lanes = cv::VTraits<Vector>::vlanes();
+    Vector best = cv::vx_load(src_row);
+    int pixel = lanes;
+    for (; pixel <= cols - lanes; pixel += lanes)
+    {
+        const Vector values =
+            cv::vx_load(src_row + pixel);
+        best = rtype == REDUCE_MAX
+            ? cv::v_max(best, values)
+            : cv::v_min(best, values);
+    }
+    T extrema = rtype == REDUCE_MAX
+        ? cv::v_reduce_max(best)
+        : cv::v_reduce_min(best);
+    for (; pixel < cols; ++pixel)
+    {
+        if ((rtype == REDUCE_MAX &&
+             src_row[pixel] > extrema) ||
+            (rtype == REDUCE_MIN &&
+             src_row[pixel] < extrema))
+        {
+            extrema = src_row[pixel];
+        }
+    }
+    return extrema;
+}
+
 template<bool FindMax, typename T, typename Vector>
 inline bool reduce_arg_axis1(const Mat& src,
                              Mat& dst,
@@ -539,6 +570,20 @@ inline bool reduce_arg_axis1(const Mat& src,
     {
         const T* src_row = reinterpret_cast<const T*>(
             src.data + static_cast<size_t>(row) * src.step(0));
+        if constexpr (std::is_same<T, uchar>::value)
+        {
+            if (!last_index)
+            {
+                // For one-byte samples memchr gives the first exact match.
+                const uchar best = row_extreme<T, Vector>(
+                    src_row, cols, FindMax ? REDUCE_MAX : REDUCE_MIN);
+                const auto* match = static_cast<const uchar*>(
+                    std::memchr(src_row, best, static_cast<size_t>(cols)));
+                reinterpret_cast<int*>(dst.data + static_cast<size_t>(row) * dst.step(0))[0] =
+                    static_cast<int>(match - src_row);
+                continue;
+            }
+        }
         Vector best_values = cv::vx_load(src_row);
         int best_indices[cv::VTraits<Vector>::max_nlanes];
         for (int lane = 0; lane < lanes; ++lane)
@@ -1115,29 +1160,7 @@ inline bool reduce_axis1(const Mat& src,
                     src_row, row, cols, channels, rtype, write);
                 continue;
             }
-            Vector best = cv::vx_load(src_row);
-            int pixel = lanes;
-            for (; pixel + lanes <= cols; pixel += lanes)
-            {
-                const Vector values =
-                    cv::vx_load(src_row + pixel);
-                best = rtype == REDUCE_MAX
-                    ? cv::v_max(best, values)
-                    : cv::v_min(best, values);
-            }
-            T extrema = rtype == REDUCE_MAX
-                ? cv::v_reduce_max(best)
-                : cv::v_reduce_min(best);
-            for (; pixel < cols; ++pixel)
-            {
-                if ((rtype == REDUCE_MAX &&
-                     src_row[pixel] > extrema) ||
-                    (rtype == REDUCE_MIN &&
-                     src_row[pixel] < extrema))
-                {
-                    extrema = src_row[pixel];
-                }
-            }
+            const T extrema = row_extreme<T, Vector>(src_row, cols, rtype);
             write(row, 0, static_cast<long double>(extrema));
         }
         cv::v_cleanup();

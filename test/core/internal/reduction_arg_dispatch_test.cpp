@@ -131,3 +131,38 @@ TEST(ReductionArgDispatchInternalTest,
     }
     EXPECT_EQ(indices.at<int>(0, 0), 0);
 }
+
+TEST(ReductionArgDispatchInternalTest, u8_axis1_keeps_first_and_last_matches_inside_roi)
+{
+    for (int width : {15, 16, 17, 31, 32, 33, 65, 1921})
+    {
+        SCOPED_TRACE(width);
+        Mat storage({4, width + 3}, CV_8UC1);
+        storage.setTo(Scalar::all(0));
+        Mat src = storage.colRange(1, width + 1);
+        src.setTo(Scalar::all(127));
+        src.at<uchar>(0, width - 1) = 1;
+        src.at<uchar>(1, width - 1) = 254;
+        src.at<uchar>(2, 1) = src.at<uchar>(2, width - 1) = 0;
+        src.at<uchar>(2, 2) = src.at<uchar>(2, width - 2) = 255;
+        ASSERT_FALSE(src.isContinuous());
+
+        for (auto mode : {cpu::DispatchMode::ScalarOnly, cpu::DispatchMode::Auto,
+                          cpu::DispatchMode::OpenCVUIOnly})
+        {
+            DispatchModeGuard guard(mode);
+            for (bool last : {false, true})
+            {
+                Mat minima, maxima;
+                reduceArgMin(src, minima, 1, last);
+                reduceArgMax(src, maxima, 1, last);
+                EXPECT_EQ(minima.at<int>(0, 0), width - 1);
+                EXPECT_EQ(maxima.at<int>(1, 0), width - 1);
+                EXPECT_EQ(minima.at<int>(2, 0), last ? width - 1 : 1);
+                EXPECT_EQ(maxima.at<int>(2, 0), last ? width - 2 : 2);
+                EXPECT_EQ(minima.at<int>(3, 0), last ? width - 1 : 0);
+                EXPECT_EQ(maxima.at<int>(3, 0), last ? width - 1 : 0);
+            }
+        }
+    }
+}
