@@ -14,10 +14,10 @@ already available to the application developer.
 | P12.5 · Compilation | [Complete · both hosts](../benchmark/deployment/results/2026-12-28-compile/README.md) | Rank public includes, trace the real preprocessing file, scale the consumer to 1/10/50 files with and without PCH, test narrower includes and time first integration from source. |
 | P12.6 · Compile hotspots | [Draft · Core and resize findings remain](../benchmark/deployment/results/2026-12-28-gcc-inlining/README.md#runtime-checks) | Isolate basic_op.h instantiations and constant versus runtime cvtColor dispatch. Retain only measured improvements with unchanged APIs, scalar and optimized results, and ODR checks. |
 | P12.7 · GCC inlining | [Five persistent losses resolved · overall gate open](../benchmark/deployment/results/2026-12-28-gcc-inlining/README.md) | Recover the two interleaved U8 YUV and three F32 Gaussian paths under GCC while keeping the P12.6 compile savings. Compare generated calls, paired runtimes and consumer builds. |
-| P12.8.1 · Resize | [Placement reproduced for nearest · exact awaits repeat](../benchmark/deployment/results/2026-12-29-pr35/README.md) | Check both F32 C1 nearest paths, compare instructions and isolate placement. |
+| P12.8.1 · Resize | [Repeat complete · no waiver](../benchmark/deployment/results/2026-12-29-pr35/README.md) | Check both F32 C1 nearest paths, compare instructions and isolate placement. |
 | P12.8.2 · Core | [Complete · one persistent loss](../benchmark/deployment/results/2026-12-29-pr35/core.md) | Recheck all 13 prior six-round losses, retaining the full Core suite and same-binary controls. |
-| P12.8.3 · Repairs | Testing isolated reduceArgMin changes | Keep only minimal measured fixes that preserve correctness and compile savings. |
-| P12.8.4 · Decision | Collecting independent repeats | Review both hosts, CI and all outstanding findings independently before deciding on #35. |
+| P12.8.3 · Repairs | [Trials complete · #37 held for F32 losses](../benchmark/deployment/results/2026-12-29-pr35/repairs.md) | Keep only minimal measured fixes that preserve correctness and compile savings. |
+| P12.8.4 · Decision | Both host reviews block approval. Independent review pending | Review both hosts, CI and all outstanding findings independently before deciding on #35. |
 
 ## P12.1 · Runtime payload
 
@@ -241,3 +241,21 @@ selection separately in isolated builds. Of the 716 cases only the
 1920×1080 U8 reduceArgMin row missed all 24 EPYC layout pairs.
 The M5 inRange loop retained the same instruction bytes. Its loss
 reversed when the function positions were exchanged.
+
+The second set of 180 resize samples also reversed the slowdowns.
+Control outliers prevented a clean matched check. Both hosts returned
+`block` for the unchanged draft in the strict Imgproc review.
+
+Neither cached strides nor a conditional index assignment recovered
+the U8 1920×1080 row. Reject both. A vector comparison against the
+running row result helped dense large inputs but regressed descending
+rows. Three further screens exposed slow paths with descending or
+constant input. Keep these six trials out of product headers.
+
+The smaller first-index search in #37 recovered the U8 row in all
+36 pairs across both hosts and all three sizes. It also changed
+the generated F32 row min/max loops. The four 1920×1080 F32 cases
+missed every EPYC pair. Keep [#37](https://github.com/zihaomu/cvh/pull/37) separate from
+#35. The repeated ROI series against #35 also found a slower U8
+last maximum and F32 first maximum. All 50 differential checks
+passed on each host. The measured compile savings survived.
