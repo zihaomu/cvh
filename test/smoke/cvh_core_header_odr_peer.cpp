@@ -11,3 +11,8 @@ float cvh_core_header_odr_peer()
     cvh::divide(a, b, result);
     return reinterpret_cast<const float*>(result.data)[0];
 }
+
+cvh::MatExpr cvh_peer_sum(const cvh::Mat& a, const cvh::Mat& b)
+{
+    return a + b;
+}

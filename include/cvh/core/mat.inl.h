@@ -200,6 +200,66 @@ inline _Tp& Mat::at(int y, int x, int ch)
     return const_cast<_Tp&>(static_cast<const Mat*>(this)->at<_Tp>(y, x, ch));
 }
 
+inline MatOp::~MatOp() {}
+
+inline bool MatOp::elementWise(const MatExpr&) const
+{
+    return false;
+}
+
+inline int MatOp::type(const MatExpr& expr) const
+{
+    return !expr.a.empty() ? expr.a.type() : expr.b.empty() ? expr.b.type() : expr.c.type();
+}
+
+inline void MatOp::add(const MatExpr& a, const MatExpr& b, MatExpr& result) const
+{
+    arithmetic().sum(this, a, b, result);
+}
+
+inline void MatOp::subtract(const MatExpr& a, const MatExpr& b, MatExpr& result) const
+{
+    arithmetic().difference(this, a, b, result);
+}
+
+inline void MatOp::multiply(const MatExpr& a, const MatExpr& b, MatExpr& result) const
+{
+    arithmetic().product(this, a, b, result);
+}
+
+inline void MatOp::divide(const MatExpr& a, const MatExpr& b, MatExpr& result) const
+{
+    arithmetic().quotient(this, a, b, result);
+}
+
+inline void MatOp::augAssginAdd(const MatExpr &expr, Mat &m) const
+{
+    Mat temp;
+    expr.op->assign(expr, temp);
+    arithmetic().add(m, temp, m);
+}
+
+inline void MatOp::augAssginSubtract(const MatExpr &expr, Mat &m) const
+{
+    Mat temp;
+    expr.op->assign(expr, temp);
+    arithmetic().subtract(m, temp, m);
+}
+
+inline void MatOp::augAssginMultiply(const MatExpr &expr, Mat &m) const
+{
+    Mat temp;
+    expr.op->assign(expr, temp);
+    arithmetic().multiply(m, temp, m);
+}
+
+inline void MatOp::augAssginDivide(const MatExpr &expr, Mat &m) const
+{
+    Mat temp;
+    expr.op->assign(expr, temp);
+    arithmetic().divide(m, temp, m);
+}
+
 static inline
 Mat& operator += (Mat& a, const MatExpr& b)
 {

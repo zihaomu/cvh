@@ -258,6 +258,7 @@ if(CVH_BUILD_TESTS)
 
     add_executable(cvh_core_header_odr_smoke
         test/smoke/cvh_core_header_odr_main.cpp
+        test/smoke/cvh_core_header_odr_mat.cpp
         test/smoke/cvh_core_header_odr_peer.cpp
     )
     target_link_libraries(cvh_core_header_odr_smoke PRIVATE cvh::headers)

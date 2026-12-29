@@ -3,6 +3,10 @@
 See the [Apple M5 and EPYC results](results/2026-12-27/README.md).
 The [compilation study](results/2026-12-28-compile/README.md) covers
 header selection, Clang traces, PCH and initial integration from source.
+The [basic_op.h study](results/2026-12-29-basic-op/README.md)
+separates include-only costs from actual arithmetic, matrix expressions
+and a preprocessing consumer. The [PR #38 decision and open runtime work](../../doc/p12-adoption.md#pr-38-merge-decision-and-follow-up)
+record the maintainer's approval after the original benchmark review.
 
 Use existing Release builds of the same OpenCV revision, with core and
 imgproc built as static archives and shared libraries respectively. Pass
