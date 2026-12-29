@@ -260,24 +260,38 @@ public:
 class MatOp
 {
 public:
-    MatOp();
-    virtual ~MatOp();
+    inline MatOp();
+    // Mark inline definitions here too so unused expression vtables
+    // need not be emitted in every translation unit.
+    virtual inline ~MatOp();
 
-    virtual bool elementWise(const MatExpr& expr) const;
+    virtual inline bool elementWise(const MatExpr& expr) const;
     virtual void assign(const MatExpr& expr, Mat& m, int type = -1) const = 0;
 
     // augment assign? for compound assignment, +=, -=, *= ...
-    virtual void augAssginAdd(const MatExpr& expr, Mat& m) const;
-    virtual void augAssginSubtract(const MatExpr& expr, Mat& m) const;
-    virtual void augAssginMultiply(const MatExpr& expr, Mat& m) const;
-    virtual void augAssginDivide(const MatExpr& expr, Mat& m) const;
+    virtual inline void augAssginAdd(const MatExpr& expr, Mat& m) const;
+    virtual inline void augAssginSubtract(const MatExpr& expr, Mat& m) const;
+    virtual inline void augAssginMultiply(const MatExpr& expr, Mat& m) const;
+    virtual inline void augAssginDivide(const MatExpr& expr, Mat& m) const;
 
-    virtual void add(const MatExpr& expr1, const MatExpr& expr2, MatExpr& res) const;
-    virtual void subtract(const MatExpr& expr1, const MatExpr& expr2, MatExpr& res) const;
-    virtual void multiply(const MatExpr& expr1, const MatExpr& expr2, MatExpr& res) const;
-    virtual void divide(const MatExpr& expr1, const MatExpr& expr2, MatExpr& res) const;
+    virtual inline void add(const MatExpr& expr1, const MatExpr& expr2, MatExpr& res) const;
+    virtual inline void subtract(const MatExpr& expr1, const MatExpr& expr2, MatExpr& res) const;
+    virtual inline void multiply(const MatExpr& expr1, const MatExpr& expr2, MatExpr& res) const;
+    virtual inline void divide(const MatExpr& expr1, const MatExpr& expr2, MatExpr& res) const;
 
-    virtual int type(const MatExpr& expr) const;
+    virtual inline int type(const MatExpr& expr) const;
+
+private:
+    using Binary = void (*)(const Mat&, const Mat&, Mat&);
+    struct Arithmetic { Binary add, subtract, multiply, divide; };
+
+    // Mat-only callers can consume an expression from another translation
+    // unit. The first MatOp constructor binds the arithmetic implementations.
+    static const Arithmetic& arithmetic(const Arithmetic* initial = nullptr)
+    {
+        static const Arithmetic* const ops = initial;
+        return *ops;
+    }
 };
 
 class MatExpr

@@ -136,6 +136,48 @@ TEST(CvtColorDispatchInternalTest,
         }
 }
 
+TEST(CvtColorDispatchInternalTest, constant_codes_match_runtime_dispatch_in_place)
+{
+    const cvh::test::DispatchModeGuard dispatch_mode_guard;
+    for (int type : {CV_8UC3, CV_32FC3})
+    {
+        Mat parent({7, 41}, type);
+        if (type == CV_8UC3)
+            fill_color_pattern(parent);
+        else
+            parent.setTo(Scalar(11.5, 42.25, 93.75));
+        const Mat roi = parent.colRange(2, 39);
+        for (auto mode : {cpu::DispatchMode::Auto, cpu::DispatchMode::ScalarOnly})
+        {
+            cpu::set_dispatch_mode(mode);
+            const auto check = [&](int code, auto convert) {
+                SCOPED_TRACE(code);
+                volatile int runtime_code = code;
+                Mat expected;
+                cvtColor(roi, expected, runtime_code);
+                const auto tag = cpu::last_dispatch_tag();
+                const std::string route = cpu::last_kernel_route();
+
+                Mat storage = parent.clone();
+                Mat actual = storage.colRange(2, 39);
+                convert(actual);
+                EXPECT_EQ(cpu::last_dispatch_tag(), tag);
+                EXPECT_EQ(cpu::last_kernel_route(), route);
+                ASSERT_EQ(actual.type(), expected.type());
+                ASSERT_EQ(actual.shape(), expected.shape());
+                const auto bytes = actual.size[1] * actual.elemSize();
+                for (int y = 0; y < actual.size[0]; ++y)
+                    EXPECT_EQ(std::memcmp(actual.data + y * actual.step(0),
+                                          expected.data + y * expected.step(0), bytes), 0);
+            };
+            check(COLOR_BGR2RGB, [](Mat& m) { cvtColor(m, m, COLOR_BGR2RGB); });
+            check(COLOR_RGB2BGR, [](Mat& m) { cvtColor(m, m, COLOR_RGB2BGR); });
+            check(COLOR_BGR2GRAY, [](Mat& m) { cvtColor(m, m, COLOR_BGR2GRAY); });
+            check(COLOR_RGB2GRAY, [](Mat& m) { cvtColor(m, m, COLOR_RGB2GRAY); });
+        }
+    }
+}
+
 TEST(CvtColorDispatchInternalTest, f32_swap_dispatch_and_tails_preserve_bits)
 {
     const cvh::test::DispatchModeGuard guard;

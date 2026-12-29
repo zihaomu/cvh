@@ -200,6 +200,34 @@ inline _Tp& Mat::at(int y, int x, int ch)
     return const_cast<_Tp&>(static_cast<const Mat*>(this)->at<_Tp>(y, x, ch));
 }
 
+inline void MatOp::augAssginAdd(const MatExpr &expr, Mat &m) const
+{
+    Mat temp;
+    expr.op->assign(expr, temp);
+    arithmetic().add(m, temp, m);
+}
+
+inline void MatOp::augAssginSubtract(const MatExpr &expr, Mat &m) const
+{
+    Mat temp;
+    expr.op->assign(expr, temp);
+    arithmetic().subtract(m, temp, m);
+}
+
+inline void MatOp::augAssginMultiply(const MatExpr &expr, Mat &m) const
+{
+    Mat temp;
+    expr.op->assign(expr, temp);
+    arithmetic().multiply(m, temp, m);
+}
+
+inline void MatOp::augAssginDivide(const MatExpr &expr, Mat &m) const
+{
+    Mat temp;
+    expr.op->assign(expr, temp);
+    arithmetic().divide(m, temp, m);
+}
+
 static inline
 Mat& operator += (Mat& a, const MatExpr& b)
 {

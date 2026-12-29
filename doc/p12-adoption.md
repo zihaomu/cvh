@@ -12,7 +12,12 @@ already available to the application developer.
 | P12.3 · Getting started | [Complete · M5 and EPYC](../README.md#quick-start) | Run the documented example from a checkout without OpenCV. Lead with integration, deployment trade-offs and a runnable example. |
 | P12.4 · Object detection | [Complete · M5, EPYC and Linux ARM64](yolox.md) | Run a pinned YOLO model with optional ONNX Runtime, validate preprocessing, decode and suppress boxes, and save an annotated image. Keep the default build independent of both runtimes. |
 | P12.5 · Compilation | [Complete · both hosts](../benchmark/deployment/results/2026-12-28-compile/README.md) | Rank public includes, trace the real preprocessing file, scale the consumer to 1/10/50 files with and without PCH, test narrower includes and time first integration from source. |
-| P12.6 · Compile hotspots | [Candidate on hold · EPYC review](../benchmark/deployment/results/2026-12-28-hotspots/README.md) | Isolate basic_op.h instantiations and constant versus runtime cvtColor dispatch. Retain only measured improvements with unchanged APIs, scalar and optimized results, and ODR checks. |
+| P12.6 · Compile hotspots | [Draft · Core and resize findings remain](../benchmark/deployment/results/2026-12-28-gcc-inlining/README.md#runtime-checks) | Isolate basic_op.h instantiations and constant versus runtime cvtColor dispatch. Retain only measured improvements with unchanged APIs, scalar and optimized results, and ODR checks. |
+| P12.7 · GCC inlining | [Five persistent losses resolved · overall gate open](../benchmark/deployment/results/2026-12-28-gcc-inlining/README.md) | Recover the two interleaved U8 YUV and three F32 Gaussian paths under GCC while keeping the P12.6 compile savings. Compare generated calls, paired runtimes and consumer builds. |
+| P12.8.1 · Resize | [Repeat complete · no waiver](../benchmark/deployment/results/2026-12-29-pr35/README.md) | Check both F32 C1 nearest paths, compare instructions and isolate placement. |
+| P12.8.2 · Core | [Complete · one persistent loss](../benchmark/deployment/results/2026-12-29-pr35/core.md) | Recheck all 13 prior six-round losses, retaining the full Core suite and same-binary controls. |
+| P12.8.3 · Repairs | [Trials complete · #37 held for F32 losses](../benchmark/deployment/results/2026-12-29-pr35/repairs.md) | Keep only minimal measured fixes that preserve correctness and compile savings. |
+| P12.8.4 · Decision | [Blocked on both hosts · keep #35 in draft](../benchmark/deployment/results/2026-12-29-pr35/decision.md) | Review both hosts, CI and all outstanding findings independently before deciding on #35. |
 
 ## P12.1 · Runtime payload
 
@@ -164,10 +169,11 @@ GCC include-only time fell from 5.01 s to 1.52 s. Fixed-code preprocessing
 fell from 3.64 s to 2.06 s on M5 and from 3.52 s to 3.31 s on EPYC.
 The 32 tensor outputs matched the corresponding host's reference.
 
-Keep the product change separate pending review of 13 EPYC Core and seven Imgproc
-cases exceeding the 8% limit in all six rounds. The two YUV directions
-pass through the general color dispatcher. Preserve the candidate and
-test placement effects without modifying unrelated kernels.
+The [EPYC follow-up](../benchmark/deployment/results/2026-12-28-hotspots-layout/README.md)
+recorded 24/24 misses for each interleaved YUV direction and three F32
+Gaussian cases across four placements. Separate builds reproduced four
+losses with the color change alone and five with the Core change alone.
+P12.7 revisited these five cases. P12.8 rechecked the 13 Core findings.
 
 ### Constant color conversions
 
@@ -193,3 +199,74 @@ and receives an expression from another file. Each such assignment now
 uses an indirect call after evaluating the right-hand side. The ODR test
 covers both header combinations and late evaluation. Both optimized and
 scalar builds passed the 35 focused tests on M5 and EPYC.
+
+## P12.7 · GCC inlining
+
+The x86 YUV transform now takes its conversion function as a C++17
+template argument. The F32 5×5 Gaussian vertical pass takes an absolute
+column index in float elements, removing the capture of the loop offset.
+Both changes reuse the existing vector code and scalar tails.
+
+GCC 13.3 inlined the two transforms and the vertical accumulation in
+four Release builds with different combinations of the P12.6 changes.
+The smaller pack helper still varies. Two trials forcing inlining with
+and without pack gave initial YUV decode time ratios of 1.003 and 1.007
+relative to the original build. The standard version gave 1.009.
+
+[Paired validation](../benchmark/deployment/results/2026-12-28-gcc-inlining/README.md)
+of `290c6ef` recorded 2/30 EPYC misses for the five cases at the original
+link and 5/120 across four relative positions. No case missed all six
+original pairs or all 24 layout pairs among those five. The positional
+diagnostic matched actual address movements because identical padding
+gave different coverage. GCC bare include and fixed BGR to RGB times
+were 1.52 s and 2.62 s, compared with 1.53 s and 2.61 s in P12.6.
+Keep #35 in draft. Two F32 C1 resize cases missed all six original
+pairs, and this Imgproc change did not re-evaluate the Core findings.
+
+## P12.8 · Review of PR #35
+
+Compare the product in `1125fa8` against `07e5882` (same headers as
+`6b2da53`). Keep the original 8% checks, controls and all measured
+positions. Reuse the P12.7 Imgproc series where the binaries match.
+Separate evidence for code generation, placement and timing variation.
+Keep release approval separate from the [product review](../benchmark/readme.md#性能优化的合入裁决).
+
+The two F32 nearest cases used identical normalized instructions.
+Exchanging the function positions reversed both losses. A matched-pair
+outlier kept nearest exact open in the first series.
+
+The first EPYC Core series reproduced three normalize losses six times
+and one reduceArgMin loss five times. Test cached strides and lane index
+selection separately in isolated builds. Of the 716 cases only the
+1920×1080 U8 reduceArgMin row missed all 24 EPYC layout pairs.
+The M5 inRange loop retained the same instruction bytes. Its loss
+reversed when the function positions were exchanged.
+
+The second set of 180 resize samples also reversed the slowdowns.
+Control outliers prevented a clean matched check. Both hosts returned
+`block` for the unchanged draft in the strict Imgproc review.
+
+Neither cached strides nor a conditional index assignment recovered
+the U8 1920×1080 row. Reject both. A vector comparison against the
+running row result helped dense large inputs but regressed descending
+rows. Three further screens exposed slow paths with descending or
+constant input. Keep these six trials out of product headers.
+
+The smaller first-index search in #37 recovered the U8 row in all
+36 pairs across both hosts and all three sizes. It also changed
+the generated F32 row min/max loops. The four 1920×1080 F32 cases
+missed every EPYC pair. Keep [#37](https://github.com/zihaomu/cvh/pull/37) separate from
+#35. The repeated ROI series against #35 also found a slower U8
+last maximum and F32 first maximum. All 50 differential checks
+passed on each host. The measured compile savings survived.
+
+The strict review found at least one miss for 12 of 17 M5 targets
+and 13 of 17 EPYC targets across the measured links. No default
+target median exceeded 1.08. The two EPYC F32 Resize cases still
+missed all 12 original and repeat pairs. Independent static review
+found no code blocker. Keep #35 in draft and preserve the separate
+evidence for both decisions. Neither patch is approved for release.
+
+Independent replay confirmed both holds. The
+[ROI table](../benchmark/deployment/results/2026-12-29-pr35/roi.md)
+corrects four double-rounded figures. Counts and decisions are unchanged.

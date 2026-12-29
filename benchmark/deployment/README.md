@@ -3,6 +3,10 @@
 See the [Apple M5 and EPYC results](results/2026-12-27/README.md).
 The [compilation study](results/2026-12-28-compile/README.md) covers
 header selection, Clang traces, PCH and initial integration from source.
+The [GCC inlining study](results/2026-12-28-gcc-inlining/README.md)
+compares consumer compile costs and runtime for the draft patch.
+The [PR review](results/2026-12-29-pr35/README.md) checks the remaining
+Resize and Core findings.
 
 Use existing Release builds of the same OpenCV revision, with core and
 imgproc built as static archives and shared libraries respectively. Pass
@@ -76,6 +80,8 @@ OpenCV target hashes, package files and system dependencies. Use
 The [arithmetic and color study](results/2026-12-28-hotspots/README.md)
 compares a bare include, direct arithmetic, matrix expressions and constant
 versus runtime color conversions on two revisions with identical flags.
+The [EPYC follow-up](results/2026-12-28-hotspots-layout/README.md) tests
+four link positions and each header change separately.
 
 Run these consumers from the repository root with the system C++17
 compiler on macOS or Linux. Choose new result paths for each collection.

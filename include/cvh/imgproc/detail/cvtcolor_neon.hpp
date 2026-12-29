@@ -983,17 +983,6 @@ inline bool try_cvtcolor_packed_u8(const Mat& src, Mat& dst, int code)
     const int rows = src.size[0];
     const int cols = src.size[1];
 
-    if ((code == COLOR_BGR2RGB || code == COLOR_RGB2BGR) &&
-        src.channels() == 3)
-    {
-        dst.create(std::vector<int>{rows, cols}, CV_8UC3);
-        cpu::set_last_dispatch_tag(cpu::DispatchTag::NEON);
-        cpu::set_last_kernel_route(
-            "cvtcolor_packed:load=neon;shuffle=neon;store=neon;tail=scalar");
-        swap_rb_3ch(src, dst);
-        return true;
-    }
-
     if ((code == COLOR_BGR2BGRA || code == COLOR_RGB2RGBA ||
          code == COLOR_BGR2RGBA || code == COLOR_RGB2BGRA) &&
         src.channels() == 3)
