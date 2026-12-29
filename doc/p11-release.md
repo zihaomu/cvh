@@ -1,11 +1,12 @@
-# P11 · cvh v0.1 release readiness
+# P11 · cvh v0.1 release record
 
-The first release targets Git tag `v0.1`. The CMake package and
+[The first release](https://github.com/zihaomu/cvh/releases/tag/v0.1) uses
+Git tag `v0.1`. The CMake package and
 `VERSION.txt` use the three-component spelling `0.1.0`.
-The candidate uses the product at [7106b4d](https://github.com/zihaomu/cvh/commit/7106b4d99eb2831b8705293f7aebc7b2aab490f7).
+The measured headers are from [7106b4d](https://github.com/zihaomu/cvh/commit/7106b4d99eb2831b8705293f7aebc7b2aab490f7).
 See the [current measurements](#v01-measurements) and
-[publication decision](#p116-publication-decision). Keep product changes
-out of this release review.
+[publication decision](#p116-publication-decision). Subsequent changes for
+v0.1 cover documentation and measurement records only.
 
 The product surface is frozen at [26df35c](https://github.com/zihaomu/cvh/commit/26df35cc98f0d3fb83cbe954743381f668e15a62).
 The [API inventory](opencv-core-imgproc-api-coverage.md) covers 123 supported
@@ -18,9 +19,9 @@ fixed during measurement. Revalidate any change to those inputs.
 | P11.1 · Scope | Complete | Consolidate docs, freeze API, pass the documentation checks. |
 | P11.2 · Full comparison | Complete · 7106b4d | Three single-thread Release Auto runs on M5 and EPYC, matching metadata, raw data, reports and README. |
 | P11.3 · Regression review | Complete · timing gates open | Check internal regressions, the 76 retained Core cases and PF1–PF6 in both cache modes. Keep failed gates visible. |
-| P11.4 · Distribution | Preflight passed | Verify platform CI, sanitizers, upstream comparisons and external consumers of the source archive. |
-| P11.5 · Release materials | Preflight passed | Prepare CHANGELOG.md, CONTRIBUTING.md, SECURITY.md, release notes and a versioned archive with independent checksum verification. |
-| P11.6 · Publication | On hold | Resolve release blockers, verify the final revision and obtain publication approval before tagging or publishing. |
+| P11.4 · Distribution | [Verification record](https://github.com/zihaomu/cvh/releases/tag/v0.1) | Verify platform CI, sanitizers, upstream comparisons and external consumers of the source archive. |
+| P11.5 · Release materials | [Notes and assets](https://github.com/zihaomu/cvh/releases/tag/v0.1) | Supply release notes, changelog, contribution and security guidance, a versioned archive and an independently verified checksum. |
+| P11.6 · Publication | [Approved for v0.1](#p116-publication-decision) | Publish the verified commit with its exact archive, checksum and open timing checks. |
 
 Use the [release checks](ci.md#7-release-checks) and the
 [Pipeline measurement rules](pipeline-performance-proof-plan.md).
@@ -580,11 +581,22 @@ later source revision needs a new archive and a new checksum.
 
 ## P11.6 publication decision
 
-**v0.1 candidate · publication pending.** The December 29 measurements
-still exceed the internal, retained Core and Pipeline timing limits.
-Record the maintainer's decision on these specific results, CI links,
-the exact candidate commit and both hosts' package checks in the
-release PR. Keep the numeric and timing thresholds unchanged.
+**On 2026-12-29 the maintainer approved a one-release exception for v0.1.**
+The approval requires disclosing the following failures and verifying the
+final commit in CI, its source archive and external consumers on both
+hosts. The [release assets and verification record](https://github.com/zihaomu/cvh/releases/tag/v0.1)
+identify the tagged revision, checksum and CI runs.
+
+| Open check | Accepted risk for v0.1 |
+| --- | --- |
+| Internal latency | The 8% check failed. One M5 and 46 EPYC cases exceeded the limit in every pair. The largest repeated EPYC loss was about 1.08 ms for 1080p U8 C3 `inRange`. |
+| ARM stability | On the shared M5, 46/76 cases exceeded 5% spread. Stability on an isolated ARM64 host is unverified. |
+| Pipeline | Neither host passed all timing conditions for any of the 12 combinations. The x86 linear resize recipes remain a priority. No general speed advantage is claimed. |
+
+This decision applies only to the measured v0.1 product. Preserve the
+failed verdicts, 8% detection, numeric tolerances and all case inventories.
+Future releases require their own review. Correctness, CI, package integrity
+and cross-host consumer checks receive no exception.
 
 The December 27 review held publication. The [earlier measurements](../benchmark/opencv_compare/results/2026-12-27-p11-postmerge/README.md#results)
 remain available. A merge approval such as [#38](p12-adoption.md#pr-38-merge-decision-and-follow-up)

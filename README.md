@@ -7,7 +7,7 @@ and you want to ship only the code you use. The compute library consists
 of headers. OpenCV serves as the compatibility reference for a
 [documented subset of operations](doc/opencv-core-imgproc-api-coverage.md).
 
-[Quick start](#quick-start) · [Integration](#usage) · [Deployment](#deployment-footprint) · [Object detection](doc/yolox.md) · [Performance](#performance-vs-opencv) · [Docs](doc/README.md)
+[Download v0.1](https://github.com/zihaomu/cvh/releases/tag/v0.1) · [Quick start](#quick-start) · [Integration](#usage) · [Deployment](#deployment-footprint) · [Object detection](doc/yolox.md) · [Performance](#performance-vs-opencv) · [Docs](doc/README.md)
 
 ## Quick start
 
@@ -140,9 +140,10 @@ earlier cvh builds on the same two hosts.
 
 ## Status
 
-**v0.1 is in release verification.** The CMake package version is `0.1.0`.
-See the [release notes](doc/release-notes-0.1.0.md)
-and [verification status](doc/p11-release.md#p116-publication-decision).
+[**cvh v0.1**](https://github.com/zihaomu/cvh/releases/tag/v0.1) uses
+CMake package version `0.1.0`. See the [release notes](doc/release-notes-0.1.0.md)
+for compatibility limits and [known performance issues](doc/p11-release.md#p116-publication-decision).
+
 cvh (cv-header-only) is an independent project, unaffiliated with OpenCV.
 It supports 123 Core and Imgproc operation families. Check the supported
 types, overloads and border modes before migrating. Tests and benchmarks
@@ -184,13 +185,14 @@ target_link_libraries(app PRIVATE cvh::headers)
 
 ### Fetch a pinned revision
 
-This example pins the product headers under review for v0.1.
+Use the v0.1 release tag in your own CMake project. For a commit pin,
+replace the tag with its full Git commit ID.
 
 ```cmake
 include(FetchContent)
 FetchContent_Declare(cvh
   GIT_REPOSITORY https://github.com/zihaomu/cvh.git
-  GIT_TAG 7106b4d99eb2831b8705293f7aebc7b2aab490f7)
+  GIT_TAG v0.1)
 FetchContent_MakeAvailable(cvh)
 target_link_libraries(app PRIVATE cvh::headers)
 ```
@@ -321,8 +323,9 @@ The support table above is tied to the header-only test path:
 
 ## WIP / Roadmap
 
-[Release readiness](doc/p11-release.md) and [application integration](doc/p12-adoption.md)
-are the current priorities. Benchmark results guide work on end-to-end
+[Performance follow-up](doc/p11-release.md#performance-priorities) and
+[application integration](doc/p12-adoption.md) are the current priorities.
+Benchmark results guide work on end-to-end
 preprocessing costs. For implementation details, see the
 [tutorials](doc/tutorial/README.md).
 

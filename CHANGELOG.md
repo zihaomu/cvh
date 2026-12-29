@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.1 · Unreleased
+## [v0.1](https://github.com/zihaomu/cvh/releases/tag/v0.1) · 2026-12-29
 
 The CMake package version for v0.1 is `0.1.0`.
 
@@ -18,5 +18,7 @@ The CMake package version for v0.1 is `0.1.0`.
 - [Lower compile cost](benchmark/deployment/results/2026-12-29-basic-op/README.md)
   for consumers of `basic_op.h` that leave matrix expressions unused.
 
-See the [release notes](doc/release-notes-0.1.0.md) for integration,
-compatibility limits and measured performance.
+The [release notes](doc/release-notes-0.1.0.md) describe integration,
+compatibility limits and measured performance. The first release accepts
+known [operator regressions, ARM timing spread and Pipeline latency
+limitations](doc/p11-release.md#p116-publication-decision).

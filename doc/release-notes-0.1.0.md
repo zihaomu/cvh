@@ -1,9 +1,10 @@
 # cvh v0.1 release notes
 
-**Release candidate.** The planned Git tag is `v0.1`. Use
+[Download cvh v0.1 and its SHA-256 checksum](https://github.com/zihaomu/cvh/releases/tag/v0.1).
+Use Git tag `v0.1` for FetchContent and
 `find_package(cvh 0.1.0 EXACT CONFIG REQUIRED)` for the installed CMake
-package. The [release checklist](p11-release.md) tracks validation
-and outstanding performance checks.
+package. The maintainer accepted the [open timing checks](p11-release.md#p116-publication-decision)
+for this first release only. All numerical and timing thresholds remain in force.
 
 ## Who can use it
 
