@@ -46,7 +46,7 @@ On EPYC, the three BGR-to-RGB linear resize recipes targeting 640×640
 took about 2.0–2.24 times the OpenCV latency with hot inputs.
 On the shared M5, 46 of 76 retained Core cases exceeded 5% timing spread.
 
-The [internal comparison with pre-P10](../benchmark/opencv_compare/results/2026-12-29-v01-checks/README.md)
+The [internal comparison with pre-P10](../benchmark/opencv_compare/results/2026-12-29-v01-checks/follow-up.en.md)
 found one M5 case and 46 EPYC cases more than 8% slower in all six pairs.
 For 1080p U8 C3 `inRange` with matrix bounds, EPYC latency increased
 from 4.06 to 5.14 ms. On M5 the 1080p F32 C1 `mixChannels` case increased

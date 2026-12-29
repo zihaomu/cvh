@@ -152,9 +152,10 @@ In the [P11 follow-up](../benchmark/opencv_compare/results/2026-12-25-p11-regres
 after a cooldown. The [per-case checksum rerun](../benchmark/opencv_compare/results/2026-12-25-p11-gates/README.md#retained-core)
 matched the checksums and paths for every case, with 66 above the spread
 limit. The [December 27 rerun](../benchmark/opencv_compare/results/2026-12-27-product-auto/retained/stability.en.md)
-had 35 cases above the limit. The [v0.1 rerun](../benchmark/opencv_compare/results/2026-12-29-product-auto/retained/stability.en.md)
-had 46 with matching checksums and observed NEON paths. These runs used
-the shared M5. The isolated check remains open.
+had 35 cases above the limit. In the [v0.1 rerun](../benchmark/opencv_compare/results/2026-12-29-product-auto/retained/stability.en.md)
+all 76 cases kept matching checksums and observed NEON paths. Of those,
+46 exceeded the 5% spread limit. These runs used the shared M5. The
+isolated check remains open.
 
 ## 8. OpenCV Comparison Policy
 

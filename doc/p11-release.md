@@ -63,7 +63,7 @@ and PF4, hot-cache ratios were 0.446×, 0.499× and 0.495×. M5 PF5 reached
 claim for these recipes. The [timing criteria](pipeline-performance-proof-plan.md)
 and [performance priorities](#performance-priorities) remain separate.
 
-The [six-pair regression review](../benchmark/opencv_compare/results/2026-12-29-v01-checks/README.md)
+The [six-pair regression review](../benchmark/opencv_compare/results/2026-12-29-v01-checks/follow-up.en.md)
 recorded 599/5,520 M5 and 419/5,520 EPYC comparisons over 8%. One M5 case
 and 46 EPYC cases missed all six pairs. Same-binary controls had 318/2,760
 and 74/2,760 misses respectively. All output checksums matched. Keep the
@@ -495,6 +495,27 @@ directory using `--label`, `--output-csv` and `--output-md`. Preserve the
 adjacent metadata. Both aggregate CSVs matched the original runs byte for byte.
 
 ## P11.4 distribution checks
+
+### v0.1 package verification
+
+The tested product at `7106b4d` passed [all six CI jobs](https://github.com/zihaomu/cvh/actions/runs/52485092000)
+and [Linux ARM64](https://github.com/zihaomu/cvh/actions/runs/52485091994).
+The archive at `f022ae9` matched all 1,432 Git entries, including executable
+bits. Both hosts verified SHA-256
+`bd093c8487e41343919414f4616e8d685d5ea893074106f63aff993875e436aa`
+and the 580 measured inputs.
+
+The installed package, direct scalar headers and FetchContent pinned to
+the full commit each passed three tests on macOS arm64 and Linux x86-64.
+Both hosts compiled the GUI preview. The initial path check compared
+literal directory names and stopped on a symlink alias in FetchContent.
+Resolving the actual header dependencies confirmed the intended paths,
+optimization modes and absence of a dynamic cvh or OpenCV dependency.
+
+This preflight precedes the Gaussian kernel label correction. See
+[PR #39](https://github.com/zihaomu/cvh/pull/39) for the candidate
+checksum, CI and consumer verification after the correction. Check the
+exact source archive again if the release commit changes.
 
 ### External consumer retest
 
