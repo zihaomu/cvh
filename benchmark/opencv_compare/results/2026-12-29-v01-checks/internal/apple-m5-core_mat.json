@@ -1,0 +1,3445 @@
+{
+  "added": 0,
+  "added_cases": [],
+  "alerts": [
+    {
+      "case": "suite=core_mat, op=MAT_CREATE, variant=reuse_same_shape, depth=CV_32F, channels=1, layout=none, shape=1920x1080C1, allocation_mode=reuse",
+      "failed_pairs": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "median_ratio": 1.1244403085720451,
+      "repeated": true,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MIX_CHANNELS, variant=reverse_channels, depth=CV_32F, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=reuse",
+      "failed_pairs": [
+        1,
+        2,
+        3,
+        5,
+        6
+      ],
+      "median_ratio": 1.150179975613358,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MIX_CHANNELS, variant=reverse_channels, depth=CV_8U, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=reuse",
+      "failed_pairs": [
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "median_ratio": 1.1459243876636755,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MIX_CHANNELS, variant=reverse_channels, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        2,
+        3,
+        5,
+        6
+      ],
+      "median_ratio": 1.211999181431671,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MAT_CREATE, variant=reuse_same_shape, depth=CV_8U, channels=3, layout=none, shape=1920x1080C3, allocation_mode=reuse",
+      "failed_pairs": [
+        3,
+        4,
+        5,
+        6
+      ],
+      "median_ratio": 1.1244403085720451,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MAT_RELEASE_CREATE, variant=release_then_create, depth=CV_8U, channels=1, layout=none, shape=32x32C1, allocation_mode=recreate",
+      "failed_pairs": [
+        2,
+        4,
+        5,
+        6
+      ],
+      "median_ratio": 1.11368672168042,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MAX, variant=mat_mat, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        2,
+        3,
+        5,
+        6
+      ],
+      "median_ratio": 1.1122034314845592,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=SUM, variant=all_channels_threads_1, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=none",
+      "failed_pairs": [
+        1,
+        2,
+        5,
+        6
+      ],
+      "median_ratio": 1.1050962547699783,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MEAN, variant=all_channels_threads_1, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=none",
+      "failed_pairs": [
+        1,
+        2,
+        3,
+        6
+      ],
+      "median_ratio": 1.1005721631865495,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=GEMM, variant=fp32_nn_pack_once_square_128, depth=CV_32F, channels=1, layout=continuous, shape=128x128C1, allocation_mode=packed_b",
+      "failed_pairs": [
+        1,
+        2,
+        3,
+        5
+      ],
+      "median_ratio": 1.099959896457134,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MIX_CHANNELS, variant=reverse_channels, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=reuse",
+      "failed_pairs": [
+        3,
+        4,
+        5
+      ],
+      "median_ratio": 1.128544409230972,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=HAS_NON_ZERO, variant=first_nonzero, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=none",
+      "failed_pairs": [
+        3,
+        5,
+        6
+      ],
+      "median_ratio": 1.1033653846153846,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MIX_CHANNELS, variant=reverse_channels, depth=CV_8U, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        2,
+        3,
+        5
+      ],
+      "median_ratio": 1.089792728219981,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=GEMM, variant=fp32_pack_b_only_skinny_m32_k512_n64, depth=CV_32F, channels=1, layout=continuous, shape=64x32C1, allocation_mode=precompute",
+      "failed_pairs": [
+        2,
+        4,
+        5
+      ],
+      "median_ratio": 1.0827484503552651,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=CONVERT_SCALE_ABS, variant=alpha_1_25_beta_3, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        2,
+        3,
+        6
+      ],
+      "median_ratio": 1.070045578880081,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=NORMALIZE, variant=inf_threads_1, depth=CV_32F, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=reuse",
+      "failed_pairs": [
+        2,
+        3,
+        5
+      ],
+      "median_ratio": 1.0658631576098017,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=GEMM, variant=fp32_nn_end_to_end_square_128, depth=CV_32F, channels=1, layout=continuous, shape=128x128C1, allocation_mode=recreate",
+      "failed_pairs": [
+        1,
+        2,
+        5
+      ],
+      "median_ratio": 1.0645599250359958,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MIN, variant=mat_scalar, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        2,
+        3,
+        6
+      ],
+      "median_ratio": 1.0639750051946901,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MAT_CREATE, variant=reuse_same_shape, depth=CV_32F, channels=1, layout=none, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        2,
+        3,
+        5
+      ],
+      "median_ratio": 1.063063063063063,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MAT_CREATE, variant=reuse_same_shape, depth=CV_8U, channels=1, layout=none, shape=1920x1080C1, allocation_mode=reuse",
+      "failed_pairs": [
+        2,
+        3,
+        5
+      ],
+      "median_ratio": 1.061377245508982,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=CONVERT_FP16, variant=f32_to_fp16, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        2,
+        5,
+        6
+      ],
+      "median_ratio": 1.0602509307616725,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=POW, variant=power_1_75_f32, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        1,
+        2,
+        6
+      ],
+      "median_ratio": 1.0588806273393205,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MAT_RELEASE_CREATE, variant=release_then_create, depth=CV_32F, channels=1, layout=none, shape=1920x1080C1, allocation_mode=recreate",
+      "failed_pairs": [
+        1,
+        3,
+        4
+      ],
+      "median_ratio": 1.055441482928154,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MIN_MAX_LOC, variant=first_tie_project_default, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=none",
+      "failed_pairs": [
+        3,
+        5,
+        6
+      ],
+      "median_ratio": 1.0476190476190477,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MAT_CREATE, variant=alternate_shape, depth=CV_8U, channels=3, layout=none, shape=1920x1080C3, allocation_mode=recreate",
+      "failed_pairs": [
+        2,
+        3,
+        6
+      ],
+      "median_ratio": 1.0456014006208938,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MIN_MAX_IDX, variant=first_tie_project_default, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=none",
+      "failed_pairs": [
+        3,
+        5,
+        6
+      ],
+      "median_ratio": 1.0447707736389684,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=RANDN, variant=C3, depth=CV_8U, channels=3, layout=continuous, shape=320x240, allocation_mode=reuse",
+      "failed_pairs": [
+        1,
+        2,
+        5
+      ],
+      "median_ratio": 1.0419143044651102,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MAT_CREATE, variant=alternate_shape, depth=CV_8U, channels=1, layout=none, shape=32x32C1, allocation_mode=recreate",
+      "failed_pairs": [
+        3,
+        4,
+        5
+      ],
+      "median_ratio": 1.0369594955811763,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MAT_CREATE, variant=reuse_same_shape, depth=CV_8U, channels=3, layout=none, shape=640x480C3, allocation_mode=reuse",
+      "failed_pairs": [
+        3,
+        5,
+        6
+      ],
+      "median_ratio": 1.0127033508328471,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=GEMM, variant=fp32_pack_b_only_square_128, depth=CV_32F, channels=1, layout=continuous, shape=128x128C1, allocation_mode=precompute",
+      "failed_pairs": [
+        2,
+        4
+      ],
+      "median_ratio": 1.0691873762798318,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=VCONCAT, variant=two_equal_inputs, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=reuse",
+      "failed_pairs": [
+        3,
+        5
+      ],
+      "median_ratio": 1.069047619047619,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE, variant=axis_0_sum_f64_threads_1, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        3,
+        6
+      ],
+      "median_ratio": 1.0623155865516418,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE, variant=axis_1_avg_f64_threads_1, depth=CV_8U, channels=3, layout=continuous, shape=1920x1080C3, allocation_mode=reuse",
+      "failed_pairs": [
+        2,
+        5
+      ],
+      "median_ratio": 1.061928775219348,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=NORM, variant=l1_diff_zero_threads_1, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=none",
+      "failed_pairs": [
+        1,
+        2
+      ],
+      "median_ratio": 1.0613537856989814,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE_ARG_MIN, variant=axis_1_first, depth=CV_8U, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=reuse",
+      "failed_pairs": [
+        1,
+        5
+      ],
+      "median_ratio": 1.060207393835762,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MEAN, variant=all_channels_project_default, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=none",
+      "failed_pairs": [
+        2,
+        5
+      ],
+      "median_ratio": 1.0585990708182684,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=NORMALIZE, variant=minmax_project_default, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        1,
+        3
+      ],
+      "median_ratio": 1.0581893694788158,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=PATCH_NANS, variant=one_nan_f32, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        2,
+        6
+      ],
+      "median_ratio": 1.0579919414892045,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=GEMM, variant=fp32_nn_pack_once_skinny_m32_k512_n64, depth=CV_32F, channels=1, layout=continuous, shape=64x32C1, allocation_mode=packed_b",
+      "failed_pairs": [
+        2,
+        3
+      ],
+      "median_ratio": 1.0579601816209296,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=FIND_NON_ZERO, variant=all_zero, depth=CV_8U, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=reuse",
+      "failed_pairs": [
+        4,
+        6
+      ],
+      "median_ratio": 1.052998653921807,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=GEMM, variant=fp32_nn_kernel_only_wide_m256_k32_n256, depth=CV_32F, channels=1, layout=continuous, shape=256x256C1, allocation_mode=precomputed_workspace",
+      "failed_pairs": [
+        2,
+        5
+      ],
+      "median_ratio": 1.0509407986856125,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=LOG, variant=positive_f32, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        1,
+        2
+      ],
+      "median_ratio": 1.0499583897756488,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=IN_RANGE, variant=mat_bounds, depth=CV_8U, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=reuse",
+      "failed_pairs": [
+        1,
+        5
+      ],
+      "median_ratio": 1.0494166273181056,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=EXP, variant=f32, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        2,
+        6
+      ],
+      "median_ratio": 1.047175545331804,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=NORMALIZE, variant=inf_threads_1, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        2,
+        3
+      ],
+      "median_ratio": 1.045794631038737,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=NORMALIZE, variant=minmax_project_default, depth=CV_8U, channels=3, layout=continuous, shape=640x480C3, allocation_mode=reuse",
+      "failed_pairs": [
+        1,
+        6
+      ],
+      "median_ratio": 1.043705265203005,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=NORMALIZE, variant=minmax_threads_1, depth=CV_8U, channels=3, layout=continuous, shape=1920x1080C3, allocation_mode=reuse",
+      "failed_pairs": [
+        1,
+        3
+      ],
+      "median_ratio": 1.0423972895320548,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE, variant=axis_0_max_f64_threads_1, depth=CV_32F, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=reuse",
+      "failed_pairs": [
+        1,
+        6
+      ],
+      "median_ratio": 1.0372932468077924,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=SUBTRACT, variant=scalar_mat, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        3,
+        6
+      ],
+      "median_ratio": 1.0371335140498203,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MAT_CLONE, variant=full_copy, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=recreate",
+      "failed_pairs": [
+        2,
+        6
+      ],
+      "median_ratio": 1.0368926987853426,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=GEMM, variant=fp32_nn_end_to_end_wide_m256_k32_n256, depth=CV_32F, channels=1, layout=continuous, shape=256x256C1, allocation_mode=recreate",
+      "failed_pairs": [
+        1,
+        2
+      ],
+      "median_ratio": 1.0360710487867126,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MAT_RELEASE_CREATE, variant=release_then_create, depth=CV_8U, channels=3, layout=none, shape=1920x1080C3, allocation_mode=recreate",
+      "failed_pairs": [
+        1,
+        3
+      ],
+      "median_ratio": 1.0343157894736843,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=BITWISE_AND, variant=mat_mat_masked, depth=CV_8U, channels=3, layout=continuous, shape=1920x1080C3, allocation_mode=reuse",
+      "failed_pairs": [
+        2,
+        3
+      ],
+      "median_ratio": 1.0329125469465918,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=DIVIDE, variant=scalar_mat, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        1,
+        6
+      ],
+      "median_ratio": 1.0327866325667836,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=NORMALIZE, variant=l1_threads_1, depth=CV_32F, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=reuse",
+      "failed_pairs": [
+        3,
+        5
+      ],
+      "median_ratio": 1.031290810343465,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=ADD, variant=mat_scalar, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        2,
+        6
+      ],
+      "median_ratio": 1.030832548522015,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MEAN, variant=all_channels_threads_1, depth=CV_8U, channels=3, layout=continuous, shape=1920x1080C3, allocation_mode=none",
+      "failed_pairs": [
+        2,
+        3
+      ],
+      "median_ratio": 1.0279535055227034,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MULTIPLY, variant=mat_scalar, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        3,
+        6
+      ],
+      "median_ratio": 1.027683311064939,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=RANDN, variant=C3, depth=CV_32F, channels=3, layout=continuous, shape=320x240, allocation_mode=reuse",
+      "failed_pairs": [
+        1,
+        5
+      ],
+      "median_ratio": 1.0252956881826802,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=GEMM, variant=fp32_nt_wide_m256_k32_n256, depth=CV_32F, channels=1, layout=continuous, shape=256x256C1, allocation_mode=recreate",
+      "failed_pairs": [
+        1,
+        2
+      ],
+      "median_ratio": 1.023372861589513,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=IN_RANGE, variant=mat_bounds, depth=CV_8U, channels=3, layout=continuous, shape=640x480C3, allocation_mode=reuse",
+      "failed_pairs": [
+        2,
+        4
+      ],
+      "median_ratio": 1.0233644088668303,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=ABSDIFF, variant=mat_mat, depth=CV_8U, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        1,
+        4
+      ],
+      "median_ratio": 1.022996920464384,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=GEMM, variant=fp32_nn_kernel_only_square_128, depth=CV_32F, channels=1, layout=continuous, shape=128x128C1, allocation_mode=precomputed_workspace",
+      "failed_pairs": [
+        2,
+        5
+      ],
+      "median_ratio": 1.0215670732907374,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MAT_CONVERTTO, variant=CV_8U, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        2,
+        6
+      ],
+      "median_ratio": 1.0213838418889551,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=GEMM, variant=fp32_nn_end_to_end_square_256, depth=CV_32F, channels=1, layout=continuous, shape=256x256C1, allocation_mode=recreate",
+      "failed_pairs": [
+        1,
+        2
+      ],
+      "median_ratio": 1.0211820563729426,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=NORMALIZE, variant=l2_threads_1, depth=CV_32F, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=reuse",
+      "failed_pairs": [
+        3,
+        5
+      ],
+      "median_ratio": 1.0203480489462675,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=BITWISE_XOR, variant=mat_scalar_masked, depth=CV_8U, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        1,
+        5
+      ],
+      "median_ratio": 1.0190627938271277,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=NORM, variant=inf_single_threads_1, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=none",
+      "failed_pairs": [
+        1,
+        6
+      ],
+      "median_ratio": 1.0185586315947242,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE, variant=axis_1_avg_f64_project_default, depth=CV_8U, channels=3, layout=continuous, shape=640x480C3, allocation_mode=reuse",
+      "failed_pairs": [
+        1,
+        3
+      ],
+      "median_ratio": 1.0139006599088305,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=NORMALIZE, variant=minmax_threads_1, depth=CV_32F, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=reuse",
+      "failed_pairs": [
+        3,
+        5
+      ],
+      "median_ratio": 1.0137674810221016,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REPEAT, variant=2x2, depth=CV_8U, channels=3, layout=continuous, shape=640x480C3, allocation_mode=reuse",
+      "failed_pairs": [
+        5,
+        6
+      ],
+      "median_ratio": 1.011740219987054,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=DIVIDE, variant=scalar_mat, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=reuse",
+      "failed_pairs": [
+        3,
+        5
+      ],
+      "median_ratio": 1.0111237747815751,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=RANDU, variant=C3, depth=CV_32F, channels=3, layout=continuous, shape=320x240, allocation_mode=reuse",
+      "failed_pairs": [
+        1,
+        5
+      ],
+      "median_ratio": 1.0075719321914234,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=HAS_NON_ZERO, variant=first_nonzero, depth=CV_8U, channels=1, layout=continuous, shape=640x480C1, allocation_mode=none",
+      "failed_pairs": [
+        3,
+        4
+      ],
+      "median_ratio": 1.0048076923076923,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MULTIPLY, variant=mat_scalar, depth=CV_8U, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        1,
+        5
+      ],
+      "median_ratio": 1.0036567507530516,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MAT_RESHAPE, variant=to_vector_view, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=none",
+      "failed_pairs": [
+        3,
+        5
+      ],
+      "median_ratio": 1.0033180648568003,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MAT_COPYTO, variant=continuous, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        2,
+        6
+      ],
+      "median_ratio": 1.001395753388902,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MAT_CREATE, variant=alternate_shape, depth=CV_32F, channels=1, layout=none, shape=1920x1080C1, allocation_mode=recreate",
+      "failed_pairs": [
+        3,
+        4
+      ],
+      "median_ratio": 1.0010019555079288,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE, variant=axis_1_max_f64_threads_1, depth=CV_8U, channels=3, layout=continuous, shape=1920x1080C3, allocation_mode=reuse",
+      "failed_pairs": [
+        4,
+        5
+      ],
+      "median_ratio": 1.0008302678190228,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MAT_CREATE, variant=reuse_same_shape, depth=CV_8U, channels=1, layout=none, shape=32x32C1, allocation_mode=reuse",
+      "failed_pairs": [
+        4,
+        5
+      ],
+      "median_ratio": 1.0,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=RANDU, variant=C1, depth=CV_8U, channels=1, layout=roi, shape=320x240, allocation_mode=reuse",
+      "failed_pairs": [
+        1,
+        2
+      ],
+      "median_ratio": 0.9995720298218915,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=HAS_NON_ZERO, variant=all_zero, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=none",
+      "failed_pairs": [
+        3,
+        5
+      ],
+      "median_ratio": 0.9989106753812637,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MAT_CREATE, variant=reuse_same_shape, depth=CV_8U, channels=1, layout=none, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        3,
+        5
+      ],
+      "median_ratio": 0.9985029940119761,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=POW, variant=power_3_f32, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        2,
+        6
+      ],
+      "median_ratio": 0.9980442269817468,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=SCALE_ADD, variant=alpha_0_75, depth=CV_8U, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        1,
+        5
+      ],
+      "median_ratio": 0.996498297587379,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=SUM, variant=all_channels_threads_1, depth=CV_8U, channels=3, layout=continuous, shape=1920x1080C3, allocation_mode=none",
+      "failed_pairs": [
+        1,
+        3
+      ],
+      "median_ratio": 0.9946641837019767,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MAT_RELEASE_CREATE, variant=release_then_create, depth=CV_32F, channels=1, layout=none, shape=640x480C1, allocation_mode=recreate",
+      "failed_pairs": [
+        2,
+        6
+      ],
+      "median_ratio": 0.9925164313138544,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=BITWISE_AND, variant=mat_mat_masked, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        2,
+        6
+      ],
+      "median_ratio": 0.9869110801978709,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE, variant=axis_1_avg_f64_project_default, depth=CV_8U, channels=3, layout=continuous, shape=1920x1080C3, allocation_mode=reuse",
+      "failed_pairs": [
+        1,
+        5
+      ],
+      "median_ratio": 0.9862752838538645,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=FIND_NON_ZERO, variant=all_zero, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=reuse",
+      "failed_pairs": [
+        3,
+        5
+      ],
+      "median_ratio": 0.9781021897810219,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=TRANSPOSE, variant=last_two, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=reuse",
+      "failed_pairs": [
+        3,
+        5
+      ],
+      "median_ratio": 0.9744030698189864,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=FLIP, variant=horizontal, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=reuse",
+      "failed_pairs": [
+        3,
+        5
+      ],
+      "median_ratio": 0.969431184914157,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=NORMALIZE, variant=minmax_project_default, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=reuse",
+      "failed_pairs": [
+        3,
+        5
+      ],
+      "median_ratio": 0.9687843077821602,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=ROTATE, variant=clockwise_90, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=reuse",
+      "failed_pairs": [
+        3,
+        5
+      ],
+      "median_ratio": 0.9607843386894082,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=BROADCAST, variant=prepend_extent_2, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=reuse",
+      "failed_pairs": [
+        3,
+        5
+      ],
+      "median_ratio": 0.957853555005306,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=FLIP, variant=horizontal, depth=CV_8U, channels=3, layout=continuous, shape=1920x1080C3, allocation_mode=reuse",
+      "failed_pairs": [
+        2
+      ],
+      "median_ratio": 1.0603194412643595,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=SQRT, variant=positive_f32, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        6
+      ],
+      "median_ratio": 1.0513851763729674,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=DIVIDE, variant=mat_mat, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        6
+      ],
+      "median_ratio": 1.0492563309371303,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MAX, variant=mat_scalar, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        3
+      ],
+      "median_ratio": 1.0485940616689358,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=NORM, variant=l1_single_threads_1, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=none",
+      "failed_pairs": [
+        1
+      ],
+      "median_ratio": 1.04332754906978,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE, variant=axis_1_sum_f64_project_default, depth=CV_8U, channels=3, layout=continuous, shape=640x480C3, allocation_mode=reuse",
+      "failed_pairs": [
+        1
+      ],
+      "median_ratio": 1.043012585968777,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=BITWISE_XOR, variant=mat_scalar_masked, depth=CV_8U, channels=3, layout=continuous, shape=1920x1080C3, allocation_mode=reuse",
+      "failed_pairs": [
+        2
+      ],
+      "median_ratio": 1.0411077806506772,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=NORM, variant=l1_single_project_default, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=none",
+      "failed_pairs": [
+        1
+      ],
+      "median_ratio": 1.0409656320252743,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MAT_SETTO, variant=scalar_all, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        6
+      ],
+      "median_ratio": 1.038877783064465,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=NORMALIZE, variant=l1_project_default, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        3
+      ],
+      "median_ratio": 1.0383738046856792,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=BITWISE_XOR, variant=mat_scalar_masked, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        6
+      ],
+      "median_ratio": 1.0375517305983708,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=NORMALIZE, variant=l1_project_default, depth=CV_8U, channels=3, layout=continuous, shape=640x480C3, allocation_mode=reuse",
+      "failed_pairs": [
+        1
+      ],
+      "median_ratio": 1.0361217811052774,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=ABSDIFF, variant=mat_mat, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 1.035997740354889,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=TRANSPOSE, variant=last_two, depth=CV_8U, channels=3, layout=continuous, shape=640x480C3, allocation_mode=reuse",
+      "failed_pairs": [
+        6
+      ],
+      "median_ratio": 1.0356599634646588,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MIN_MAX_IDX, variant=first_tie_threads_1, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=none",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 1.0334,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MAT_COPYTO, variant=continuous, depth=CV_8U, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        6
+      ],
+      "median_ratio": 1.0333773554653547,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE, variant=axis_0_sum_f64_threads_1, depth=CV_32F, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=reuse",
+      "failed_pairs": [
+        6
+      ],
+      "median_ratio": 1.0324135066302325,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE, variant=axis_0_max_f64_threads_1, depth=CV_8U, channels=3, layout=continuous, shape=1920x1080C3, allocation_mode=reuse",
+      "failed_pairs": [
+        3
+      ],
+      "median_ratio": 1.0318993901286193,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=NORMALIZE, variant=inf_threads_1, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 1.030450604409483,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=NORMALIZE, variant=inf_project_default, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 1.0302149899119617,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE, variant=axis_0_sum_f64_project_default, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 1.0292038019237195,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MEAN, variant=all_channels_project_default, depth=CV_32F, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=none",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 1.0289724693558875,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MIN, variant=mat_mat, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        2
+      ],
+      "median_ratio": 1.028942439278544,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=PERSPECTIVE_TRANSFORM, variant=F32_C3, depth=CV_32F, channels=3, layout=continuous, shape=4096x1, allocation_mode=reuse",
+      "failed_pairs": [
+        2
+      ],
+      "median_ratio": 1.0282954279108187,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE, variant=axis_0_sum2_f64_project_default, depth=CV_8U, channels=3, layout=continuous, shape=1920x1080C3, allocation_mode=reuse",
+      "failed_pairs": [
+        2
+      ],
+      "median_ratio": 1.028040709122457,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MAX, variant=mat_mat, depth=CV_8U, channels=3, layout=continuous, shape=640x480C3, allocation_mode=reuse",
+      "failed_pairs": [
+        3
+      ],
+      "median_ratio": 1.02737916060014,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=ADD, variant=mat_scalar, depth=CV_8U, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        1
+      ],
+      "median_ratio": 1.0269722935242631,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=TRANSFORM, variant=F32_C3_TO_C4, depth=CV_32F, channels=3, layout=continuous, shape=4096x1, allocation_mode=reuse",
+      "failed_pairs": [
+        2
+      ],
+      "median_ratio": 1.0256439760849618,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MAT_CLONE, variant=full_copy, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=recreate",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 1.0252206174149785,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=SUM, variant=all_channels_project_default, depth=CV_32F, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=none",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 1.025159950258732,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MAT_RESHAPE, variant=to_vector_view, depth=CV_8U, channels=1, layout=continuous, shape=640x480C1, allocation_mode=none",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 1.023454743729553,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=GEMM, variant=fp32_nn_kernel_only_skinny_m32_k512_n64, depth=CV_32F, channels=1, layout=continuous, shape=64x32C1, allocation_mode=precomputed_workspace",
+      "failed_pairs": [
+        2
+      ],
+      "median_ratio": 1.0233689595420568,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE, variant=axis_1_sum2_f64_threads_1, depth=CV_8U, channels=3, layout=continuous, shape=1920x1080C3, allocation_mode=reuse",
+      "failed_pairs": [
+        4
+      ],
+      "median_ratio": 1.0230874563962493,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=BROADCAST, variant=prepend_extent_2, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 1.0225999659041616,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE_ARG_MAX, variant=axis_0_last, depth=CV_8U, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=reuse",
+      "failed_pairs": [
+        4
+      ],
+      "median_ratio": 1.0221943943115348,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE, variant=axis_0_max_f64_project_default, depth=CV_8U, channels=3, layout=continuous, shape=1920x1080C3, allocation_mode=reuse",
+      "failed_pairs": [
+        2
+      ],
+      "median_ratio": 1.0213946852440148,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=BITWISE_AND, variant=mat_mat_raw_bits, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        6
+      ],
+      "median_ratio": 1.0205150655512312,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=HCONCAT, variant=two_equal_inputs, depth=CV_8U, channels=3, layout=continuous, shape=640x480C3, allocation_mode=reuse",
+      "failed_pairs": [
+        6
+      ],
+      "median_ratio": 1.0194784337685487,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MEAN_STDDEV, variant=all_channels_threads_1, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=none",
+      "failed_pairs": [
+        6
+      ],
+      "median_ratio": 1.0193686941654863,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE, variant=axis_0_min_f64_project_default, depth=CV_8U, channels=3, layout=continuous, shape=1920x1080C3, allocation_mode=reuse",
+      "failed_pairs": [
+        2
+      ],
+      "median_ratio": 1.0186836549874811,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE, variant=axis_0_min_f64_threads_1, depth=CV_32F, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=reuse",
+      "failed_pairs": [
+        1
+      ],
+      "median_ratio": 1.018620691635625,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=NORM, variant=inf_single_threads_1, depth=CV_32F, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=none",
+      "failed_pairs": [
+        2
+      ],
+      "median_ratio": 1.0181677431695864,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE, variant=axis_1_min_f64_threads_1, depth=CV_8U, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 1.0180810674920848,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=HAS_NON_ZERO, variant=all_zero, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=none",
+      "failed_pairs": [
+        1
+      ],
+      "median_ratio": 1.0178166718855461,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MEAN, variant=all_channels_threads_1, depth=CV_8U, channels=3, layout=continuous, shape=640x480C3, allocation_mode=none",
+      "failed_pairs": [
+        1
+      ],
+      "median_ratio": 1.017238484131201,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=NORM, variant=inf_diff_zero_threads_1, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=none",
+      "failed_pairs": [
+        1
+      ],
+      "median_ratio": 1.0166905196641962,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=ABSDIFF, variant=mat_mat, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 1.0158668730650156,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=FIND_NON_ZERO, variant=all_zero, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        1
+      ],
+      "median_ratio": 1.0158113401330977,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=NORM, variant=l2_diff_zero_project_default, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=none",
+      "failed_pairs": [
+        2
+      ],
+      "median_ratio": 1.0155794577339918,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE, variant=axis_1_sum2_f64_project_default, depth=CV_8U, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 1.0155318501755581,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MAT_COPYTO, variant=roi_to_continuous, depth=CV_8U, channels=3, layout=roi, shape=1920x1080C3, allocation_mode=reuse",
+      "failed_pairs": [
+        6
+      ],
+      "median_ratio": 1.0145776456419586,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE, variant=axis_0_sum2_f64_threads_1, depth=CV_8U, channels=3, layout=continuous, shape=1920x1080C3, allocation_mode=reuse",
+      "failed_pairs": [
+        4
+      ],
+      "median_ratio": 1.0143871357073724,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE, variant=axis_1_max_f64_project_default, depth=CV_8U, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        1
+      ],
+      "median_ratio": 1.0142573723451134,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MIN, variant=mat_scalar, depth=CV_8U, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 1.0140585689536254,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MAT_CONVERTTO, variant=CV_32F, depth=CV_8U, channels=3, layout=continuous, shape=1920x1080C3, allocation_mode=reuse",
+      "failed_pairs": [
+        4
+      ],
+      "median_ratio": 1.0137087042450614,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE, variant=axis_1_avg_f64_threads_1, depth=CV_8U, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        4
+      ],
+      "median_ratio": 1.0125490054239874,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=NORM, variant=l2_diff_zero_project_default, depth=CV_32F, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=none",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 1.0115515191889626,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=TRANSPOSE, variant=last_two, depth=CV_8U, channels=3, layout=continuous, shape=1920x1080C3, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 1.0115250469651136,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE, variant=axis_1_max_f64_threads_1, depth=CV_32F, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=reuse",
+      "failed_pairs": [
+        1
+      ],
+      "median_ratio": 1.011300389884263,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MEAN, variant=all_channels_threads_1, depth=CV_8U, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=none",
+      "failed_pairs": [
+        1
+      ],
+      "median_ratio": 1.011164893935478,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE, variant=axis_0_sum2_f64_project_default, depth=CV_8U, channels=3, layout=continuous, shape=640x480C3, allocation_mode=reuse",
+      "failed_pairs": [
+        1
+      ],
+      "median_ratio": 1.0109740697378031,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=FLIP_ND, variant=axis_1, depth=CV_8U, channels=3, layout=continuous, shape=1920x1080C3, allocation_mode=reuse",
+      "failed_pairs": [
+        2
+      ],
+      "median_ratio": 1.0109611268305638,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MULTIPLY, variant=mat_mat, depth=CV_8U, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        1
+      ],
+      "median_ratio": 1.0109382979946824,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MIN_MAX_IDX, variant=first_tie_project_default, depth=CV_8U, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=none",
+      "failed_pairs": [
+        2
+      ],
+      "median_ratio": 1.0107790077573817,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=DIVIDE, variant=mat_mat, depth=CV_8U, channels=3, layout=continuous, shape=1920x1080C3, allocation_mode=reuse",
+      "failed_pairs": [
+        3
+      ],
+      "median_ratio": 1.0102850225034437,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE, variant=axis_1_max_f64_project_default, depth=CV_8U, channels=3, layout=continuous, shape=640x480C3, allocation_mode=reuse",
+      "failed_pairs": [
+        1
+      ],
+      "median_ratio": 1.010123475041385,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=GEMM, variant=fp32_pack_b_only_square_256, depth=CV_32F, channels=1, layout=continuous, shape=256x256C1, allocation_mode=precompute",
+      "failed_pairs": [
+        2
+      ],
+      "median_ratio": 1.0094725333864147,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=NORMALIZE, variant=minmax_project_default, depth=CV_8U, channels=3, layout=continuous, shape=1920x1080C3, allocation_mode=reuse",
+      "failed_pairs": [
+        3
+      ],
+      "median_ratio": 1.0089699329193502,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=SCALE_ADD, variant=alpha_0_75, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        6
+      ],
+      "median_ratio": 1.0085635300371179,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=FLIP, variant=horizontal, depth=CV_32F, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=reuse",
+      "failed_pairs": [
+        1
+      ],
+      "median_ratio": 1.0084467324088222,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=GEMM, variant=fp32_nn_kernel_only_square_256, depth=CV_32F, channels=1, layout=continuous, shape=256x256C1, allocation_mode=precomputed_workspace",
+      "failed_pairs": [
+        2
+      ],
+      "median_ratio": 1.0083620697147773,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=ABSDIFF, variant=mat_scalar, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        4
+      ],
+      "median_ratio": 1.0080411742542243,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=FIND_NON_ZERO, variant=sparse_tail, depth=CV_8U, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 1.0077657027813698,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE, variant=axis_0_sum2_f64_threads_1, depth=CV_32F, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=reuse",
+      "failed_pairs": [
+        1
+      ],
+      "median_ratio": 1.0071019940890864,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MAT_SETTO, variant=scalar_all, depth=CV_32F, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=reuse",
+      "failed_pairs": [
+        3
+      ],
+      "median_ratio": 1.0070788041110414,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=ADD, variant=mat_scalar, depth=CV_32F, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=reuse",
+      "failed_pairs": [
+        2
+      ],
+      "median_ratio": 1.006044466235997,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=GEMM, variant=fp32_nt_square_128, depth=CV_32F, channels=1, layout=continuous, shape=128x128C1, allocation_mode=recreate",
+      "failed_pairs": [
+        2
+      ],
+      "median_ratio": 1.0058138189365133,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=NORM, variant=l1_diff_zero_project_default, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=none",
+      "failed_pairs": [
+        2
+      ],
+      "median_ratio": 1.005571186376039,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=HAS_NON_ZERO, variant=tail_nonzero, depth=CV_32F, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=none",
+      "failed_pairs": [
+        2
+      ],
+      "median_ratio": 1.005503538821655,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=ABSDIFF, variant=mat_scalar, depth=CV_32F, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=reuse",
+      "failed_pairs": [
+        2
+      ],
+      "median_ratio": 1.0051440512052265,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=ROTATE, variant=clockwise_90, depth=CV_8U, channels=3, layout=continuous, shape=640x480C3, allocation_mode=reuse",
+      "failed_pairs": [
+        6
+      ],
+      "median_ratio": 1.0043173216160297,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=NORMALIZE_APPLY_SCALE, variant=f32_to_f32_threads_1, depth=CV_32F, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 1.0037779354105314,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=NORM, variant=l1_diff_zero_project_default, depth=CV_32F, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=none",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 1.0037293077049931,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=NORM, variant=inf_diff_zero_threads_1, depth=CV_8U, channels=3, layout=continuous, shape=1920x1080C3, allocation_mode=none",
+      "failed_pairs": [
+        4
+      ],
+      "median_ratio": 1.0035428152866763,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MIN_MAX_IDX, variant=first_tie_threads_1, depth=CV_8U, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=none",
+      "failed_pairs": [
+        3
+      ],
+      "median_ratio": 1.0030781203400703,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=TRANSPOSE, variant=last_two, depth=CV_32F, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=reuse",
+      "failed_pairs": [
+        2
+      ],
+      "median_ratio": 1.0027224342068017,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MAT_COPYTO, variant=continuous, depth=CV_8U, channels=3, layout=continuous, shape=1920x1080C3, allocation_mode=reuse",
+      "failed_pairs": [
+        4
+      ],
+      "median_ratio": 1.0027032351889429,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=IN_RANGE, variant=mat_bounds, depth=CV_32F, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=reuse",
+      "failed_pairs": [
+        2
+      ],
+      "median_ratio": 1.0024378680579484,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MULTIPLY, variant=mat_mat, depth=CV_8U, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 1.0023903047004599,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE, variant=axis_1_min_f64_threads_1, depth=CV_32F, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=reuse",
+      "failed_pairs": [
+        1
+      ],
+      "median_ratio": 1.0022629312248492,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=ROTATE, variant=clockwise_90, depth=CV_32F, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=reuse",
+      "failed_pairs": [
+        2
+      ],
+      "median_ratio": 1.0022434934234452,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE, variant=axis_0_max_f64_project_default, depth=CV_8U, channels=3, layout=continuous, shape=640x480C3, allocation_mode=reuse",
+      "failed_pairs": [
+        1
+      ],
+      "median_ratio": 1.002222319537071,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE, variant=axis_0_min_f64_project_default, depth=CV_32F, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=reuse",
+      "failed_pairs": [
+        2
+      ],
+      "median_ratio": 1.0021419283718676,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=SUBTRACT, variant=scalar_mat, depth=CV_8U, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 1.0019187959732738,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=SCALE_ADD, variant=alpha_0_75, depth=CV_8U, channels=3, layout=continuous, shape=1920x1080C3, allocation_mode=reuse",
+      "failed_pairs": [
+        1
+      ],
+      "median_ratio": 1.0017617762343451,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=FIND_NON_ZERO, variant=all_zero, depth=CV_32F, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=reuse",
+      "failed_pairs": [
+        2
+      ],
+      "median_ratio": 1.0017485087601834,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MEAN, variant=all_channels_project_default, depth=CV_8U, channels=3, layout=continuous, shape=640x480C3, allocation_mode=none",
+      "failed_pairs": [
+        1
+      ],
+      "median_ratio": 1.001646390224485,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE, variant=axis_1_sum_f64_threads_1, depth=CV_8U, channels=3, layout=continuous, shape=1920x1080C3, allocation_mode=reuse",
+      "failed_pairs": [
+        4
+      ],
+      "median_ratio": 1.0015726038236443,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE_ARG_MAX, variant=axis_0_last, depth=CV_8U, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        3
+      ],
+      "median_ratio": 1.0013959643226589,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE, variant=axis_1_min_f64_threads_1, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        2
+      ],
+      "median_ratio": 1.0013616605633326,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MIN_MAX_LOC, variant=first_tie_project_default, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=none",
+      "failed_pairs": [
+        3
+      ],
+      "median_ratio": 1.0010648878353288,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=SUBTRACT, variant=mat_mat, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 1.0009937328357157,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE, variant=axis_0_avg_f64_project_default, depth=CV_8U, channels=3, layout=continuous, shape=1920x1080C3, allocation_mode=reuse",
+      "failed_pairs": [
+        6
+      ],
+      "median_ratio": 1.0007216565436663,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE, variant=axis_1_sum2_f64_project_default, depth=CV_8U, channels=3, layout=continuous, shape=640x480C3, allocation_mode=reuse",
+      "failed_pairs": [
+        1
+      ],
+      "median_ratio": 1.0006650428766588,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MAT_COPYTO, variant=continuous, depth=CV_8U, channels=3, layout=continuous, shape=640x480C3, allocation_mode=reuse",
+      "failed_pairs": [
+        2
+      ],
+      "median_ratio": 1.0005528296065032,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=NORM, variant=l1_single_project_default, depth=CV_8U, channels=3, layout=continuous, shape=640x480C3, allocation_mode=none",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 1.000458381816298,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=NORMALIZE, variant=l1_threads_1, depth=CV_8U, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        3
+      ],
+      "median_ratio": 1.0002172174412238,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=SUBTRACT, variant=scalar_mat, depth=CV_8U, channels=3, layout=continuous, shape=1920x1080C3, allocation_mode=reuse",
+      "failed_pairs": [
+        4
+      ],
+      "median_ratio": 1.0000088720990117,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MAT_COPYTO, variant=continuous, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 1.0,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MAT_CONVERTTO, variant=CV_32F, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 1.0,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MIN_MAX_LOC, variant=first_tie_threads_1, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=none",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 1.0,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=HAS_NON_ZERO, variant=tail_nonzero, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=none",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 1.0,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MAT_RESHAPE, variant=to_vector_view, depth=CV_32F, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=none",
+      "failed_pairs": [
+        1
+      ],
+      "median_ratio": 1.0,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=HAS_NON_ZERO, variant=first_nonzero, depth=CV_32F, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=none",
+      "failed_pairs": [
+        3
+      ],
+      "median_ratio": 1.0,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=NORMALIZE_APPLY_SCALE, variant=f32_to_f32_threads_1, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        2
+      ],
+      "median_ratio": 0.9998001991689064,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE, variant=axis_1_sum2_f64_threads_1, depth=CV_32F, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.999576713044379,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=SUBTRACT, variant=mat_mat, depth=CV_8U, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9995247501470265,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MULTIPLY, variant=mat_mat, depth=CV_8U, channels=3, layout=continuous, shape=640x480C3, allocation_mode=reuse",
+      "failed_pairs": [
+        2
+      ],
+      "median_ratio": 0.999258280750616,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=GEMM, variant=fp32_nn_pack_once_square_256, depth=CV_32F, channels=1, layout=continuous, shape=256x256C1, allocation_mode=packed_b",
+      "failed_pairs": [
+        2
+      ],
+      "median_ratio": 0.9991866582381745,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=NORMALIZE, variant=inf_project_default, depth=CV_8U, channels=3, layout=continuous, shape=640x480C3, allocation_mode=reuse",
+      "failed_pairs": [
+        1
+      ],
+      "median_ratio": 0.999042771278877,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MAT_CONVERTTO, variant=CV_32F, depth=CV_8U, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=reuse",
+      "failed_pairs": [
+        4
+      ],
+      "median_ratio": 0.9990290750885451,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MAT_SETTO, variant=scalar_all, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9989340993578911,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=FIND_NON_ZERO, variant=sparse_tail, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        1
+      ],
+      "median_ratio": 0.9988013409999064,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=NORMALIZE, variant=l1_project_default, depth=CV_8U, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9985411162383575,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=NORMALIZE, variant=l2_project_default, depth=CV_8U, channels=3, layout=continuous, shape=640x480C3, allocation_mode=reuse",
+      "failed_pairs": [
+        1
+      ],
+      "median_ratio": 0.9978682548055302,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE, variant=axis_1_max_f64_project_default, depth=CV_32F, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=reuse",
+      "failed_pairs": [
+        2
+      ],
+      "median_ratio": 0.9977065298724078,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=HAS_NON_ZERO, variant=first_nonzero, depth=CV_8U, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=none",
+      "failed_pairs": [
+        2
+      ],
+      "median_ratio": 0.9976076555023924,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=GEMM, variant=fp32_nt_skinny_m32_k512_n64, depth=CV_32F, channels=1, layout=continuous, shape=64x32C1, allocation_mode=recreate",
+      "failed_pairs": [
+        2
+      ],
+      "median_ratio": 0.9975373189529465,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE, variant=axis_0_sum_f64_project_default, depth=CV_8U, channels=3, layout=continuous, shape=1920x1080C3, allocation_mode=reuse",
+      "failed_pairs": [
+        6
+      ],
+      "median_ratio": 0.9974924873644709,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=DIVIDE, variant=scalar_mat, depth=CV_8U, channels=3, layout=continuous, shape=1920x1080C3, allocation_mode=reuse",
+      "failed_pairs": [
+        3
+      ],
+      "median_ratio": 0.9965696442387321,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=IN_RANGE, variant=scalar_bounds, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        6
+      ],
+      "median_ratio": 0.9963719716393864,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=VCONCAT, variant=two_equal_inputs, depth=CV_8U, channels=3, layout=continuous, shape=640x480C3, allocation_mode=reuse",
+      "failed_pairs": [
+        6
+      ],
+      "median_ratio": 0.9953818462165207,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=NORM, variant=inf_diff_zero_project_default, depth=CV_32F, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=none",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9950696810719803,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=FLIP_ND, variant=axis_1, depth=CV_8U, channels=3, layout=continuous, shape=640x480C3, allocation_mode=reuse",
+      "failed_pairs": [
+        6
+      ],
+      "median_ratio": 0.9946325879187804,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=BITWISE_AND, variant=mat_mat_masked, depth=CV_8U, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9944413753728658,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=SUBTRACT, variant=mat_mat, depth=CV_8U, channels=3, layout=continuous, shape=1920x1080C3, allocation_mode=reuse",
+      "failed_pairs": [
+        4
+      ],
+      "median_ratio": 0.9942677298855239,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MULTIPLY, variant=mat_scalar, depth=CV_8U, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.99410194808775,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=BITWISE_AND, variant=mat_mat_masked, depth=CV_8U, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        1
+      ],
+      "median_ratio": 0.9932275434478064,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE, variant=axis_0_avg_f64_project_default, depth=CV_8U, channels=3, layout=continuous, shape=640x480C3, allocation_mode=reuse",
+      "failed_pairs": [
+        1
+      ],
+      "median_ratio": 0.9928522212350213,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE, variant=axis_0_avg_f64_threads_1, depth=CV_32F, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=reuse",
+      "failed_pairs": [
+        6
+      ],
+      "median_ratio": 0.9925410775700991,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE, variant=axis_1_sum_f64_project_default, depth=CV_8U, channels=3, layout=continuous, shape=1920x1080C3, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9886288175806354,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=NORM, variant=inf_diff_zero_project_default, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=none",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9873846153846154,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE, variant=axis_1_avg_f64_project_default, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9872564438673205,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE, variant=axis_1_max_f64_project_default, depth=CV_8U, channels=3, layout=continuous, shape=1920x1080C3, allocation_mode=reuse",
+      "failed_pairs": [
+        2
+      ],
+      "median_ratio": 0.9863877125515031,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MIN_MAX_LOC, variant=first_tie_project_default, depth=CV_32F, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=none",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9863338725188828,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE, variant=axis_0_min_f64_project_default, depth=CV_8U, channels=3, layout=continuous, shape=640x480C3, allocation_mode=reuse",
+      "failed_pairs": [
+        1
+      ],
+      "median_ratio": 0.9860091094017726,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=NORMALIZE, variant=l2_threads_1, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9846118322473233,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MIX_CHANNELS, variant=reverse_channels, depth=CV_8U, channels=3, layout=continuous, shape=640x480C3, allocation_mode=reuse",
+      "failed_pairs": [
+        6
+      ],
+      "median_ratio": 0.9845003800433882,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE, variant=axis_1_max_f64_threads_1, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=reuse",
+      "failed_pairs": [
+        4
+      ],
+      "median_ratio": 0.984497458976243,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MAT_COPYTO, variant=roi_to_continuous, depth=CV_32F, channels=1, layout=roi, shape=1920x1080C1, allocation_mode=reuse",
+      "failed_pairs": [
+        2
+      ],
+      "median_ratio": 0.983650659397738,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=DIVIDE, variant=mat_mat, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9833333333333333,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=NORMALIZE, variant=minmax_threads_1, depth=CV_8U, channels=3, layout=continuous, shape=640x480C3, allocation_mode=reuse",
+      "failed_pairs": [
+        1
+      ],
+      "median_ratio": 0.9829237003835374,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=NORMALIZE, variant=l1_project_default, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9823035189445055,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MAT_CREATE, variant=alternate_shape, depth=CV_32F, channels=1, layout=none, shape=640x480C1, allocation_mode=recreate",
+      "failed_pairs": [
+        2
+      ],
+      "median_ratio": 0.9820842105263158,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=FIND_NON_ZERO, variant=sparse_tail, depth=CV_32F, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=reuse",
+      "failed_pairs": [
+        2
+      ],
+      "median_ratio": 0.9815106385417897,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=VCONCAT, variant=two_equal_inputs, depth=CV_8U, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        2
+      ],
+      "median_ratio": 0.9812318691528696,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=NORMALIZE, variant=l2_project_default, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9807686726235693,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE, variant=axis_1_sum_f64_project_default, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9806733167082294,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MAT_RESHAPE, variant=to_vector_view, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=none",
+      "failed_pairs": [
+        2
+      ],
+      "median_ratio": 0.9803923006646607,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=HAS_NON_ZERO, variant=all_zero, depth=CV_32F, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=none",
+      "failed_pairs": [
+        2
+      ],
+      "median_ratio": 0.9801978298509747,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=NORM, variant=l2_project_default, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=none",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.98,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=NORM, variant=inf_single_threads_1, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=none",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9798464491362764,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=IN_RANGE, variant=scalar_bounds, depth=CV_8U, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9797957210512442,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=FIND_NON_ZERO, variant=random_dense, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9790333170422235,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=NORM, variant=inf_diff_zero_threads_1, depth=CV_8U, channels=1, layout=continuous, shape=640x480C1, allocation_mode=none",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9788991636829422,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=SUBTRACT, variant=mat_mat, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        6
+      ],
+      "median_ratio": 0.9783615074259729,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MAX, variant=mat_mat, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.978090918564263,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE, variant=axis_0_sum2_f64_threads_1, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9780548904810141,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=SUM, variant=all_channels_project_default, depth=CV_8U, channels=3, layout=continuous, shape=640x480C3, allocation_mode=none",
+      "failed_pairs": [
+        1
+      ],
+      "median_ratio": 0.9780094859731587,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE_ARG_MIN, variant=axis_1_first, depth=CV_32F, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=reuse",
+      "failed_pairs": [
+        4
+      ],
+      "median_ratio": 0.9779300821546276,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=NORM, variant=l2_diff_zero_project_default, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=none",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9778666666666667,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=CONVERT_SCALE_ABS, variant=alpha_1_25_beta_3, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9776119402985075,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=NORM, variant=l2_threads_1, depth=CV_8U, channels=1, layout=continuous, shape=640x480C1, allocation_mode=none",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.977386206032011,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=GEMM, variant=fp32_nn_pack_once_wide_m256_k32_n256, depth=CV_32F, channels=1, layout=continuous, shape=256x256C1, allocation_mode=packed_b",
+      "failed_pairs": [
+        2
+      ],
+      "median_ratio": 0.9767509786854732,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=BROADCAST, variant=prepend_extent_2, depth=CV_8U, channels=3, layout=continuous, shape=640x480C3, allocation_mode=reuse",
+      "failed_pairs": [
+        6
+      ],
+      "median_ratio": 0.9767098515134163,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=IN_RANGE, variant=scalar_bounds, depth=CV_8U, channels=3, layout=continuous, shape=640x480C3, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9762900797474277,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=BITWISE_AND, variant=mat_mat_raw_bits, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9762699312463429,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE, variant=axis_0_avg_f64_threads_1, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.975434791065948,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MEAN_STDDEV, variant=all_channels_project_default, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=none",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9754232861098566,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=SUBTRACT, variant=mat_mat, depth=CV_8U, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9749766007107488,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE, variant=axis_1_sum_f64_threads_1, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9748893544640849,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MIN, variant=mat_scalar, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9744615384615385,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=COUNT_NON_ZERO, variant=random_dense, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=none",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.974188830753579,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=ADD, variant=mat_mat, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        6
+      ],
+      "median_ratio": 0.9737140745630902,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=NORM, variant=l1_diff_zero_threads_1, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=none",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.973634354278497,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=NORM, variant=l1_single_project_default, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=none",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9735782581727125,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE, variant=axis_0_sum2_f64_project_default, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9735196102399329,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REPEAT, variant=2x2, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9733587660016986,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MIN, variant=mat_scalar, depth=CV_8U, channels=3, layout=continuous, shape=640x480C3, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9731511930430456,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=BITWISE_AND, variant=mat_mat_raw_bits, depth=CV_8U, channels=3, layout=continuous, shape=1920x1080C3, allocation_mode=reuse",
+      "failed_pairs": [
+        2
+      ],
+      "median_ratio": 0.9730358490377,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=NORM, variant=l2_threads_1, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=none",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.973,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE, variant=axis_0_sum_f64_project_default, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9722850488499231,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=COPY_TO, variant=partial_mask, depth=CV_8U, channels=3, layout=continuous, shape=640x480C3, allocation_mode=reuse",
+      "failed_pairs": [
+        6
+      ],
+      "median_ratio": 0.9722714351835863,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=SUM, variant=all_channels_threads_1, depth=CV_8U, channels=3, layout=continuous, shape=640x480C3, allocation_mode=none",
+      "failed_pairs": [
+        1
+      ],
+      "median_ratio": 0.9719046003261717,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=GEMM, variant=fp32_nn_end_to_end_skinny_m32_k512_n64, depth=CV_32F, channels=1, layout=continuous, shape=64x32C1, allocation_mode=recreate",
+      "failed_pairs": [
+        2
+      ],
+      "median_ratio": 0.9718818921613027,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE_ARG_MIN, variant=axis_1_first, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9717641743844591,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE, variant=axis_1_min_f64_threads_1, depth=CV_8U, channels=3, layout=continuous, shape=640x480C3, allocation_mode=reuse",
+      "failed_pairs": [
+        1
+      ],
+      "median_ratio": 0.9716639565203579,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=NORMALIZE, variant=minmax_threads_1, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9715715373451157,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=NORMALIZE, variant=l1_threads_1, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9715540437466722,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=RANDU, variant=C3, depth=CV_8U, channels=3, layout=continuous, shape=320x240, allocation_mode=reuse",
+      "failed_pairs": [
+        1
+      ],
+      "median_ratio": 0.97077622490431,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=GEMM, variant=fp32_pack_b_only_wide_m256_k32_n256, depth=CV_32F, channels=1, layout=continuous, shape=256x256C1, allocation_mode=precompute",
+      "failed_pairs": [
+        2
+      ],
+      "median_ratio": 0.970110310205259,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=FLIP_ND, variant=axis_1, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9698181818181818,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=COPY_TO, variant=partial_mask, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        3
+      ],
+      "median_ratio": 0.9696280184003262,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE, variant=axis_0_avg_f64_project_default, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9693000105172185,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MEAN_STDDEV, variant=all_channels_threads_1, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=none",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9688031561655327,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MEAN_STDDEV, variant=all_channels_project_default, depth=CV_32F, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=none",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.968398797582193,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MAT_CONVERTTO, variant=CV_32F, depth=CV_8U, channels=3, layout=continuous, shape=640x480C3, allocation_mode=reuse",
+      "failed_pairs": [
+        4
+      ],
+      "median_ratio": 0.9678000264581834,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=COPY_TO, variant=partial_mask, depth=CV_8U, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=reuse",
+      "failed_pairs": [
+        4
+      ],
+      "median_ratio": 0.967771429049184,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=COPY_TO, variant=partial_mask, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9675810473815462,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MIN, variant=mat_mat, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9671564406661906,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MAT_COPYTO, variant=roi_to_continuous, depth=CV_32F, channels=1, layout=roi, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        6
+      ],
+      "median_ratio": 0.9669196412574904,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MEAN, variant=all_channels_project_default, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=none",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.966775931355463,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=NORM, variant=l2_diff_zero_threads_1, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=none",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9664183908045977,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MEAN, variant=all_channels_threads_1, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=none",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9662298013245033,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MAT_CREATE, variant=alternate_shape, depth=CV_8U, channels=1, layout=none, shape=640x480C1, allocation_mode=recreate",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9654530409598676,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=SCALE_ADD, variant=alpha_0_75, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9651759916867663,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE, variant=axis_1_sum2_f64_project_default, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9649095034853872,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MAT_SETTO, variant=scalar_all, depth=CV_8U, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9648638310518433,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=EXTRACT_CHANNEL, variant=last_channel, depth=CV_8U, channels=3, layout=continuous, shape=640x480C3, allocation_mode=reuse",
+      "failed_pairs": [
+        6
+      ],
+      "median_ratio": 0.9627191637630662,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=FIND_NON_ZERO, variant=sparse_tail, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9616805170821792,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE_ARG_MAX, variant=axis_0_last, depth=CV_32F, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9614186152300523,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=ABSDIFF, variant=mat_scalar, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9608428614187369,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MAX, variant=mat_scalar, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9605351691110446,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=SUBTRACT, variant=scalar_mat, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9604715155143171,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MAT_COPYTO, variant=roi_to_continuous, depth=CV_8U, channels=1, layout=roi, shape=32x32C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9598630054677643,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=NORM, variant=inf_single_project_default, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=none",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9596928982725528,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MULTIPLY, variant=mat_scalar, depth=CV_8U, channels=3, layout=continuous, shape=1920x1080C3, allocation_mode=reuse",
+      "failed_pairs": [
+        4
+      ],
+      "median_ratio": 0.9595750621167077,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=BITWISE_AND, variant=mat_mat_raw_bits, depth=CV_8U, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9586131438401914,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=IN_RANGE, variant=scalar_bounds, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9566805845511482,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=IN_RANGE, variant=mat_bounds, depth=CV_8U, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.95645577864883,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=NORM, variant=l1_single_threads_1, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=none",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.956146374241181,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MAT_RESHAPE, variant=to_vector_view, depth=CV_8U, channels=3, layout=continuous, shape=640x480C3, allocation_mode=none",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9541984732824428,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE_ARG_MAX, variant=axis_0_last, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=reuse",
+      "failed_pairs": [
+        3
+      ],
+      "median_ratio": 0.9536650898124827,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=IN_RANGE, variant=scalar_bounds, depth=CV_8U, channels=3, layout=continuous, shape=1920x1080C3, allocation_mode=reuse",
+      "failed_pairs": [
+        2
+      ],
+      "median_ratio": 0.9528317387830959,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MAT_RELEASE_CREATE, variant=release_then_create, depth=CV_8U, channels=1, layout=none, shape=640x480C1, allocation_mode=recreate",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9485694227435201,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MULTIPLY, variant=mat_mat, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        6
+      ],
+      "median_ratio": 0.9430960314366402,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=IN_RANGE, variant=mat_bounds, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9404051413881748,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MAT_CONVERTTO, variant=CV_32F, depth=CV_8U, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9399550627353334,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=MAT_CREATE, variant=alternate_shape, depth=CV_8U, channels=1, layout=none, shape=1920x1080C1, allocation_mode=recreate",
+      "failed_pairs": [
+        2
+      ],
+      "median_ratio": 0.9370051167710031,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=BITWISE_XOR, variant=mat_scalar_masked, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9351111111111111,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=BITWISE_AND, variant=mat_mat_masked, depth=CV_8U, channels=1, layout=continuous, shape=32x32C1, allocation_mode=reuse",
+      "failed_pairs": [
+        5
+      ],
+      "median_ratio": 0.9302174665436087,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE, variant=axis_1_avg_f64_threads_1, depth=CV_32F, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=reuse",
+      "failed_pairs": [
+        1
+      ],
+      "median_ratio": 0.8993714426804942,
+      "repeated": false,
+      "valid_pairs": 6
+    },
+    {
+      "case": "suite=core_mat, op=REDUCE, variant=axis_1_sum_f64_threads_1, depth=CV_32F, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=reuse",
+      "failed_pairs": [
+        1
+      ],
+      "median_ratio": 0.8923710164006091,
+      "repeated": false,
+      "valid_pairs": 6
+    }
+  ],
+  "baseline": "core_mat_s1_baseline.csv",
+  "compared": 4296,
+  "control": false,
+  "current": "core_mat_s1_current.csv",
+  "dispatch_changes": [],
+  "errors": [],
+  "exit_code": 1,
+  "failures": 476,
+  "geomean_speedup": 1.0301219431609574,
+  "max_slowdown": 0.08,
+  "max_speedup": 10.211081423147236,
+  "min_speedup": 0.24163934920509955,
+  "missing": 0,
+  "missing_cases": [],
+  "mode": "internal_regression",
+  "pairs": [
+    {
+      "baseline": "core_mat_s1_baseline.csv",
+      "compared": 716,
+      "current": "core_mat_s1_current.csv",
+      "failures": 70
+    },
+    {
+      "baseline": "core_mat_s2_baseline.csv",
+      "compared": 716,
+      "current": "core_mat_s2_current.csv",
+      "failures": 92
+    },
+    {
+      "baseline": "core_mat_s3_baseline.csv",
+      "compared": 716,
+      "current": "core_mat_s3_current.csv",
+      "failures": 65
+    },
+    {
+      "baseline": "core_mat_s4_baseline.csv",
+      "compared": 716,
+      "current": "core_mat_s4_current.csv",
+      "failures": 33
+    },
+    {
+      "baseline": "core_mat_s5_baseline.csv",
+      "compared": 716,
+      "current": "core_mat_s5_current.csv",
+      "failures": 153
+    },
+    {
+      "baseline": "core_mat_s6_baseline.csv",
+      "compared": 716,
+      "current": "core_mat_s6_current.csv",
+      "failures": 63
+    }
+  ],
+  "repeated": 1,
+  "schema_version": "2",
+  "stable": true,
+  "suite": "core_mat",
+  "top_regressions": [
+    {
+      "baseline_dispatch": "opencv_ui",
+      "baseline_ms": 0.0432771,
+      "case": "suite=core_mat, op=ADD, variant=mat_scalar, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "current_dispatch": "opencv_ui",
+      "current_ms": 0.1790979,
+      "pair": 2,
+      "slowdown": 3.1383988298661416,
+      "speedup": 0.24163934920509955
+    },
+    {
+      "baseline_dispatch": "opencv_ui",
+      "baseline_ms": 0.0454021,
+      "case": "suite=core_mat, op=MULTIPLY, variant=mat_scalar, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "current_dispatch": "opencv_ui",
+      "current_ms": 0.10136455,
+      "pair": 6,
+      "slowdown": 1.2325960693448101,
+      "speedup": 0.44790905696320854
+    },
+    {
+      "baseline_dispatch": "header_only",
+      "baseline_ms": 1.665e-05,
+      "case": "suite=core_mat, op=MAT_CREATE, variant=reuse_same_shape, depth=CV_32F, channels=1, layout=none, shape=640x480C1, allocation_mode=reuse",
+      "current_dispatch": "header_only",
+      "current_ms": 3.54e-05,
+      "pair": 2,
+      "slowdown": 1.1261261261261262,
+      "speedup": 0.4703389830508475
+    },
+    {
+      "baseline_dispatch": "neon",
+      "baseline_ms": 0.5380896,
+      "case": "suite=core_mat, op=NORMALIZE, variant=l1_threads_1, depth=CV_32F, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=reuse",
+      "current_dispatch": "neon",
+      "current_ms": 1.0786,
+      "pair": 5,
+      "slowdown": 1.0044988789971039,
+      "speedup": 0.4988778045614686
+    },
+    {
+      "baseline_dispatch": "header_only",
+      "baseline_ms": 4.375e-05,
+      "case": "suite=core_mat, op=MAT_RESHAPE, variant=to_vector_view, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=none",
+      "current_dispatch": "header_only",
+      "current_ms": 8.54e-05,
+      "pair": 2,
+      "slowdown": 0.952,
+      "speedup": 0.5122950819672131
+    },
+    {
+      "baseline_dispatch": "header_only",
+      "baseline_ms": 0.01695,
+      "case": "suite=core_mat, op=MAT_COPYTO, variant=continuous, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "current_dispatch": "header_only",
+      "current_ms": 0.03154795,
+      "pair": 2,
+      "slowdown": 0.86123598820059,
+      "speedup": 0.5372773825240625
+    },
+    {
+      "baseline_dispatch": "header_only",
+      "baseline_ms": 0.0001146,
+      "case": "suite=core_mat, op=MAT_CREATE, variant=alternate_shape, depth=CV_32F, channels=1, layout=none, shape=640x480C1, allocation_mode=recreate",
+      "current_dispatch": "header_only",
+      "current_ms": 0.0002125,
+      "pair": 2,
+      "slowdown": 0.8542757417102966,
+      "speedup": 0.5392941176470588
+    },
+    {
+      "baseline_dispatch": "header_only",
+      "baseline_ms": 0.0170104,
+      "case": "suite=core_mat, op=MAT_CLONE, variant=full_copy, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=recreate",
+      "current_dispatch": "header_only",
+      "current_ms": 0.03004375,
+      "pair": 2,
+      "slowdown": 0.7661989136057941,
+      "speedup": 0.566187643020595
+    },
+    {
+      "baseline_dispatch": "header_only",
+      "baseline_ms": 0.02985,
+      "case": "suite=core_mat, op=MAT_CONVERTTO, variant=CV_8U, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "current_dispatch": "header_only",
+      "current_ms": 0.0515375,
+      "pair": 2,
+      "slowdown": 0.7265494137353434,
+      "speedup": 0.5791899102595197
+    },
+    {
+      "baseline_dispatch": "opencv_ui",
+      "baseline_ms": 0.25703955,
+      "case": "suite=core_mat, op=LOG, variant=positive_f32, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "current_dispatch": "opencv_ui",
+      "current_ms": 0.44087915,
+      "pair": 2,
+      "slowdown": 0.7152191170580559,
+      "speedup": 0.5830158899553313
+    },
+    {
+      "baseline_dispatch": "sme",
+      "baseline_ms": 0.0045167,
+      "case": "suite=core_mat, op=GEMM, variant=fp32_nn_pack_once_square_128, depth=CV_32F, channels=1, layout=continuous, shape=128x128C1, allocation_mode=packed_b",
+      "current_dispatch": "sme",
+      "current_ms": 0.00760835,
+      "pair": 2,
+      "slowdown": 0.6844931033719308,
+      "speedup": 0.5936503972609042
+    },
+    {
+      "baseline_dispatch": "opencv_ui",
+      "baseline_ms": 0.0917417,
+      "case": "suite=core_mat, op=REDUCE, variant=axis_1_avg_f64_project_default, depth=CV_8U, channels=3, layout=continuous, shape=1920x1080C3, allocation_mode=reuse",
+      "current_dispatch": "opencv_ui",
+      "current_ms": 0.15424585,
+      "pair": 5,
+      "slowdown": 0.6813057748003362,
+      "speedup": 0.5947758075825055
+    },
+    {
+      "baseline_dispatch": "opencv_ui",
+      "baseline_ms": 0.04530835,
+      "case": "suite=core_mat, op=DIVIDE, variant=scalar_mat, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "current_dispatch": "opencv_ui",
+      "current_ms": 0.07591665,
+      "pair": 6,
+      "slowdown": 0.6755553887969877,
+      "speedup": 0.596817035525145
+    },
+    {
+      "baseline_dispatch": "header_only",
+      "baseline_ms": 0.000125,
+      "case": "suite=core_mat, op=MAT_RELEASE_CREATE, variant=release_then_create, depth=CV_32F, channels=1, layout=none, shape=640x480C1, allocation_mode=recreate",
+      "current_dispatch": "header_only",
+      "current_ms": 0.00020835,
+      "pair": 2,
+      "slowdown": 0.6668,
+      "speedup": 0.5999520038396928
+    },
+    {
+      "baseline_dispatch": "opencv_ui",
+      "baseline_ms": 0.1880604,
+      "case": "suite=core_mat, op=EXP, variant=f32, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "current_dispatch": "opencv_ui",
+      "current_ms": 0.3129771,
+      "pair": 2,
+      "slowdown": 0.6642371280716195,
+      "speedup": 0.6008759107295709
+    },
+    {
+      "baseline_dispatch": "neon",
+      "baseline_ms": 0.52051045,
+      "case": "suite=core_mat, op=NORMALIZE, variant=l2_threads_1, depth=CV_32F, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=reuse",
+      "current_dispatch": "neon",
+      "current_ms": 0.85383545,
+      "pair": 3,
+      "slowdown": 0.6403809952326606,
+      "speedup": 0.609614475482366
+    },
+    {
+      "baseline_dispatch": "opencv_ui",
+      "baseline_ms": 0.01414585,
+      "case": "suite=core_mat, op=REDUCE, variant=axis_1_max_f64_project_default, depth=CV_8U, channels=3, layout=continuous, shape=640x480C3, allocation_mode=reuse",
+      "current_dispatch": "opencv_ui",
+      "current_ms": 0.02153335,
+      "pair": 1,
+      "slowdown": 0.5222379708536425,
+      "speedup": 0.6569275101180262
+    },
+    {
+      "baseline_dispatch": "neon",
+      "baseline_ms": 0.5497708,
+      "case": "suite=core_mat, op=NORMALIZE, variant=l2_threads_1, depth=CV_32F, channels=1, layout=continuous, shape=1920x1080C1, allocation_mode=reuse",
+      "current_dispatch": "neon",
+      "current_ms": 0.8281354,
+      "pair": 5,
+      "slowdown": 0.5063284554217867,
+      "speedup": 0.6638658364320618
+    },
+    {
+      "baseline_dispatch": "opencv_ui",
+      "baseline_ms": 0.0176125,
+      "case": "suite=core_mat, op=CONVERT_FP16, variant=f32_to_fp16, depth=CV_32F, channels=1, layout=continuous, shape=640x480C1, allocation_mode=reuse",
+      "current_dispatch": "opencv_ui",
+      "current_ms": 0.02641875,
+      "pair": 2,
+      "slowdown": 0.5,
+      "speedup": 0.6666666666666666
+    },
+    {
+      "baseline_dispatch": "opencv_ui",
+      "baseline_ms": 8.35e-06,
+      "case": "suite=core_mat, op=HAS_NON_ZERO, variant=first_nonzero, depth=CV_8U, channels=1, layout=continuous, shape=640x480C1, allocation_mode=none",
+      "current_dispatch": "opencv_ui",
+      "current_ms": 1.25e-05,
+      "pair": 3,
+      "slowdown": 0.49700598802395207,
+      "speedup": 0.668
+    }
+  ]
+}

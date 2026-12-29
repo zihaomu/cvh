@@ -19,7 +19,7 @@ operations. These totals include every valid case. Ratios above 1 favor cvh.
 | [Apple M5 · macOS](2026-12-29-product-auto/apple-m5/) | 1.0167× · 1.0230× · 1.0272× | [CSV](2026-12-29-apple-m5-auto-opencv-upstream-performance.csv) · [Metadata](2026-12-29-apple-m5-auto-opencv-upstream-performance.meta.json) |
 | [EPYC 9334 · Linux](2026-12-29-product-auto/epyc-9334/) | 0.8215× · 0.8170× · 0.8202× | [CSV](2026-12-29-epyc-9334-auto-opencv-upstream-performance.csv) · [Metadata](2026-12-29-epyc-9334-auto-opencv-upstream-performance.meta.json) |
 
-The [release review](../../../doc/p11-release.md#p116-publication-decision),
+The [v0.1 paired comparisons](2026-12-29-v01-checks/README.md),
 [retained Core runs](2026-12-29-product-auto/retained/stability.en.md)
 and [Pipeline results](../../../doc/p11-release.md#v01-measurements)
 keep the publication decision separate from this comparison.

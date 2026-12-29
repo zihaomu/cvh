@@ -2,9 +2,10 @@
 
 The first release targets Git tag `v0.1`. The CMake package and
 `VERSION.txt` use the three-component spelling `0.1.0`.
-Release verification is in progress on [7106b4d](https://github.com/zihaomu/cvh/commit/7106b4d99eb2831b8705293f7aebc7b2aab490f7).
-Keep product changes out of this release review. Recheck the benchmark
-inputs, CI, external consumers and source archive before distribution.
+The candidate uses the product at [7106b4d](https://github.com/zihaomu/cvh/commit/7106b4d99eb2831b8705293f7aebc7b2aab490f7).
+See the [current measurements](#v01-measurements) and
+[publication decision](#p116-publication-decision). Keep product changes
+out of this release review.
 
 The product surface is frozen at [26df35c](https://github.com/zihaomu/cvh/commit/26df35cc98f0d3fb83cbe954743381f668e15a62).
 The [API inventory](opencv-core-imgproc-api-coverage.md) covers 123 supported
@@ -16,7 +17,7 @@ fixed during measurement. Revalidate any change to those inputs.
 | --- | --- | --- |
 | P11.1 · Scope | Complete | Consolidate docs, freeze API, pass the documentation checks. |
 | P11.2 · Full comparison | Complete · 7106b4d | Three single-thread Release Auto runs on M5 and EPYC, matching metadata, raw data, reports and README. |
-| P11.3 · Regression review | Rechecking · previous gates open | Check internal regressions, the 76 retained Core cases and PF1–PF6 in both cache modes. Keep failed gates visible. |
+| P11.3 · Regression review | Complete · timing gates open | Check internal regressions, the 76 retained Core cases and PF1–PF6 in both cache modes. Keep failed gates visible. |
 | P11.4 · Distribution | Preflight passed | Verify platform CI, sanitizers, upstream comparisons and external consumers of the source archive. |
 | P11.5 · Release materials | Preflight passed | Prepare CHANGELOG.md, CONTRIBUTING.md, SECURITY.md, release notes and a versioned archive with independent checksum verification. |
 | P11.6 · Publication | On hold | Resolve release blockers, verify the final revision and obtain publication approval before tagging or publishing. |
@@ -61,6 +62,12 @@ and PF4, hot-cache ratios were 0.446×, 0.499× and 0.495×. M5 PF5 reached
 3.493× hot but missed the stability requirement. Avoid a general speed
 claim for these recipes. The [timing criteria](pipeline-performance-proof-plan.md)
 and [performance priorities](#performance-priorities) remain separate.
+
+The [six-pair regression review](../benchmark/opencv_compare/results/2026-12-29-v01-checks/README.md)
+recorded 599/5,520 M5 and 419/5,520 EPYC comparisons over 8%. One M5 case
+and 46 EPYC cases missed all six pairs. Same-binary controls had 318/2,760
+and 74/2,760 misses respectively. All output checksums matched. Keep the
+original failures visible when reviewing application impact.
 
 ### Post-merge checks
 
@@ -551,6 +558,12 @@ macOS `shasum`, a separate Python digest and Linux `sha256sum` agreed. A
 later source revision needs a new archive and a new checksum.
 
 ## P11.6 publication decision
+
+**v0.1 candidate · publication pending.** The December 29 measurements
+still exceed the internal, retained Core and Pipeline timing limits.
+Record the maintainer's decision on these specific results, CI links,
+the exact candidate commit and both hosts' package checks in the
+release PR. Keep the numeric and timing thresholds unchanged.
 
 The December 27 review held publication. The [earlier measurements](../benchmark/opencv_compare/results/2026-12-27-p11-postmerge/README.md#results)
 remain available. A merge approval such as [#38](p12-adoption.md#pr-38-merge-decision-and-follow-up)
