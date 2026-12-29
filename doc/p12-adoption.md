@@ -17,7 +17,7 @@ already available to the application developer.
 | P12.8.1 · Resize | [Repeat complete · no waiver](../benchmark/deployment/results/2026-12-29-pr35/README.md) | Check both F32 C1 nearest paths, compare instructions and isolate placement. |
 | P12.8.2 · Core | [Complete · one persistent loss](../benchmark/deployment/results/2026-12-29-pr35/core.md) | Recheck all 13 prior six-round losses, retaining the full Core suite and same-binary controls. |
 | P12.8.3 · Repairs | [Trials complete · #37 held for F32 losses](../benchmark/deployment/results/2026-12-29-pr35/repairs.md) | Keep only minimal measured fixes that preserve correctness and compile savings. |
-| P12.8.4 · Decision | Both host reviews block approval. Independent review pending | Review both hosts, CI and all outstanding findings independently before deciding on #35. |
+| P12.8.4 · Decision | [Blocked on both hosts · keep #35 in draft](../benchmark/deployment/results/2026-12-29-pr35/decision.md) | Review both hosts, CI and all outstanding findings independently before deciding on #35. |
 
 ## P12.1 · Runtime payload
 
@@ -173,7 +173,7 @@ The [EPYC follow-up](../benchmark/deployment/results/2026-12-28-hotspots-layout/
 recorded 24/24 misses for each interleaved YUV direction and three F32
 Gaussian cases across four placements. Separate builds reproduced four
 losses with the color change alone and five with the Core change alone.
-P12.7 revisited these five cases. The 13 repeated Core losses remain open.
+P12.7 revisited these five cases. P12.8 rechecked the 13 Core findings.
 
 ### Constant color conversions
 
@@ -233,7 +233,7 @@ Keep release approval separate from the [product review](../benchmark/readme.md#
 
 The two F32 nearest cases used identical normalized instructions.
 Exchanging the function positions reversed both losses. A matched-pair
-outlier kept nearest exact open. Retain the first series and repeat both.
+outlier kept nearest exact open in the first series.
 
 The first EPYC Core series reproduced three normalize losses six times
 and one reduceArgMin loss five times. Test cached strides and lane index
@@ -259,3 +259,10 @@ missed every EPYC pair. Keep [#37](https://github.com/zihaomu/cvh/pull/37) separ
 #35. The repeated ROI series against #35 also found a slower U8
 last maximum and F32 first maximum. All 50 differential checks
 passed on each host. The measured compile savings survived.
+
+The strict review found at least one miss for 12 of 17 M5 targets
+and 13 of 17 EPYC targets across the measured links. No default
+target median exceeded 1.08. The two EPYC F32 Resize cases still
+missed all 12 original and repeat pairs. Independent static review
+found no code blocker. Keep #35 in draft and preserve the separate
+evidence for both decisions. Neither patch is approved for release.

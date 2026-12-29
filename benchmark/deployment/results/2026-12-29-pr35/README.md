@@ -2,6 +2,12 @@
 
 [Draft PR](https://github.com/zihaomu/cvh/pull/35) · [Original compiler and timing evidence](../2026-12-28-gcc-inlining/README.md)
 · [Core results and placement experiments](core.md)
+· [Repair candidates](repairs.md) · [Final review and replay](decision.md)
+
+**Decision.** Keep #35 and the independent U8 experiment #37 in
+draft. Both host reviews flagged target pairs. The unchanged #35
+product has one consistent EPYC Core loss. The repair speeds up
+the affected U8 row and introduces slower F32 row reductions.
 
 The original build uses `07e5882` (same product as `6b2da53`). The draft
 uses the headers of `290c6ef`, still current at `1125fa8`. The first
@@ -61,7 +67,9 @@ control outlier at 0x8ba0 remains recorded. For nearest exact the
 fourth round at 0x8bc0 reached 1.403 and the reverse control at X
 also exceeded the limit. The restoration and reversal point toward
 placement, but that series fails the matched checks. Keep it unresolved
-pending an independent repeat. No resize implementation change.
+in the first series. The [independent repeat](decision.md#repeat-of-both-epyc-resize-experiments)
+reversed both ratios again and retained matched control failures.
+No resize implementation change.
 
 ### Replay
 
