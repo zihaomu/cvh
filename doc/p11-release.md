@@ -15,7 +15,7 @@ fixed during measurement. Revalidate any change to those inputs.
 | Step | Status | Exit criteria |
 | --- | --- | --- |
 | P11.1 · Scope | Complete | Consolidate docs, freeze API, pass the documentation checks. |
-| P11.2 · Full comparison | Refresh in progress · 7106b4d | Three single-thread Release Auto runs on M5 and EPYC, matching metadata, raw data, reports and README. |
+| P11.2 · Full comparison | Complete · 7106b4d | Three single-thread Release Auto runs on M5 and EPYC, matching metadata, raw data, reports and README. |
 | P11.3 · Regression review | Rechecking · previous gates open | Check internal regressions, the 76 retained Core cases and PF1–PF6 in both cache modes. Keep failed gates visible. |
 | P11.4 · Distribution | Preflight passed | Verify platform CI, sanitizers, upstream comparisons and external consumers of the source archive. |
 | P11.5 · Release materials | Preflight passed | Prepare CHANGELOG.md, CONTRIBUTING.md, SECURITY.md, release notes and a versioned archive with independent checksum verification. |
@@ -27,12 +27,40 @@ Performance thresholds and numerical tolerances stay fixed. Record the exact
 revision for each run and check for changes between that revision and any
 release artifact. A passing operator comparison alone cannot authorize release.
 
-The [P12.5 include changes](p12-adoption.md#include-changes) postdate
-the measurements below. The compilation results do not refresh operator
-timings. Recheck the measured inputs and rebuild the archive for the
-chosen release commit.
-
 ## P11.2 measurements
+
+### v0.1 measurements
+
+The [December 29 comparison](../benchmark/opencv_compare/results/README.md#current-snapshot)
+includes the [P12.5 include changes](p12-adoption.md#include-changes) and
+the [P12.9 expression change](p12-adoption.md#pr-38-merge-decision-and-follow-up).
+Each host ran three single-threaded Release sessions. All
+[580 inputs](../benchmark/opencv_compare/results/2026-12-29-product-auto/compare-inputs.sha256)
+matched before and after measurement. Across 369 comparable cases the
+geometric mean of OpenCV time divided by cvh time was 1.0237× on M5
+and 0.8197× on EPYC. The unsupported BGR-to-NV12 reference stays visible.
+
+The three [retained Core runs](../benchmark/opencv_compare/results/2026-12-29-product-auto/retained/stability.en.md)
+kept the checksums and observed NEON paths for all 76 cases. Latency
+spread exceeded 5% in 46 cases on the shared M5. The isolated ARM64
+stability check remains open.
+
+On each host, 144 Pipeline results matched the scalar oracle. All 36
+fused Auto runs used a single execution group with zero workspace,
+full-frame intermediates and per-run allocations. The archived metadata
+fills in the verified revision, CPU and OpenCV build where the benchmark
+used placeholders. Both aggregate CSVs reproduced byte for byte on replay.
+
+| Host and observed ISA | Hot | Streaming | CV over 3% | Passing combinations |
+| --- | ---: | ---: | ---: | ---: |
+| [M5 · NEON](../benchmark/results/opencv/pipeline/stable/2026-12-29-v01/apple-m5/proof.en.md) | 1.399× | 1.341× | 65/144 | 0/12 |
+| [EPYC · AVX2](../benchmark/results/opencv/pipeline/stable/2026-12-29-v01/epyc-9334/proof.en.md) | 0.876× | 0.883× | 41/144 | 0/12 |
+
+Ratios above one favor cvh. For the EPYC linear resize cases PF1, PF2
+and PF4, hot-cache ratios were 0.446×, 0.499× and 0.495×. M5 PF5 reached
+3.493× hot but missed the stability requirement. Avoid a general speed
+claim for these recipes. The [timing criteria](pipeline-performance-proof-plan.md)
+and [performance priorities](#performance-priorities) remain separate.
 
 ### Post-merge checks
 

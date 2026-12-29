@@ -30,18 +30,21 @@ when configuring cvh.
 ## Performance and limits
 
 The [full comparison](../benchmark/opencv_compare/results/README.md#current-snapshot)
-measured cvh `7345410` against OpenCV `d48bf69` with one thread. Across 369
+measured cvh `7106b4d` against OpenCV `d48bf69` with one thread. Across 369
 comparable cases per host, the geometric mean of OpenCV time divided by cvh
-time was 1.0317× on Apple M5 and 0.8258× on AMD EPYC 9334. cvh was faster
-in 127 and 112 cases respectively. Check the per-operation results for
+time was 1.0237× on Apple M5 and 0.8197× on AMD EPYC 9334. cvh was faster
+in 134 and 109 cases respectively. Check the per-operation results for
 your inputs. The remaining BGR-to-NV12 comparison lacked a reference.
 
-The [Pipeline measurements](p11-release.md#post-merge-checks) distinguish
+The [Pipeline measurements](p11-release.md#v01-measurements) distinguish
 temporary storage from latency. On both hosts the fused runs used one
 execution group, zero full-frame intermediates and zero workspace bytes.
 None of the twelve recipe and cache mode combinations on either host met
 all speed, confidence and stability criteria. An application targeting an
 ARM Linux device should measure on that device before relying on a speedup.
+On EPYC, the three BGR-to-RGB linear resize recipes targeting 640×640
+took about 2.0–2.24 times the OpenCV latency with hot inputs.
+On the shared M5, 46 of 76 retained Core cases exceeded 5% timing spread.
 
 ### Migration notes
 

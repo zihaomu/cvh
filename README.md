@@ -110,29 +110,29 @@ and unscaled BGR. Verify the preprocessing required by **your** model.
 
 | Selected operation and input | Cases | Apple M5 · macOS | EPYC 9334 · Linux |
 | :--- | ---: | ---: | ---: |
-| `Canny` · grayscale, 3×3, L1 | 4 | 5.25× | 6.92× |
-| `warpAffine` · bilinear translation | 9 | 3.04× | 1.97× |
-| `filter2D` · 3×3 cross kernel | 10 | 2.22× | 1.13× |
-| `remap` · float and fixed-point maps | 8 | 1.94× | 0.91× |
-| `warpPerspective` · bilinear, U8 C3 | 4 | 1.31× | 0.93× |
-| `Sobel` · 3×3 horizontal derivative | 6 | 1.31× | 1.65× |
-| `transpose` · U8 and F32 | 16 | 1.17× | 1.21× |
-| `divide` · U8 and F32 | 16 | 1.07× | 0.54× |
+| `Canny` · grayscale, 3×3, L1 | 4 | 5.31× | 6.75× |
+| `warpAffine` · bilinear translation | 9 | 3.05× | 1.96× |
+| `filter2D` · 3×3 cross kernel | 10 | 2.21× | 1.12× |
+| `remap` · float and fixed-point maps | 8 | 1.87× | 0.90× |
+| `warpPerspective` · bilinear, U8 C3 | 4 | 1.30× | 0.93× |
+| `Sobel` · 3×3 horizontal derivative | 6 | 1.28× | 1.65× |
+| `transpose` · U8 and F32 | 16 | 1.14× | 1.20× |
+| `divide` · U8 and F32 | 16 | 1.08× | 0.54× |
 | `resize` · bilinear and nearest | 10 | 0.78× | 0.73× |
-| `cvtColor` · packed color and YUV | 17 | 0.79× | 0.44× |
-| **All comparable cases** | 369 | **1.032×** | **0.826×** |
+| `cvtColor` · packed color and YUV | 17 | 0.79× | 0.43× |
+| **All comparable cases** | 369 | **1.024×** | **0.820×** |
 
-cvh was faster in **127 of 369** cases on Apple M5 and **112 of 369** on EPYC.
+cvh was faster in **134 of 369** cases on Apple M5 and **109 of 369** on EPYC.
 Each row includes all comparable variants for the selected operator.
 The total includes the rest of the suite. Color conversion and division
 remain significant gaps on EPYC.
 
-**2026-12-27** · cvh `7345410` · OpenCV 4.14.0-pre · Release · one thread · Auto.
+**2026-12-29** · cvh `7106b4d` · OpenCV 4.14.0-pre · Release · one thread · Auto.
 Each cell is the geometric mean of per-case median ratios from three runs.
 Compare each column against the OpenCV build on that host.
 
-**Latest performance report:** [Apple M5](benchmark/opencv_compare/results/2026-12-27-apple-m5-auto-opencv-upstream-performance.en.md) ·
-[AMD EPYC 9334](benchmark/opencv_compare/results/2026-12-27-epyc-9334-auto-opencv-upstream-performance.en.md) ·
+**Latest performance report:** [Apple M5](benchmark/opencv_compare/results/2026-12-29-apple-m5-auto-opencv-upstream-performance.en.md) ·
+[AMD EPYC 9334](benchmark/opencv_compare/results/2026-12-29-epyc-9334-auto-opencv-upstream-performance.en.md) ·
 [Method, build settings and raw data](benchmark/opencv_compare/results/README.md#current-snapshot)
 
 The [P10 results](doc/p10-performance.md) measure latency changes against

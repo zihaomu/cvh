@@ -8,6 +8,7 @@
 
 | 范围 | 已有结果与限制 |
 | --- | --- |
+| [v0.1 复测](p11-release.md#v01-measurements) | 2026-12-29 两台主机各 144 行通过数值验证，融合路径均无工作区和中间帧。两机各 12 种组合均未通过全部计时条件。EPYC 上优先复核 PF1、PF2 和 PF4。 |
 | [合入后复测](p11-release.md#post-merge-checks) | 2026-12-27 的 M5 与 EPYC 各 144 行通过数值验证，PF1–PF6 的两种缓存模式仍未通过整组计时门槛。 |
 | [P11 双平台报告](p11-release.md#pipeline-results) | 2026-12-25 的 M5 与 EPYC 9334 各有 144 行通过数值验证，融合结构通过。两机各 12 个用例与缓存模式组合均未通过完整计时门槛。 |
 | [内部测量](../benchmark/results/internal/pipeline/README.md) | 对照 cvh 分阶段执行和融合执行，含内存审计、量化与 YUV 结果。 |

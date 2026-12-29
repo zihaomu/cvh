@@ -29,7 +29,7 @@
 | Why did sparse connected components slow down? | [EPYC kernel placement and matched-address trials](../benchmark/opencv_compare/results/2026-12-26-p11-call-checks/epyc.md) |
 | When can a placement effect go to merge review? | [Decision and sign-off](../benchmark/readme.md#性能优化的合入裁决) · [F32 swap and Accumulate on two hosts](../benchmark/opencv_compare/results/2026-12-27-p11-merge-review/README.md) |
 | How do I test a regression? | [Paired regression checks](../benchmark/readme.md#配对验收) · [Timing attribution](../benchmark/readme.md#超限原因复核) · [Confirmed placement effects](../benchmark/readme.md#确认布局干扰后的验收) · [GCC layout controls](../benchmark/readme.md#gcc-链接布局对照) · [Operator comparison runner](../benchmark/opencv_compare/README.md) |
-| What does Pipeline fusion achieve? | [P11 results](p11-release.md#post-merge-checks) · [Internal measurements](../benchmark/results/internal/pipeline/README.md) · [Timing criteria](pipeline-performance-proof-plan.md) |
+| What does Pipeline fusion achieve? | [v0.1 results](p11-release.md#v01-measurements) · [Internal measurements](../benchmark/results/internal/pipeline/README.md) · [Timing criteria](pipeline-performance-proof-plan.md) |
 
 ## Develop and validate cvh
 
