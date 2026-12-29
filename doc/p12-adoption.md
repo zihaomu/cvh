@@ -13,7 +13,7 @@ already available to the application developer.
 | P12.4 · Object detection | [Complete · M5, EPYC and Linux ARM64](yolox.md) | Run a pinned YOLO model with optional ONNX Runtime, validate preprocessing, decode and suppress boxes, and save an annotated image. Keep the default build independent of both runtimes. |
 | P12.5 · Compilation | [Complete · both hosts](../benchmark/deployment/results/2026-12-28-compile/README.md) | Rank public includes, trace the real preprocessing file, scale the consumer to 1/10/50 files with and without PCH, test narrower includes and time first integration from source. |
 | P12.6 · Compile hotspots | [Candidate on hold · EPYC review](../benchmark/deployment/results/2026-12-28-hotspots/README.md) | Isolate basic_op.h instantiations and constant versus runtime cvtColor dispatch. Retain only measured improvements with unchanged APIs, scalar and optimized results, and ODR checks. |
-| P12.9 · Isolated basic_op.h cost | [Compile savings verified · runtime hold](../benchmark/deployment/results/2026-12-29-basic-op/README.md) | Verify the GCC include-only reduction separately from real callers. Check Clang, correctness, ODR and runtime on both hosts. |
+| P12.9 · Isolated basic_op.h cost | [Merge approved · runtime follow-up open](#pr-38-merge-decision-and-follow-up) | Verify the GCC include-only reduction separately from real callers. Check Clang, correctness, ODR and runtime on both hosts. |
 
 ## P12.1 · Runtime payload
 
@@ -228,6 +228,29 @@ In the EPYC runtime checks, F32 `value *= a + b` at 640×480 missed
 12/12 comparisons. The multiplication dispatcher retained its
 normalized instructions. At four matched addresses, 640×480
 ratios were 1.014–1.023 and 32×32 ratios were 1.111–1.129.
-Keep [#38](https://github.com/zihaomu/cvh/pull/38) in draft. The
-compile benefit is verified. The small-input cost remains unresolved.
-No arithmetic or image kernel tuning is part of this step.
+
+### PR 38 merge decision and follow-up
+
+On 2026-12-29 the maintainer approved [#38](https://github.com/zihaomu/cvh/pull/38)
+for main with the measured runtime costs. This supersedes the draft
+recommendation in the [original review](../benchmark/deployment/results/2026-12-29-basic-op/README.md).
+The exception applies only to the isolated compile-time change.
+The 8% checks, recorded failures and release requirements remain in force.
+The decision leaves #35 and #37 separate.
+
+Resume on EPYC 9334, GCC 13.3, CPU 24, one thread. Compare the
+`6b2da53` baseline with the tested `ce020d1` headers using the
+[archived consumers and sampling procedure](../benchmark/deployment/results/2026-12-29-basic-op/README.md#reproduce).
+
+- [ ] Recheck F32 `value *= a + b`. At 32×32 it cost about 56 ns
+  more per call in the default builds. Even with the multiplier at
+  identical addresses, 19/24 pairs exceeded 8%. Separate expression
+  evaluation, temporary allocation and dispatch costs before assigning a cause.
+- [ ] Repeat 640×480 with the default and controlled links.
+  Default calls cost about 12 µs more. Matching the dispatcher address
+  reduced the misses to 1/24. Retain the same-binary controls.
+- [ ] Repeat the full EPYC Core suite. In the only EPYC series, 74 of
+  78 comparisons across the 13 earlier cases exceeded 8%. In the full
+  suite, prioritize 1080p U8 mixChannels,
+  F32 row min/max and U8 reduceArgMin. Verify the cause on this revision
+  before changing any kernel.
