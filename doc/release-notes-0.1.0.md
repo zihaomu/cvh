@@ -1,8 +1,9 @@
-# cvh 0.1.0 release notes
+# cvh v0.1 release notes
 
-**Unreleased.** The [release checklist](p11-release.md) tracks validation
-and outstanding performance checks. The version in `VERSION.txt` identifies
-the CMake package in development.
+**Release candidate.** The planned Git tag is `v0.1`. Use
+`find_package(cvh 0.1.0 EXACT CONFIG REQUIRED)` for the installed CMake
+package. The [release checklist](p11-release.md) tracks validation
+and outstanding performance checks.
 
 ## Who can use it
 
@@ -18,7 +19,8 @@ Follow the [CMake and direct include examples](../README.md#usage) and try
 [Mat and ROI](../examples/mat.cpp), [image I/O](../examples/image.cpp)
 or [model input](../examples/model_input.cpp). Link `cvh::headers` for
 compute. `cvh::highgui` additionally needs platform window libraries.
-The [classifier example](p9-model-input.md) needs ONNX Runtime.
+The [classifier](p9-model-input.md) and [YOLOX detector](yolox.md)
+use ONNX Runtime. The core headers require neither OpenCV nor ONNX Runtime.
 
 The [CI matrix](ci.md#6-platform-coverage) covers Linux with GCC and Clang,
 macOS with AppleClang and Windows with MSVC. CMake 3.16 or newer is required
@@ -40,3 +42,16 @@ execution group, zero full-frame intermediates and zero workspace bytes.
 None of the twelve recipe and cache mode combinations on either host met
 all speed, confidence and stability criteria. An application targeting an
 ARM Linux device should measure on that device before relying on a speedup.
+
+### Migration notes
+
+- Supported operations cover documented combinations of types, layouts
+  and border modes. Test the combinations your application uses.
+- On the [YOLOX example image](yolox.md#switching-from-opencv), both
+  preprocessing paths produced the same three detections. Individual input
+  values differed by up to one U8 level and one box edge moved by up to
+  four pixels. Validate the model on representative data before switching.
+- The [expression measurements](../benchmark/deployment/results/2026-12-29-basic-op/README.md#expression-calls)
+  show a repeated EPYC slowdown for F32 `value *= a + b`. The
+  [follow-up](p12-adoption.md#pr-38-merge-decision-and-follow-up) records
+  the scope of that risk and the address controls.

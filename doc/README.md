@@ -33,7 +33,7 @@
 
 ## Develop and validate cvh
 
-Read the [0.1.0 release notes](release-notes-0.1.0.md) and
+Read the [v0.1 release notes](release-notes-0.1.0.md) and
 [changelog](../CHANGELOG.md). The [P11 release checklist](p11-release.md)
 tracks validation and publication status.
 

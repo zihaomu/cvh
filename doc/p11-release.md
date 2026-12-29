@@ -1,4 +1,10 @@
-# P11 · cvh 0.1.0 release readiness
+# P11 · cvh v0.1 release readiness
+
+The first release targets Git tag `v0.1`. The CMake package and
+`VERSION.txt` use the three-component spelling `0.1.0`.
+Release verification is in progress on [7106b4d](https://github.com/zihaomu/cvh/commit/7106b4d99eb2831b8705293f7aebc7b2aab490f7).
+Keep product changes out of this release review. Recheck the benchmark
+inputs, CI, external consumers and source archive before distribution.
 
 The product surface is frozen at [26df35c](https://github.com/zihaomu/cvh/commit/26df35cc98f0d3fb83cbe954743381f668e15a62).
 The [API inventory](opencv-core-imgproc-api-coverage.md) covers 123 supported
@@ -9,8 +15,8 @@ fixed during measurement. Revalidate any change to those inputs.
 | Step | Status | Exit criteria |
 | --- | --- | --- |
 | P11.1 · Scope | Complete | Consolidate docs, freeze API, pass the documentation checks. |
-| P11.2 · Full comparison | Refreshed · 7345410 | Three single-thread Release Auto runs on M5 and EPYC, matching metadata, raw data, reports and README. |
-| P11.3 · Regression review | Post-merge rerun complete · release blocked | Check internal regressions, the 76 retained Core cases and PF1–PF6 in both cache modes. Keep failed gates visible. |
+| P11.2 · Full comparison | Refresh in progress · 7106b4d | Three single-thread Release Auto runs on M5 and EPYC, matching metadata, raw data, reports and README. |
+| P11.3 · Regression review | Rechecking · previous gates open | Check internal regressions, the 76 retained Core cases and PF1–PF6 in both cache modes. Keep failed gates visible. |
 | P11.4 · Distribution | Preflight passed | Verify platform CI, sanitizers, upstream comparisons and external consumers of the source archive. |
 | P11.5 · Release materials | Preflight passed | Prepare CHANGELOG.md, CONTRIBUTING.md, SECURITY.md, release notes and a versioned archive with independent checksum verification. |
 | P11.6 · Publication | On hold | Resolve release blockers, verify the final revision and obtain publication approval before tagging or publishing. |
@@ -30,7 +36,7 @@ chosen release commit.
 
 ### Post-merge checks
 
-The [new full runs](../benchmark/opencv_compare/results/README.md#current-snapshot)
+The [December 27 runs](../benchmark/opencv_compare/results/README.md#historical-snapshots)
 use 7345410 after the F32 integration. OpenCV time divided by cvh time
 averaged 1.0317× geometrically on M5 and 0.8258× on EPYC. The 578 inputs
 matched before and after collection. Every run had 369 comparable cases
@@ -504,8 +510,8 @@ and `ldd` found no cvh or OpenCV shared library dependency.
 
 Review the [changelog](../CHANGELOG.md), [release notes](release-notes-0.1.0.md),
 [contribution guide](../CONTRIBUTING.md) and
-[private reporting instructions](../SECURITY.md). All version references
-use `0.1.0`. Keep the release marked unreleased until the publication step.
+[private reporting instructions](../SECURITY.md). Use `v0.1` for Git and
+`0.1.0` for the package version and archive filenames.
 
 The unpublished source archive `cvh-0.1.0-da589402e258.tar.gz` came from
 [da58940](https://github.com/zihaomu/cvh/commit/da589402e2586f650b62ac1a853346f031913b0e).
@@ -518,17 +524,26 @@ later source revision needs a new archive and a new checksum.
 
 ## P11.6 publication decision
 
-**Hold 0.1.0.** No tag or published artifact is part of this review.
-Distribution preflight passed, but the internal, retained Core and
-Pipeline checks above are still open.
+The December 27 review held publication. The [earlier measurements](../benchmark/opencv_compare/results/2026-12-27-p11-postmerge/README.md#results)
+remain available. A merge approval such as [#38](p12-adoption.md#pr-38-merge-decision-and-follow-up)
+does not settle publication.
 
-1. Start with the [cases over 8% in all six pairs](../benchmark/opencv_compare/results/2026-12-27-p11-postmerge/README.md#results).
-   Check their impact in representative applications and repeat the
-   same-binary controls before changing kernels. Keep the updated convexity
-   sampling and recheck Core on an isolated ARM64 host with per-case checksums.
-2. Repeat the affected suites and PF1–PF6 against the frozen criteria.
-   Refresh the full comparison if any measured inputs change. Keep each
-   superseded measurement available for review.
-3. Verify CI on the final source revision, rebuild its archive and check
-   its consumers and digest on a second host. Update the unreleased notes
-   and obtain explicit publication approval before tagging `v0.1.0`.
+- Retain each 8% miss, the 5% ARM spread limit and the Pipeline latency
+  and stability criteria. Report same-binary controls separately. Record
+  the release decision and any accepted risks alongside the test results.
+- Verify the final commit in CI, match the measured inputs, create a
+  [source archive](ci.md#verify-a-local-source-archive) and verify its
+  digest and consumers on macOS and Linux. Publish the same archive and
+  checksum only after maintainer approval.
+
+### Performance priorities
+
+| Priority | Work | Evidence for the decision |
+| --- | --- | --- |
+| P0 | Release review | Count individual misses and cases affected in all six pairs. Show time per call and use independent controls to separate measurement variability from persistent changes. |
+| P0 | x86 linear Pipeline | Compare PF1, PF2 and PF4 with OpenCV for both cache modes. Verify interpolation, tensor values, observed ISA and allocation counts. Keep PF5 and PF6 as nearest-neighbor controls. |
+| P1 | `inRange` and `mixChannels` | Repeat 1080p U8 C3 matrix bounds and F32 channel routing in isolation. Check representative usage before changing either kernel. |
+| P1 | `norm`, `normalize` and `reduce` | Check shared INF reduction and F32 row extrema. Distinguish changes in the reduction from scaling, caller code and placement. |
+
+Keep other cases in the full suite and the [P12.9 follow-up](p12-adoption.md#pr-38-merge-decision-and-follow-up).
+Select further optimization work by measured application impact.
