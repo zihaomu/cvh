@@ -13,7 +13,7 @@ already available to the application developer.
 | P12.4 · Object detection | [Complete · M5, EPYC and Linux ARM64](yolox.md) | Run a pinned YOLO model with optional ONNX Runtime, validate preprocessing, decode and suppress boxes, and save an annotated image. Keep the default build independent of both runtimes. |
 | P12.5 · Compilation | [Complete · both hosts](../benchmark/deployment/results/2026-12-28-compile/README.md) | Rank public includes, trace the real preprocessing file, scale the consumer to 1/10/50 files with and without PCH, test narrower includes and time first integration from source. |
 | P12.6 · Compile hotspots | [Candidate on hold · EPYC review](../benchmark/deployment/results/2026-12-28-hotspots/README.md) | Isolate basic_op.h instantiations and constant versus runtime cvtColor dispatch. Retain only measured improvements with unchanged APIs, scalar and optimized results, and ODR checks. |
-| P12.9 · Isolated basic_op.h cost | Measuring the revised MatOp definitions | Verify the GCC include-only reduction separately from real callers. Check Clang, correctness, ODR and runtime on both hosts. |
+| P12.9 · Isolated basic_op.h cost | [Compile savings verified · runtime hold](../benchmark/deployment/results/2026-12-29-basic-op/README.md) | Verify the GCC include-only reduction separately from real callers. Check Clang, correctness, ODR and runtime on both hosts. |
 
 ## P12.1 · Runtime payload
 
@@ -219,3 +219,15 @@ Make every non-pure virtual definition visible from mat.h. The same
 private table now supplies expression composition as well as arithmetic.
 Use qualified calls to the base functions from the mat.h-only file.
 Test composition separately for all four arithmetic operations.
+
+The independent review of `ce020d1` cleared the ODR finding.
+Both hosts passed the expression and differential tests. GCC
+include-only time decreased by 69.7% and direct addition by 48.0%.
+The preprocessing translation unit was essentially unchanged on GCC.
+In the EPYC runtime checks, F32 `value *= a + b` at 640×480 missed
+12/12 comparisons. The multiplication dispatcher retained its
+normalized instructions. At four matched addresses, 640×480
+ratios were 1.014–1.023 and 32×32 ratios were 1.111–1.129.
+Keep [#38](https://github.com/zihaomu/cvh/pull/38) in draft. The
+compile benefit is verified. The small-input cost remains unresolved.
+No arithmetic or image kernel tuning is part of this step.
