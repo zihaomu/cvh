@@ -266,3 +266,7 @@ target median exceeded 1.08. The two EPYC F32 Resize cases still
 missed all 12 original and repeat pairs. Independent static review
 found no code blocker. Keep #35 in draft and preserve the separate
 evidence for both decisions. Neither patch is approved for release.
+
+Independent replay confirmed both holds. The
+[ROI table](../benchmark/deployment/results/2026-12-29-pr35/roi.md)
+corrects four double-rounded figures. Counts and decisions are unchanged.

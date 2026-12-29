@@ -2,7 +2,7 @@
 
 [Draft PR](https://github.com/zihaomu/cvh/pull/35) · [Original compiler and timing evidence](../2026-12-28-gcc-inlining/README.md)
 · [Core results and placement experiments](core.md)
-· [Repair candidates](repairs.md) · [Final review and replay](decision.md)
+· [Repair candidates](repairs.md) · [Corrected ROI medians](roi.md) · [Final review and replay](decision.md)
 
 **Decision.** Keep #35 and the independent U8 experiment #37 in
 draft. Both host reviews flagged target pairs. The unchanged #35
