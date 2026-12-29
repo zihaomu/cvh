@@ -13,7 +13,7 @@ already available to the application developer.
 | P12.4 · Object detection | [Complete · M5, EPYC and Linux ARM64](yolox.md) | Run a pinned YOLO model with optional ONNX Runtime, validate preprocessing, decode and suppress boxes, and save an annotated image. Keep the default build independent of both runtimes. |
 | P12.5 · Compilation | [Complete · both hosts](../benchmark/deployment/results/2026-12-28-compile/README.md) | Rank public includes, trace the real preprocessing file, scale the consumer to 1/10/50 files with and without PCH, test narrower includes and time first integration from source. |
 | P12.6 · Compile hotspots | [Candidate on hold · EPYC review](../benchmark/deployment/results/2026-12-28-hotspots/README.md) | Isolate basic_op.h instantiations and constant versus runtime cvtColor dispatch. Retain only measured improvements with unchanged APIs, scalar and optimized results, and ODR checks. |
-| P12.9 · Isolated basic_op.h cost | Measuring the Core-only change | Verify the GCC include-only reduction separately from real callers. Check Clang, correctness, ODR and runtime on both hosts. |
+| P12.9 · Isolated basic_op.h cost | Measuring the revised MatOp definitions | Verify the GCC include-only reduction separately from real callers. Check Clang, correctness, ODR and runtime on both hosts. |
 
 ## P12.1 · Runtime payload
 
@@ -208,3 +208,14 @@ at process shutdown, aliased compound assignments and OpenCV output.
 Check the generated code and runtime of direct arithmetic and MatExpr,
 including the four compound assignments. Retain all 8% observations
 and the full Core suite. This change makes no operator speed claim.
+
+Independent review of `044004a` found inline non-pure virtual methods
+without definitions in a mat.h-only file. Successful linking did not
+establish the C++17 one-definition rule. Stop that trial and repeat the
+measurements after making the definitions visible. Include composed
+expressions in the supplemental runtime probe.
+
+Make every non-pure virtual definition visible from mat.h. The same
+private table now supplies expression composition as well as arithmetic.
+Use qualified calls to the base functions from the mat.h-only file.
+Test composition separately for all four arithmetic operations.

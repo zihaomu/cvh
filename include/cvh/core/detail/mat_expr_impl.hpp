@@ -7,7 +7,7 @@ namespace cvh {
 
 // This and its overload below are used in various MatExpr operator overloads
 // implemented to check that Matrix operands exists.
-static void checkOperandsExist(const Mat& a)
+inline void checkOperandsExist(const Mat& a)
 {
     if (a.empty())
     {
@@ -15,7 +15,7 @@ static void checkOperandsExist(const Mat& a)
     }
 }
 
-static void checkOperandsExist(const Mat& a, const Mat& b)
+inline void checkOperandsExist(const Mat& a, const Mat& b)
 {
     if (a.empty() || b.empty())
     {
@@ -23,14 +23,14 @@ static void checkOperandsExist(const Mat& a, const Mat& b)
     }
 }
 
-static Mat evalExprToMat(const MatExpr& e)
+inline Mat evalExprToMat(const MatExpr& e)
 {
     Mat out;
     e.op->assign(e, out);
     return out;
 }
 
-static MatExpr makeCmpExpr(const Mat& a, const Mat& b, int cmpop)
+inline MatExpr makeCmpExpr(const Mat& a, const Mat& b, int cmpop)
 {
     checkOperandsExist(a, b);
     Mat out;
@@ -38,7 +38,7 @@ static MatExpr makeCmpExpr(const Mat& a, const Mat& b, int cmpop)
     return MatExpr(out);
 }
 
-static MatExpr makeCmpExprWithScalar(const Mat& a, const Scalar& s, int cmpop, bool scalar_first)
+inline MatExpr makeCmpExprWithScalar(const Mat& a, const Scalar& s, int cmpop, bool scalar_first)
 {
     checkOperandsExist(a);
     Mat out;
@@ -217,31 +217,15 @@ inline void MatOp_Cmp::makeExpr(MatExpr &res, int cmpop, const Mat &a, const Mat
 
 ////////////// Implementation ////////////
 
-inline MatOp::MatOp()
-{
-    static constexpr Arithmetic ops{cvh::add, cvh::subtract, cvh::multiply, cvh::divide};
-    arithmetic(&ops);
-}
-
-inline MatOp::~MatOp() {}
-
-inline bool MatOp::elementWise(const MatExpr&) const
-{
-    return false;
-}
-
-inline int MatOp::type(const MatExpr &expr) const
-{
-    return !expr.a.empty() ? expr.a.type() : expr.b.empty() ? expr.b.type() : expr.c.type();
-}
-
 inline bool isAddEx(const MatExpr& e) {return e.op == detail::mat_op_instance<MatOp_AddEx>(); }
 inline bool isBin(const MatExpr& e, char c) {return e.op == detail::mat_op_instance<MatOp_Bin>() && e.flags == c; }
 inline bool isReciprocal(const MatExpr& e) {return isBin(e, '/') && (!e.b.data || e.beta == 0);}
 
-inline void MatOp::add(const MatExpr &e1, const MatExpr &e2, MatExpr &res) const
+namespace detail
 {
-    if (this == e2.op)
+inline void compose_add(const MatOp* self, const MatExpr& e1, const MatExpr& e2, MatExpr& res)
+{
+    if (self == e2.op)
     {
         double alpha = 1, beta = 1;
 
@@ -268,9 +252,9 @@ inline void MatOp::add(const MatExpr &e1, const MatExpr &e2, MatExpr &res) const
         e2.op->add(e1, e2, res);
 }
 
-inline void MatOp::subtract(const MatExpr &e1, const MatExpr &e2, MatExpr &res) const
+inline void compose_subtract(const MatOp* self, const MatExpr& e1, const MatExpr& e2, MatExpr& res)
 {
-    if (this == e2.op)
+    if (self == e2.op)
     {
         double alpha = 1, beta = -1;
 
@@ -297,9 +281,9 @@ inline void MatOp::subtract(const MatExpr &e1, const MatExpr &e2, MatExpr &res) 
         e2.op->subtract(e1, e2, res);
 }
 
-inline void MatOp::multiply(const MatExpr &e1, const MatExpr &e2, MatExpr &res) const
+inline void compose_multiply(const MatOp* self, const MatExpr& e1, const MatExpr& e2, MatExpr& res)
 {
-    if (this == e2.op)
+    if (self == e2.op)
     {
         Mat m1, m2;
 
@@ -329,9 +313,9 @@ inline void MatOp::multiply(const MatExpr &e1, const MatExpr &e2, MatExpr &res) 
         e2.op->multiply(e1, e2, res);
 }
 
-inline void MatOp::divide(const MatExpr &e1, const MatExpr &e2, MatExpr &res) const
+inline void compose_divide(const MatOp* self, const MatExpr& e1, const MatExpr& e2, MatExpr& res)
 {
-    if (this == e2.op)
+    if (self == e2.op)
     {
         if (isReciprocal(e1) && isReciprocal(e2))
         {
@@ -356,6 +340,16 @@ inline void MatOp::divide(const MatExpr &e1, const MatExpr &e2, MatExpr &res) co
     }
     else
         e2.op->divide(e1, e2, res);
+}
+} // namespace detail
+
+inline MatOp::MatOp()
+{
+    static constexpr Arithmetic ops{
+        cvh::add, cvh::subtract, cvh::multiply, cvh::divide,
+        detail::compose_add, detail::compose_subtract,
+        detail::compose_multiply, detail::compose_divide};
+    arithmetic(&ops);
 }
 
 //////////// MatExpr implementation /////////////

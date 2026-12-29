@@ -6,7 +6,7 @@
 
 float cvh_core_header_odr_peer();
 cvh::MatExpr cvh_peer_sum(const cvh::Mat& a, const cvh::Mat& b);
-void cvh_consume_expression(cvh::Mat& value, const cvh::MatExpr& expression);
+bool cvh_consume_expression(cvh::Mat& value, const cvh::MatExpr& expression);
 
 namespace {
 
@@ -40,7 +40,8 @@ int main()
     const cvh::MatExpr local_sum = a + b;
     cvh::Mat expression = peer_sum;
     saved.sum = peer_sum;
-    cvh_consume_expression(sum, peer_sum);
+    if (!cvh_consume_expression(sum, peer_sum))
+        return 1;
 
     const float sum_value = reinterpret_cast<const float*>(transposed.data)[0];
     const float gemm_value = reinterpret_cast<const float*>(product.data)[0];

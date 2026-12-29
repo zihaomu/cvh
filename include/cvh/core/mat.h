@@ -283,7 +283,12 @@ public:
 
 private:
     using Binary = void (*)(const Mat&, const Mat&, Mat&);
-    struct Arithmetic { Binary add, subtract, multiply, divide; };
+    using Compose = void (*)(const MatOp*, const MatExpr&, const MatExpr&, MatExpr&);
+    struct Arithmetic
+    {
+        Binary add, subtract, multiply, divide;
+        Compose sum, difference, product, quotient;
+    };
 
     // Mat-only callers can consume an expression from another translation
     // unit. The first MatOp constructor binds the arithmetic implementations.
