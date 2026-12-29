@@ -1286,11 +1286,11 @@ TEST(OpenCVContractSmoke_TEST, core_reduce_and_normalize_match_upstream)
     }
 }
 
-TEST(OpenCVContractSmoke_TEST, core_reduce_arg_matches_upstream)
+static void check_reduce_arg_width(int cols)
 {
+    SCOPED_TRACE(cols);
     using cvh_test_opencv_contract::CoreDepthId;
     constexpr int rows = 9;
-    constexpr int cols = 13;
     constexpr std::uint32_t seed = 0xe31b2475u;
 
     for (const CoreDepthId depth :
@@ -1336,6 +1336,12 @@ TEST(OpenCVContractSmoke_TEST, core_reduce_arg_matches_upstream)
             }
         }
     }
+}
+
+TEST(OpenCVContractSmoke_TEST, core_reduce_arg_matches_upstream)
+{
+    for (int cols : {13, 65, 1921})
+        check_reduce_arg_width(cols);
 }
 
 TEST(OpenCVContractSmoke_TEST, core_border_interpolate_matches_upstream)

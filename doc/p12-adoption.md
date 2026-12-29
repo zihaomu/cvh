@@ -208,10 +208,15 @@ other depths and the scalar implementation retain their algorithms.
 The additional test covers both extrema, both tie rules, offset ROIs,
 tails and forced dispatch. This experiment is a draft. In six paired
 ROI rounds against 07e5882, the 16 U8 first-index cases had elapsed
-time ratios of 0.181–0.717 on M5 and 0.070–0.766 on EPYC by median.
+time ratios of 0.181–0.716 on M5 and 0.070–0.765 on EPYC by median.
 The EPYC last maximum on descending rows reached 1.198 and some F32
 cases also exceeded 1.08. Keep all failures in the parent review.
 Do not promote the change based on the first-index timings alone.
+
+The [independent review](https://github.com/zihaomu/cvh/blob/da73d54/benchmark/deployment/results/2026-12-29-pr35/roi.md)
+corrected the two range endpoints above. The maintained upstream test
+now includes 65 and 1921 columns alongside the original 13. The ROI
+test also checks the actual dispatch tags for both extrema.
 
 ## P12.7 · GCC inlining
 

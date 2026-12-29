@@ -151,11 +151,21 @@ TEST(ReductionArgDispatchInternalTest, u8_axis1_keeps_first_and_last_matches_ins
                           cpu::DispatchMode::OpenCVUIOnly})
         {
             DispatchModeGuard guard(mode);
+            auto expected = cpu::DispatchTag::Scalar;
+#if CVH_DETAIL_HAVE_OPENCV_UI && (CV_SIMD || CV_SIMD_SCALABLE)
+            if (detail::reduce_ui::enabled() &&
+                width >= cv::VTraits<cv::v_uint8>::vlanes())
+                expected = cpu::DispatchTag::OpenCVUI;
+#endif
             for (bool last : {false, true})
             {
                 Mat minima, maxima;
+                cpu::reset_last_dispatch_tag();
                 reduceArgMin(src, minima, 1, last);
+                EXPECT_EQ(cpu::last_dispatch_tag(), expected);
+                cpu::reset_last_dispatch_tag();
                 reduceArgMax(src, maxima, 1, last);
+                EXPECT_EQ(cpu::last_dispatch_tag(), expected);
                 EXPECT_EQ(minima.at<int>(0, 0), width - 1);
                 EXPECT_EQ(maxima.at<int>(1, 0), width - 1);
                 EXPECT_EQ(minima.at<int>(2, 0), last ? width - 1 : 1);
